@@ -266,3 +266,4 @@ LEFT JOIN de_novo_points dp ON dp.seq_id = o.seq_id AND dp.locus_id = o.locus_id
 LEFT JOIN occurrence_pp4 pp ON pp.seq_id = o.seq_id AND pp.locus_id = o.locus_id
 LEFT JOIN ${tenant_db}.snv__variant v ON v.locus_id = o.locus_id
 WHERE o.de_novo + o.carrier_parents + o.noncarrier_parents > 0 OR ch.category IS NOT NULL OR cl.locus_id IS NOT NULL
+    OR pp.pp4 > 0

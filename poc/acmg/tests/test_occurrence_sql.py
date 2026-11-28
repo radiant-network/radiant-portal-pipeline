@@ -154,3 +154,10 @@ def test_rejected_parent_gives_no_points_either():
     relatedness(1, parents=(3,))
     phenotype(rejected, pp4=4)
     assert denovo_points(rejected)[(rejected, 200)] == (0, 0)
+
+
+def test_phenotype_alone_keeps_the_occurrence_for_pp4():
+    inherited = family(1, father_carries=100)  # no case evidence of its own
+    assert facts(inherited, columns="phenotype_pp4") == {}
+    phenotype(inherited, pp4=3)
+    assert facts(inherited, columns="phenotype_pp4") == {(inherited, 100): (3,)}

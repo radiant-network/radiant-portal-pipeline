@@ -71,3 +71,12 @@ def test_vcep_criteria_are_combined_with_the_existing_logic():
     (result,) = combine(to_wide(gathered, keys), RULESET, keys).collect().to_dicts()
     assert (result["acmg_class"], result["acmg_points"]) == ("Likely pathogenic", 9)
     assert result["acmg_criteria"] == ["PM2_Supporting", "PM3_Strong", "PS3_Moderate", "PP4_Moderate"]
+
+
+def test_a_panel_pp4_may_reach_pathogenic():
+    # PVS1 + PM2_Supporting + PP4 = 10: ours would stop at LP, a panel's counts.
+    rows, _ = erepo.evidence("PVS1,PM2_Supporting,PP4", RULESET)
+    keys = ["seq_id", "locus_id", "transcript_id"]
+    gathered = pl.DataFrame({"seq_id": [1], "locus_id": [1], "transcript_id": ["T"], "criteria": [rows]})
+    (result,) = combine(to_wide(gathered, keys), RULESET, keys).collect().to_dicts()
+    assert (result["acmg_class"], result["acmg_points"]) == ("Pathogenic", 10)

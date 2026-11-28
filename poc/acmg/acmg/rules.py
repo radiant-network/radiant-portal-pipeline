@@ -469,10 +469,11 @@ def combine(evidence: pl.DataFrame | pl.LazyFrame, rs: Ruleset, keys: list[str])
         [(s == Strength.STAND_ALONE) & (p < 0) for s, p in zip(fields("strength"), fields("points"), strict=True)]
     ).fill_null(False)
     points, c = pl.col("acmg_points"), rs.classes
-    pp4_points = pl.col("PP4").struct.field("points").fill_null(0)
+    # Ours only: a panel's PP4 (vcep_criteria.sql, no value) may reach Pathogenic.
+    pp4 = pl.col("PP4").struct
+    pp4_points = pl.when(pp4.field("value").is_not_null()).then(pp4.field("points")).otherwise(0).fill_null(0)
     acmg_class = (
         pl.when(stand_alone_benign).then(pl.lit(AcmgClass.BENIGN))
-        # shortcut: a panel's PP4 is held back too, rare (panels seldom apply PP4); tag its source if it matters.
         .when(points - pp4_points >= c.pathogenic).then(pl.lit(AcmgClass.PATHOGENIC))
         .when(points >= c.likely_pathogenic).then(pl.lit(AcmgClass.LIKELY_PATHOGENIC))
         .when(points >= c.vus).then(pl.lit(AcmgClass.VUS))
