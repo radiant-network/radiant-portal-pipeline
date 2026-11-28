@@ -1,5 +1,5 @@
 # ACMG/AMP thresholds read by every engine of the POC. Bump `version` on any change: it is stored with each result.
-version: poc-35
+version: poc-36
 
 # Classified: the MANE Select consequence of a locus, when it has one of these consequences or a splice signal.
 # Everything else (intergenic, deep intronic, UTR without SpliceAI signal) would only get frequency criteria.
@@ -102,8 +102,8 @@ disabled: [PP2]
 # Disease Relationship (a gene ClinGen has not curated keeps them). no_omim_drops: also dropped in a gene with no OMIM
 # phenotype, since any trio carries a de novo somewhere. Occurrence criteria only for no_omim_drops.
 clingen:
-  no_disease_drops: [PVS1, PM1, PP2, PS2, PM6, PM3]
-  no_omim_drops: [PS2, PM6, PM3]
+  no_disease_drops: [PVS1, PM1, PP2, PS2, PM6, PM3, PP4]
+  no_omim_drops: [PS2, PM6, PM3, PP4]
 
 # ClinVar-based criteria. POC values, to calibrate in the clinical review.
 # PM1 hotspot: P/LP missense ClinVar variants within window_bp of the variant (itself excluded), no B/LB missense there.
@@ -207,14 +207,15 @@ bs4:
 # PP4: phenotype of the case vs the gene's (acmg/hpo.py), scored by `top`, the share of HPO-annotated genes as close
 # to the case. bins: top at most -> points. One table per number of case terms (the last min_terms reached).
 # Calibrated by acmg.simulate --cases on prod (phenotypes of cases published after the scoring HPO release, likelihood
-# ratio of each bin, capped at Strong) with 1 term, 3 terms + 1 noise, 5 terms + 2 noise. PP4 itself enters the
-# priority only, never the ACMG class; only the de novo points (de_novo) read it.
+# ratio of each bin, capped at Strong) with 1 term, 3 terms + 1 noise, 5 terms + 2 noise. PP4 enters the ACMG
+# class at Supporting from class_min_points, the higher bins in the priority only; never the point that reaches
+# Pathogenic (a phenotype match alone does not take LP to P). The de novo points (de_novo) read it too.
 pp4:
-  # Never on a variant that meets one of these (any strength): a phenotype match does not lift a variant predicted
-  # harmless. Not BS1/BS2: they also hit common or incompletely penetrant pathogenic recessive variants (simulation:
-  # gating every variant under 1 ACMG point took 10 % of the spikes out of the top 50). PP4 itself: a ClinGen VCEP
-  # already applied it to the variant's class.
-  blocked_by: [BP4, BP7, PP4]
+  class_min_points: 1
+  # Priority: no PP4 on a variant that meets one of these (in the class: exclusions). Not BS1/BS2: they also hit
+  # common or incompletely penetrant pathogenic recessive variants (simulation: gating every variant under 1 ACMG
+  # point took 10 % of the spikes out of the top 50). A PP4 already in the class (ours or a panel's) is counted once.
+  blocked_by: [BP4, BP7]
   tables:
     - min_terms: 1
       bins: {0.05: 4, 0.1: 3, 0.25: 2}
@@ -230,13 +231,15 @@ priority:
 # - A HET variant in a recessive-only gene, with no comphet partner classed VUS or above, cannot explain the case
 #   alone (a second allele may be missed: CNV, deep intronic). HOM, HEM (a boy's X) and UNK are never penalized.
 # - A variant in a dominant-only gene carried by a non-affected parent: unlikely causal, unless the penetrance is
-#   incomplete. Half the recessive penalty: clinicians kept such variants P/LP (incomplete penetrance), and the
-#   simulation cannot weigh it (a spike is never inherited).
+#   incomplete (clinicians kept 7 of 54 such P/LP; -2 and -1 rank the same).
+# - A HET variant in a gene both dominant and recessive, no partner, carried by a non-affected parent: a carrier of
+#   the recessive form, or the dominant form not penetrant in the parent.
 inheritance_fit:
   recessive: [AR, XLR]
   dominant: [AD, XLD]
   single_het_recessive_points: -4
-  healthy_parent_dominant_points: -2
+  healthy_parent_dominant_points: -1
+  healthy_parent_mixed_points: -1
 
 # Criterion -> criteria it cancels when it is met.
 exclusions:
@@ -245,6 +248,10 @@ exclusions:
   PVS1: [PP3, BP4, PM4]   # PM4: same truncation counted twice (Abou Tayoun 2018); PP3/BP4: Walker 2023
   PS1: [PM5]    # same residue counted once
   BP2: [PM3]    # same comphet pairs: PM3 assumes a recessive disease, BP2 a dominant one
+  BP4: [PP4]    # a phenotype match does not lift a variant predicted harmless
+  BP7: [PP4]
+  PS2: [PP4]    # their points already read the phenotype (ClinGen SVI de novo)
+  PM6: [PP4]
 
 # Criterion -> dropped when its points and its partner's exceed max_points (Pejaver 2022: PM1 + PP3 <= 4).
 point_caps:

@@ -262,6 +262,7 @@ class Pp4Table(Frozen):
 
 
 class Pp4Rule(Frozen):
+    class_min_points: Annotated[int, Field(gt=0)]
     # Written into the priority SQL, hence the strict pattern.
     blocked_by: list[Annotated[str, Field(pattern=r"^[A-Z]+[0-9]+$")]]
     tables: list[Pp4Table]
@@ -288,6 +289,7 @@ class InheritanceFitRule(Frozen):
     dominant: list[InheritanceCode]
     single_het_recessive_points: Annotated[int, Field(le=0)]
     healthy_parent_dominant_points: Annotated[int, Field(le=0)]
+    healthy_parent_mixed_points: Annotated[int, Field(le=0)]
 
 
 class PointCap(Frozen):
@@ -403,6 +405,8 @@ class Fact(BaseModel):
     comphet_p_unphased: int = 0
     comphet_lp_unphased: int = 0
     comphet_partner_locus_id: int | None = None
+    # The case's PP4 points for the gene (acmg_phenotype).
+    phenotype_pp4: int = 0
 
 
 OCCURRENCE_FIELDS = [
@@ -417,6 +421,7 @@ OCCURRENCE_FIELDS = [
     "comphet_p_unphased",
     "comphet_lp_unphased",
     "comphet_partner_locus_id",
+    "phenotype_pp4",
 ]
 
 

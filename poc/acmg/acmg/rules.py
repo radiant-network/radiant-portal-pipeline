@@ -329,6 +329,11 @@ def bp1(rs: Ruleset) -> pl.Expr:
     return _graded(rs, "BP1", [(cond, Strength.SUPPORTING, lof_share, p.min_lof_share)], details)
 
 
+def pp4(rs: Ruleset) -> pl.Expr:
+    points, t = pl.col("phenotype_pp4"), rs.pp4.class_min_points
+    return _graded(rs, "PP4", [(points >= t, Strength.SUPPORTING, points, t)])
+
+
 def _external(rs: Ruleset) -> pl.Expr:
     return pl.lit(None, EVIDENCE_DTYPE)
 
@@ -358,12 +363,13 @@ CRITERIA = {
     "PVS1": pvs1,
 }
 # Criteria only a ClinGen VCEP gives (acmg.erepo): the columns exist so that its evidence is combined, never computed.
-EXTERNAL_CRITERIA = ["PS3", "PP4", "PP5", "BS3", "BP3", "BP5", "BP6"]
-CRITERIA |= dict.fromkeys(EXTERNAL_CRITERIA, _external)
+EXTERNAL_CRITERIA = ["PS3", "PP5", "BS3", "BP3", "BP5", "BP6"]
+# PP4 keeps its place after PS3; a panel's PP4 replaces ours (vcep_criteria.sql).
+CRITERIA |= {"PS3": _external, "PP4": pp4} | dict.fromkeys(EXTERNAL_CRITERIA, _external)
 
 
 VARIANT_CRITERIA = ["BA1", "BS1", "BS2", "PM2", "PM1", "PM4", "PS1", "PM5", "PS4", "PP2", "PP3", "BP1", "BP4", "BP7", "PVS1"]
-OCCURRENCE_CRITERIA = ["BS4", "PM3", "PS2", "PM6", "PP1", "BP2"]
+OCCURRENCE_CRITERIA = ["BS4", "PM3", "PS2", "PM6", "PP1", "BP2", "PP4"]
 assert sorted(VARIANT_CRITERIA + OCCURRENCE_CRITERIA + EXTERNAL_CRITERIA) == sorted(CRITERIA)
 
 
@@ -463,9 +469,11 @@ def combine(evidence: pl.DataFrame | pl.LazyFrame, rs: Ruleset, keys: list[str])
         [(s == Strength.STAND_ALONE) & (p < 0) for s, p in zip(fields("strength"), fields("points"), strict=True)]
     ).fill_null(False)
     points, c = pl.col("acmg_points"), rs.classes
+    pp4_points = pl.col("PP4").struct.field("points").fill_null(0)
     acmg_class = (
         pl.when(stand_alone_benign).then(pl.lit(AcmgClass.BENIGN))
-        .when(points >= c.pathogenic).then(pl.lit(AcmgClass.PATHOGENIC))
+        # shortcut: a panel's PP4 is held back too, rare (panels seldom apply PP4); tag its source if it matters.
+        .when(points - pp4_points >= c.pathogenic).then(pl.lit(AcmgClass.PATHOGENIC))
         .when(points >= c.likely_pathogenic).then(pl.lit(AcmgClass.LIKELY_PATHOGENIC))
         .when(points >= c.vus).then(pl.lit(AcmgClass.VUS))
         .when(points >= c.likely_benign).then(pl.lit(AcmgClass.LIKELY_BENIGN))

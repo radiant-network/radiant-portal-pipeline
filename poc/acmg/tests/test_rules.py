@@ -444,3 +444,25 @@ def test_ps1_cancels_pm5_at_the_same_residue():
     both = run(**MISSENSE, clinvar_same_aa=2, clinvar_same_residue=2)
     assert both.acmg_criteria == ["PS1"]
     assert [c.model_dump() for c in both.acmg_cancelled] == [{"criterion": "PM5", "cancelled_by": "PS1"}]
+
+
+def test_pp4_enters_the_class_at_supporting():
+    missense = {"consequences": ["missense_variant"], "revel_score": 0.95}  # PM2_Supporting + PP3_Strong = 5
+    assert run(**missense).acmg_class == "VUS"
+    result = run(**missense, phenotype_pp4=4)
+    assert (result.acmg_criteria, result.acmg_points, result.acmg_class) == (
+        ["PM2_Supporting", "PP3_Strong", "PP4"], 6, "Likely pathogenic")
+    assert "PP4" not in codes(**missense, phenotype_pp4=0)
+
+
+def test_pp4_is_never_the_point_that_reaches_pathogenic():
+    lof = {"consequences": ["stop_gained"], "gnomad_loeuf": 0.3, "gene_plp_lof": 2}  # PVS1 + PM2_Supporting = 9
+    result = run(**lof, phenotype_pp4=2)
+    assert (result.acmg_points, result.acmg_class) == (10, "Likely pathogenic")
+
+
+def test_pp4_dropped_by_benign_prediction_de_novo_and_genes_without_disease():
+    assert "PP4" not in codes(revel_score=0.01, consequences=["missense_variant"], phenotype_pp4=4)  # BP4
+    assert "PP4" not in codes(denovo_confirmed=1, denovo_confirmed_points=1, phenotype_pp4=4)
+    assert "PP4" not in codes(phenotype_pp4=4, omim_inheritance=None)
+    assert "PP4" not in codes(phenotype_pp4=4, clingen_no_disease=True)

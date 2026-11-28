@@ -145,6 +145,14 @@ de_novo_points AS (
         GROUP BY d.seq_id, d.locus_id, ct.n_terms
     ) t
 ),
+-- The case's PP4 points for the gene of the locus (PP4).
+occurrence_pp4 AS (
+    SELECT p.seq_id, lg.locus_id, max(p.pp4_points) AS pp4
+    FROM locus_gene lg
+    JOIN ${output_db}.acmg_phenotype p ON p.symbol = lg.symbol
+    WHERE p.seq_id IN (${cases})
+    GROUP BY p.seq_id, lg.locus_id
+),
 -- The best comphet partner of each proband: 4 P in trans, 3 P unphased, 2 LP in trans, 1 LP unphased.
 cohort_comphet AS (
     SELECT
@@ -245,7 +253,8 @@ SELECT
     CAST(coalesce(cl.lp_trans, IF(ch.category = 2, 1, 0)) AS BIGINT) AS comphet_lp_trans,
     CAST(coalesce(cl.p_unphased, IF(ch.category = 3, 1, 0)) AS BIGINT) AS comphet_p_unphased,
     CAST(coalesce(cl.lp_unphased, IF(ch.category = 1, 1, 0)) AS BIGINT) AS comphet_lp_unphased,
-    ch.partner_locus_id AS comphet_partner_locus_id
+    ch.partner_locus_id AS comphet_partner_locus_id,
+    CAST(coalesce(pp.pp4, 0) AS BIGINT) AS phenotype_pp4
 FROM occurrence o
 LEFT JOIN omim_locus om ON om.locus_id = o.locus_id
 LEFT JOIN clingen_locus cg ON cg.locus_id = o.locus_id
@@ -254,5 +263,6 @@ LEFT JOIN cohort_locus cl ON cl.locus_id = o.locus_id
 LEFT JOIN confirmed_parents cpa ON cpa.seq_id = o.seq_id
 LEFT JOIN rejected_parents rp ON rp.seq_id = o.seq_id
 LEFT JOIN de_novo_points dp ON dp.seq_id = o.seq_id AND dp.locus_id = o.locus_id
+LEFT JOIN occurrence_pp4 pp ON pp.seq_id = o.seq_id AND pp.locus_id = o.locus_id
 LEFT JOIN ${tenant_db}.snv__variant v ON v.locus_id = o.locus_id
 WHERE o.de_novo + o.carrier_parents + o.noncarrier_parents > 0 OR ch.category IS NOT NULL OR cl.locus_id IS NOT NULL

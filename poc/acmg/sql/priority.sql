@@ -56,9 +56,15 @@ citations AS (
 scored AS (
     SELECT
         c.seq_id, c.locus_id, c.transcript_id,
-        -- A code is the criterion plus an optional strength (BP4_Moderate): compare the criterion.
+        -- A code is the criterion plus an optional strength (BP4_Moderate): compare the criterion. Only the PP4
+        -- points beyond the class's PP4 (ours at Supporting, or a panel's): PP4 counts once.
         IF(arrays_overlap(array_map(x -> split_part(x, '_', 1), c.acmg_criteria), ${pp4_blocked_by}),
-            0, coalesce(p.pp4_points, 0)) AS pp4_points,
+            0, greatest(coalesce(p.pp4_points, 0) - CASE
+                WHEN array_contains(c.acmg_criteria, 'PP4_VeryStrong') THEN 8
+                WHEN array_contains(c.acmg_criteria, 'PP4_Strong') THEN 4
+                WHEN array_contains(c.acmg_criteria, 'PP4_Moderate') THEN 2
+                WHEN array_contains(c.acmg_criteria, 'PP4') THEN 1
+                ELSE 0 END, 0)) AS pp4_points,
         CASE
             WHEN arrays_overlap(om.inheritance_code, ${recessive})
                 AND NOT arrays_overlap(om.inheritance_code, ${dominant})
@@ -66,6 +72,10 @@ scored AS (
             WHEN arrays_overlap(om.inheritance_code, ${dominant})
                 AND NOT arrays_overlap(om.inheritance_code, ${recessive})
                 AND g.healthy_carrier_parent THEN ${healthy_parent_dominant_points}
+            WHEN arrays_overlap(om.inheritance_code, ${dominant})
+                AND arrays_overlap(om.inheritance_code, ${recessive})
+                AND g.zygosity = 'HET' AND sa.locus_id IS NULL AND g.healthy_carrier_parent
+                THEN ${healthy_parent_mixed_points}
             ELSE 0
         END AS inheritance_points,
         c.acmg_points,

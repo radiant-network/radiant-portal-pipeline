@@ -118,6 +118,7 @@ def test_points_follow_the_supporting_ratio():
 
 def test_pp4_points_take_the_table_of_the_case_terms():
     rule = Pp4Rule(
+        class_min_points=1,
         blocked_by=["BP4", "BP7"],
         tables=[
             Pp4Table(min_terms=1, bins={0.05: 4, 0.25: 2}),
