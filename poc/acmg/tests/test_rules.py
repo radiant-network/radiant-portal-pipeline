@@ -2,6 +2,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from acmg.exchange import de_novo_points
 from acmg.models import FACT_SCHEMA, AuditCriteria, Classification, Fact, Ruleset
 from acmg.rules import CRITERIA, classify
 from pydantic import ValidationError
@@ -267,21 +268,47 @@ def test_bs2_gnomad_or_local_homozygotes_in_omim_gene():
 
 
 @pytest.mark.parametrize(
-    ("probands", "code"), [(1, "PM6_Supporting"), (2, "PM6"), (4, "PM6_Strong"), (8, "PM6_VeryStrong")]
+    ("points", "code"), [(0.25, None), (0.5, "PM6_Supporting"), (1, "PM6"), (2, "PM6_Strong"), (4, "PM6_VeryStrong")]
 )
-def test_pm6_svi_points_from_assumed_de_novo(probands, code):
-    assert codes(denovo_assumed=probands, **NOT_RARE) == [code]
+def test_pm6_svi_points_from_assumed_de_novo(points, code):
+    assert codes(denovo_assumed=1, denovo_assumed_points=points, **NOT_RARE) == ([code] if code else [])
 
 
-@pytest.mark.parametrize(("probands", "code"), [(1, "PS2_Moderate"), (2, "PS2"), (4, "PS2_VeryStrong")])
-def test_ps2_svi_points_from_confirmed_de_novo(probands, code):
-    assert codes(denovo_confirmed=probands, **NOT_RARE) == [code]
+@pytest.mark.parametrize(
+    ("points", "code"),
+    [(0.5, "PS2_Supporting"), (1, "PS2_Moderate"), (2, "PS2"), (3.5, "PS2"), (4, "PS2_VeryStrong")],
+)
+def test_ps2_svi_points_from_confirmed_de_novo(points, code):
+    assert codes(denovo_confirmed=1, denovo_confirmed_points=points, **NOT_RARE) == [code]
+
+
+def test_ps2_strength_follows_the_points_not_the_probands():
+    # Three probands, 2 + 0.5 + 1: Strong, where three probands at 1 point would be VeryStrong.
+    mixed = run(denovo_confirmed=3, denovo_confirmed_points=3.5, **NOT_RARE).acmg_audit.criteria.PS2
+    assert (mixed.code, mixed.value, [d.value for d in mixed.details]) == ("PS2", 3.5, [3.0])
 
 
 def test_common_variant_called_de_novo_gets_no_ps2_or_pm6():
-    for denovo in ("denovo_confirmed", "denovo_assumed"):
-        assert codes(**{denovo: 1}, gnomad_af=0.02, **COMMON) == ["BS1"]
-        assert codes(**{denovo: 1}, gnomad_af=0.06, **COMMON) == ["BA1"]
+    for kind in ("confirmed", "assumed"):
+        de_novo = {f"denovo_{kind}": 1, f"denovo_{kind}_points": 2}
+        assert codes(**de_novo, gnomad_af=0.02, **COMMON) == ["BS1"]
+        assert codes(**de_novo, gnomad_af=0.06, **COMMON) == ["BA1"]
+
+
+def test_de_novo_points_sql_follows_the_ruleset_table():
+    assert de_novo_points(RULESET, "confirmed") == (
+        "CASE WHEN coalesce(n_terms, 0) = 0 THEN 1.0 WHEN pp4 >= 3 THEN 2.0 WHEN pp4 >= 1 THEN 1.0"
+        " WHEN pp4 >= 0 THEN 0.5 END"
+    )
+    assert "THEN 0.25 END" in de_novo_points(RULESET, "assumed")
+
+
+def test_de_novo_phenotype_table_must_decrease_down_to_zero():
+    for bounds in ([3, 1], [1, 3, 0], [3, 3, 0], []):
+        table = [{"min_pp4": b, "confirmed": 1, "assumed": 1} for b in bounds]
+        de_novo = {**RULESET.de_novo.model_dump(), "phenotype": table}
+        with pytest.raises(ValidationError):
+            Ruleset.model_validate({**RULESET.model_dump(), "de_novo": de_novo})
 
 
 def test_pm3_svi_points_from_comphet_partners():
@@ -385,7 +412,7 @@ def test_cancelled_lists_exclusions_and_caps_once():
     assert [c.model_dump() for c in lof.acmg_cancelled] == [{"criterion": "PP3", "cancelled_by": "PVS1"}]
     capped = run(**MISSENSE, **HOTSPOT, revel_score=0.95)
     assert [c.model_dump() for c in capped.acmg_cancelled] == [{"criterion": "PM1", "cancelled_by": "PP3"}]
-    common = run(denovo_confirmed=1, gnomad_af=0.06, **COMMON)
+    common = run(denovo_confirmed=1, denovo_confirmed_points=1, gnomad_af=0.06, **COMMON)
     assert [c.model_dump() for c in common.acmg_cancelled] == [
         {"criterion": "BS1", "cancelled_by": "BA1"},
         {"criterion": "PS2", "cancelled_by": "BA1"},

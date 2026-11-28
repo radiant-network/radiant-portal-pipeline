@@ -211,13 +211,13 @@ def bs2(rs: Ruleset) -> pl.Expr:
 
 
 def ps2(rs: Ruleset) -> pl.Expr:
-    points = pl.col("denovo_confirmed") * rs.de_novo.confirmed_points
-    return _scored(rs, "PS2", points, rs.svi_points, details={"denovo_probands": pl.col("denovo_confirmed")})
+    details = {"denovo_probands": pl.col("denovo_confirmed")}
+    return _scored(rs, "PS2", pl.col("denovo_confirmed_points"), rs.svi_points, details=details)
 
 
 def pm6(rs: Ruleset) -> pl.Expr:
-    points = pl.col("denovo_assumed") * rs.de_novo.assumed_points
-    return _scored(rs, "PM6", points, rs.svi_points, details={"denovo_probands": pl.col("denovo_assumed")})
+    details = {"denovo_probands": pl.col("denovo_assumed")}
+    return _scored(rs, "PM6", pl.col("denovo_assumed_points"), rs.svi_points, details=details)
 
 
 def pm3(rs: Ruleset) -> pl.Expr:

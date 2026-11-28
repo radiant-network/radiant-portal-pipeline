@@ -1,5 +1,5 @@
 # ACMG/AMP thresholds read by every engine of the POC. Bump `version` on any change: it is stored with each result.
-version: poc-33
+version: poc-34
 
 # Classified: the MANE Select consequence of a locus, when it has one of these consequences or a splice signal.
 # Everything else (intergenic, deep intronic, UTR without SpliceAI signal) would only get frequency criteria.
@@ -153,11 +153,16 @@ svi_points:
 # slivar de novo mode in an affected proband, both parents unaffected (slivar gate). Parentage confirmed (PS2) when
 # somalier finds both parents parent-child with the proband (output db's sample_relatedness), else assumed (PM6).
 # PS2 adds up the confirmed de novo of the tenant's affected probands, one per family, on a variant rare as for PM2
-# (else the case's own only); PM6 is the case's own. Points per proband, phenotype consistent with the gene but not
-# highly specific.
+# (else the case's own only); PM6 is the case's own. Points per proband, from how well its phenotype fits the gene
+# (ClinGen SVI de novo table, v1.1), read from its PP4 points for the gene (acmg_phenotype), the first row whose
+# min_pp4 is reached. A proband with HPO terms but none informative for the gene is the last row. No usable
+# phenotype (no HPO term beyond the root): no_phenotype, the fit is unknown.
 de_novo:
-  confirmed_points: 1.0
-  assumed_points: 0.5
+  phenotype:
+    - {min_pp4: 3, confirmed: 2, assumed: 1}       # specific to the gene
+    - {min_pp4: 1, confirmed: 1, assumed: 0.5}     # consistent, not specific
+    - {min_pp4: 0, confirmed: 0.5, assumed: 0.25}  # terms, none fits the gene
+  no_phenotype: {confirmed: 1, assumed: 0.5}
   parent_min_relatedness: 0.35   # first degree is 0.5
   parent_max_ibs0_share: 0.002   # parent-child share an allele at almost every site; siblings do not
 
@@ -201,8 +206,8 @@ bs4:
 # PP4: phenotype of the case vs the gene's (acmg/hpo.py), scored by `top`, the share of HPO-annotated genes as close
 # to the case. bins: top at most -> points. One table per number of case terms (the last min_terms reached).
 # Calibrated by acmg.simulate --cases on prod (phenotypes of cases published after the scoring HPO release, likelihood
-# ratio of each bin, capped at Strong) with 1 term, 3 terms + 1 noise, 5 terms + 2 noise. Enters the priority only,
-# never the ACMG class.
+# ratio of each bin, capped at Strong) with 1 term, 3 terms + 1 noise, 5 terms + 2 noise. PP4 itself enters the
+# priority only, never the ACMG class; only the de novo points (de_novo) read it.
 pp4:
   # Never on a variant that meets one of these (any strength): a phenotype match does not lift a variant predicted
   # harmless. Not BS1/BS2: they also hit common or incompletely penetrant pathogenic recessive variants (simulation:

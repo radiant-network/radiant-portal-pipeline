@@ -1,4 +1,5 @@
-"""ACMG classification of the affected probands of a tenant, or of some of them, in three steps.
+"""ACMG classification of the affected probands of a tenant, or of some of them, in three steps, after the phenotype
+(PP4 points of each gene for each affected proband of the tenant, which the de novo points of the occurrence step read).
 
 1. variant:        variant facts -> criteria met by each variant              -> acmg_variant_criteria
 2. occurrence:     occurrence facts -> criteria met by the case's own evidence -> acmg_occurrence_criteria
@@ -102,8 +103,17 @@ def files_properties(path: str) -> str:
     return ",\n".join(f'"{k}" = "{v}"' for k, v in props.items())
 
 
+def de_novo_points(rs: Ruleset, kind: str) -> str:
+    """SQL CASE of the de novo points of a proband (`kind`: confirmed or assumed), from its `pp4` points for the gene
+    and its `n_terms` (null or 0: no usable phenotype)."""
+    d = rs.de_novo
+    whens = " ".join(f"WHEN pp4 >= {p.min_pp4} THEN {getattr(p, kind)}" for p in d.phenotype)
+    return f"CASE WHEN coalesce(n_terms, 0) = 0 THEN {getattr(d.no_phenotype, kind)} {whens} END"
+
+
 def scope(args, rs: Ruleset) -> dict:
-    """Template parameters of the three facts queries: the cases asked for and the (locus, transcript) classified."""
+    """Template parameters of the facts queries: the cases asked for, every affected proband of the tenant (the cohort)
+    and the (locus, transcript) classified."""
     for key in ("shared_db", "tenant_db", "output_db", "tenant_code", "clinical_db"):
         if not IDENTIFIERS[key].fullmatch(getattr(args, key)):
             raise ValueError(f"invalid {key}: {getattr(args, key)!r}")
@@ -116,11 +126,12 @@ def scope(args, rs: Ruleset) -> dict:
     else:
         seq_ids = ""
     # Qualified columns: the fragment also sits in DELETE subqueries.
-    cases = (
+    cohort_cases = (
         f"SELECT se.seq_id FROM {args.shared_db}.staging_sequencing_experiment se"
         f" WHERE se.analysis_type = 'germline' AND se.tenant_code = '{args.tenant_code}' AND NOT se.deleted"
-        f" AND se.family_role = 'proband' AND se.affected_status = 'affected' {seq_ids}"
+        f" AND se.family_role = 'proband' AND se.affected_status = 'affected'"
     )
+    cases = f"{cohort_cases} {seq_ids}"
     consequences = ", ".join(f"'{c}'" for c in rs.scope.consequences)
     # VEP --merged flags both the Ensembl and the RefSeq copy of a MANE Select: keep the Ensembl one. Some genes
     # have the flag on the RefSeq copy only: their Ensembl canonical (the MANE in Ensembl) stands in. Genes with no
@@ -161,7 +172,10 @@ def scope(args, rs: Ruleset) -> dict:
         "pm2_max_af": str(rs.frequency.pm2_max_af),
         "pm2_cohort_max_pf": str(rs.frequency.pm2_cohort_max_pf),
         "cohort_min_pn": str(rs.frequency.cohort_min_pn),
+        "de_novo_confirmed_points": de_novo_points(rs, "confirmed"),
+        "de_novo_assumed_points": de_novo_points(rs, "assumed"),
         "cases": cases,
+        "cohort_cases": cohort_cases,
         "classified": classified,
         "occurrence_part": part,
         "comphet_part": part.replace("o.part", "ch.part"),
@@ -318,7 +332,8 @@ def replace_with_vcep(params: dict) -> dict:
 
 
 def load_phenotype(params: dict, rs: Ruleset, prefix: str, s3, symbols: pl.DataFrame) -> dict:
-    """Rebuilds acmg_phenotype for the cases: the PP4 points of each gene, from the case's HPO terms."""
+    """Rebuilds acmg_phenotype for the cohort: the PP4 points of each gene, from the case's HPO terms. The cohort, not
+    only the cases: PS2 adds up other probands' de novo by their own phenotype."""
     with connect() as conn, conn.cursor() as cur:
         cur.execute(sql("phenotype_facts.sql", **params))
         patients = pl.DataFrame(cur.fetchall(), schema={"case": pl.Int64, "hpo_id": pl.String}, orient="row")
@@ -334,7 +349,7 @@ def load_phenotype(params: dict, rs: Ruleset, prefix: str, s3, symbols: pl.DataF
     pq.write_table(genes.to_arrow(), f"{prefix}/phenotype/genes.parquet", filesystem=s3)
     columns = ", ".join(PHENOTYPE_COLUMNS)
     execute(
-        f"DELETE FROM {params['output_db']}.acmg_phenotype WHERE seq_id IN ({params['cases']});\n"
+        f"DELETE FROM {params['output_db']}.acmg_phenotype WHERE seq_id IN ({params['cohort_cases']});\n"
         f"INSERT INTO {params['output_db']}.acmg_phenotype ({columns})\nSELECT {columns}\n"
         f"FROM FILES(\n{files_properties(f's3://{prefix}/phenotype/genes.parquet')}\n)"
     )
@@ -430,13 +445,13 @@ def run(args) -> dict:
         log(clinvar_protein=load_protein(args.output_db))
         log(erepo=load_erepo(args.output_db, prefix, s3, rs))
         log(clinvar_citation_variations=load_citations(args.output_db, prefix, s3))
-        steps = {}
+        # First: the occurrence step reads each proband's phenotype.
+        steps = {"phenotype": load_phenotype(params, rs, prefix, s3, symbols)}
         for name in LEVELS:
             steps[name] = run_level(name, params, args, prefix, s3)
             # The VCEP's criteria replace the computed ones once both criteria levels are loaded.
             if name == "occurrence" and not args.no_vcep:
                 steps["vcep"] = replace_with_vcep(params)
-        steps["phenotype"] = load_phenotype(params, rs, prefix, s3, symbols)
         steps["priority"] = run_priority(params, args)
     finally:
         if not args.keep_files:

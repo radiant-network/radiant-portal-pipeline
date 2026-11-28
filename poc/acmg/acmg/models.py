@@ -129,11 +129,29 @@ class Pm4Rule(Frozen):
     consequences: list[str]
 
 
+class DeNovoPoints(Frozen):
+    confirmed: Annotated[float, Field(gt=0)]
+    assumed: Annotated[float, Field(gt=0)]
+
+
+class DeNovoPhenotype(DeNovoPoints):
+    min_pp4: Annotated[int, Field(ge=0)]
+
+
 class DeNovoRule(Frozen):
-    confirmed_points: Annotated[float, Field(gt=0)]
-    assumed_points: Annotated[float, Field(gt=0)]
+    # Written into the occurrence SQL (acmg.exchange.de_novo_points), hence the typed numbers.
+    phenotype: list[DeNovoPhenotype]
+    no_phenotype: DeNovoPoints
     parent_min_relatedness: Probability
     parent_max_ibs0_share: Probability
+
+    @model_validator(mode="after")
+    def _phenotype_by_pp4(self):
+        bounds = [p.min_pp4 for p in self.phenotype]
+        # The last row is 0: a proband with informative terms always reaches one.
+        if not bounds or bounds != sorted(set(bounds), reverse=True) or bounds[-1] != 0:
+            raise ValueError(f"de_novo.phenotype min_pp4 must strictly decrease down to 0: {bounds}")
+        return self
 
 
 class Pm3Points(Frozen):
@@ -372,8 +390,11 @@ class Fact(BaseModel):
     not_affected_carriers: int = 0
     not_affected_total: int = 0
     # The case's own evidence, from occurrence_facts.sql: counts over its affected members (the proband for now).
+    # Probands, and the ClinGen SVI points of their phenotype for the gene (de_novo in the ruleset).
     denovo_confirmed: int = 0
     denovo_assumed: int = 0
+    denovo_confirmed_points: float = 0.0
+    denovo_assumed_points: float = 0.0
     affected_carrier_parents: int = 0
     affected_noncarrier_parents: int = 0
     comphet_p_trans: int = 0
@@ -386,6 +407,8 @@ class Fact(BaseModel):
 OCCURRENCE_FIELDS = [
     "denovo_confirmed",
     "denovo_assumed",
+    "denovo_confirmed_points",
+    "denovo_assumed_points",
     "affected_carrier_parents",
     "affected_noncarrier_parents",
     "comphet_p_trans",

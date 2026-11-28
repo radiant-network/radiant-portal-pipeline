@@ -1,6 +1,12 @@
+from pathlib import Path
+
 import pytest
 from acmg.db import connect, execute, sql
+from acmg.exchange import de_novo_points
+from acmg.models import Ruleset
 from local.setup import sql as local_sql
+
+RULESET = Ruleset.load(Path(__file__).parents[1] / "ruleset.yaml")
 
 DB = "acmg_poc_occurrence_test"
 DE_NOVO = "'autosomal_dominant_de_novo', 'slivar'"
@@ -8,6 +14,8 @@ PARAMS = {
     "shared_db": DB, "tenant_db": DB, "output_db": DB, "tenant_code": "t", "occurrence_part": "",
     "clinvar_min_stars": 0, "pm2_max_af": 0.0001, "pm2_cohort_max_pf": 0.01, "cohort_min_pn": 20,
     "parent_min_relatedness": 0.35, "parent_max_ibs0_share": 0.002,
+    "de_novo_confirmed_points": de_novo_points(RULESET, "confirmed"),
+    "de_novo_assumed_points": de_novo_points(RULESET, "assumed"),
 }  # fmt: skip
 
 
@@ -36,14 +44,30 @@ def not_affected_carriers(locus: int, carriers: int) -> None:
     execute(f"UPDATE {DB}.snv__variant SET germline_pc_wgs_not_affected = {carriers} WHERE locus_id = {locus}")
 
 
-def denovo(*probands: int) -> dict[int, tuple[int, int]]:
-    """(denovo_confirmed, denovo_assumed) per proband and locus of the facts."""
+def phenotype(proband: int, symbol: str = "G1", pp4: int = 0, n_terms: int = 3) -> None:
+    """The proband's acmg_phenotype row for a gene: no row at all is a proband without usable phenotype."""
+    execute(f"INSERT INTO {DB}.acmg_phenotype (seq_id, symbol, n_terms, score, top, pp4_points, ruleset_version)"
+            f" VALUES ({proband}, '{symbol}', {n_terms}, 1, 0.5, {pp4}, 'x')")
+
+
+def facts(*probands: int, columns: str) -> dict[tuple[int, int], tuple]:
+    """`columns` of the occurrence facts per (proband, locus)."""
     cases = " UNION ALL ".join(f"SELECT {p}" for p in probands)
     classified = "SELECT locus_id, 'T1' AS transcript_id FROM " + DB + ".snv__variant"
     query = sql("occurrence_facts.sql", **PARAMS, cases=cases, classified=classified)
     with connect() as conn, conn.cursor() as cur:
-        cur.execute(f"SELECT seq_id, locus_id, denovo_confirmed, denovo_assumed FROM ({query}) f")
-        return {(seq_id, locus): (confirmed, assumed) for seq_id, locus, confirmed, assumed in cur.fetchall()}
+        cur.execute(f"SELECT seq_id, locus_id, {columns} FROM ({query}) f")
+        return {(seq_id, locus): tuple(float(v) for v in values) for seq_id, locus, *values in cur.fetchall()}
+
+
+def denovo(*probands: int) -> dict[tuple[int, int], tuple]:
+    """(denovo_confirmed, denovo_assumed) per proband and locus of the facts."""
+    return facts(*probands, columns="denovo_confirmed, denovo_assumed")
+
+
+def denovo_points(*probands: int) -> dict[tuple[int, int], tuple]:
+    """(denovo_confirmed_points, denovo_assumed_points) per proband and locus of the facts."""
+    return facts(*probands, columns="denovo_confirmed_points, denovo_assumed_points")
 
 
 @pytest.fixture(autouse=True)
@@ -56,6 +80,8 @@ def local_starrocks():
     execute(sql("create_tables.sql", output_db=DB))
     execute(local_sql("schema.sql", shared_db=DB, tenant_db=DB))
     execute(f"INSERT INTO {DB}.snv__variant (locus_id) VALUES (100), (200), (300)")
+    execute(f"INSERT INTO {DB}.snv__consequence (locus_id, symbol, transcript_id)"
+            f" VALUES (100, 'G1', 'T1'), (200, 'G1', 'T1'), (300, 'G1', 'T1')")
     yield
     execute(f"DROP DATABASE IF EXISTS {DB} FORCE; DROP DATABASE IF EXISTS {DB}_out FORCE")
 
@@ -84,3 +110,47 @@ def test_rejected_parent_gives_no_ps2_and_no_pm6():
 def test_untested_parent_stays_assumed():
     untested = family(1, de_novo_locus=300)
     assert denovo(untested)[(untested, 300)] == (0, 1)
+
+
+# (phenotype of the proband, confirmed points, assumed points): one row of the ruleset's table each.
+PHENOTYPES = {
+    "specific": (lambda p: phenotype(p, pp4=3), 2, 1),
+    "very_specific": (lambda p: phenotype(p, pp4=4), 2, 1),
+    "consistent": (lambda p: phenotype(p, pp4=2), 1, 0.5),
+    "weakly_consistent": (lambda p: phenotype(p, pp4=1), 1, 0.5),
+    "terms_but_none_fits_the_gene": (lambda p: phenotype(p, pp4=0), 0.5, 0.25),
+    "terms_of_another_gene_only": (lambda p: phenotype(p, symbol="G2", pp4=4), 0.5, 0.25),
+    "no_phenotype": (lambda p: None, 1, 0.5),
+}
+
+
+@pytest.mark.parametrize("name", PHENOTYPES)
+def test_de_novo_points_follow_the_phenotype_of_the_proband(name):
+    set_phenotype, confirmed_points, assumed_points = PHENOTYPES[name]
+    confirmed = family(1, de_novo_locus=100)
+    assumed = family(2, de_novo_locus=200)
+    relatedness(1)  # only the first proband's parents are confirmed
+    set_phenotype(confirmed), set_phenotype(assumed)
+    points = denovo_points(confirmed, assumed)
+    assert points[(confirmed, 100)] == (confirmed_points, 0)
+    assert points[(assumed, 200)] == (0, assumed_points)
+
+
+def test_cohort_de_novo_adds_up_each_probands_own_points():
+    specific, weak, unknown = family(1, de_novo_locus=100), family(2, de_novo_locus=100), family(3, de_novo_locus=100)
+    for case in (1, 2, 3):
+        relatedness(case)
+    phenotype(specific, pp4=3)
+    phenotype(weak, symbol="G2", pp4=4)  # terms, none for this gene
+    points = denovo_points(specific, weak, unknown)
+    assert denovo(specific, weak, unknown)[(weak, 100)] == (3, 0)
+    # 2 + 0.5 + 1 for each of the three: the cohort's total, whoever is asked.
+    assert {points[(p, 100)] for p in (specific, weak, unknown)} == {(3.5, 0)}
+
+
+def test_rejected_parent_gives_no_points_either():
+    rejected = family(1, de_novo_locus=200)
+    relatedness(1, relatedness=0.25, ibs0=60_000, parents=(2,))
+    relatedness(1, parents=(3,))
+    phenotype(rejected, pp4=4)
+    assert denovo_points(rejected)[(rejected, 200)] == (0, 0)

@@ -1,6 +1,7 @@
 -- Occurrence facts: one row per (seq_id, locus) of the cases asked for with evidence: of the case itself (a de novo
 -- call, an affected parent's call) or of the cohort on the locus. De novo (PS2) and comphet (PM3) counts are over the
--- tenant's affected probands, one per family (ClinGen SVI points add up over unrelated probands). No rule logic here.
+-- tenant's affected probands, one per family (ClinGen SVI points add up over unrelated probands); the de novo points
+-- of each proband follow its phenotype for the gene (acmg_phenotype, loaded before this step), by the ruleset's table.
 WITH classified AS (
     ${classified}
 ),
@@ -97,14 +98,43 @@ rare_locus AS (
             IF(v.germline_pn_wxs_not_affected >= ${cohort_min_pn}, v.germline_pf_wxs_not_affected, 0)
         )), 0) <= ${pm2_cohort_max_pf}
 ),
-cohort_de_novo AS (
+-- Every slivar de novo call of the tenant on a classified locus.
+de_novo_call AS (
     SELECT DISTINCT o.seq_id, o.locus_id
     FROM ${tenant_db}.germline__snv__occurrence o
-    JOIN cohort c ON c.seq_id = o.seq_id AND c.parentage_confirmed
     WHERE o.transmission_mode_source = 'slivar'
         AND o.transmission_mode IN ('autosomal_dominant_de_novo', 'x_linked_dominant_de_novo',
                                     'x_linked_recessive_de_novo')
         AND o.locus_id IN (SELECT locus_id FROM classified)
+),
+cohort_de_novo AS (
+    SELECT d.seq_id, d.locus_id
+    FROM de_novo_call d
+    JOIN cohort c ON c.seq_id = d.seq_id AND c.parentage_confirmed
+),
+-- Phenotype fit of a proband to the gene of a locus (current HGNC symbol; the best of the locus's genes): its PP4
+-- points there (none: 0) and its number of terms. No row of the case in acmg_phenotype: no usable phenotype (no HPO
+-- term beyond the root, or none sharing an informative term with any gene), points as if unknown.
+locus_gene AS (
+    SELECT DISTINCT k.locus_id, coalesce(gs.current, c.symbol) AS symbol
+    FROM classified k
+    JOIN ${shared_db}.snv__consequence c ON c.locus_id = k.locus_id AND c.transcript_id = k.transcript_id
+    LEFT JOIN ${output_db}.gene_symbol gs ON gs.symbol = c.symbol
+),
+case_terms AS (
+    SELECT seq_id, max(n_terms) AS n_terms FROM ${output_db}.acmg_phenotype GROUP BY seq_id
+),
+de_novo_points AS (
+    SELECT seq_id, locus_id, CAST(${de_novo_confirmed_points} AS DOUBLE) AS confirmed,
+        CAST(${de_novo_assumed_points} AS DOUBLE) AS assumed
+    FROM (
+        SELECT d.seq_id, d.locus_id, ct.n_terms, coalesce(max(p.pp4_points), 0) AS pp4
+        FROM de_novo_call d
+        LEFT JOIN case_terms ct ON ct.seq_id = d.seq_id
+        LEFT JOIN locus_gene lg ON lg.locus_id = d.locus_id
+        LEFT JOIN ${output_db}.acmg_phenotype p ON p.seq_id = d.seq_id AND p.symbol = lg.symbol
+        GROUP BY d.seq_id, d.locus_id, ct.n_terms
+    ) t
 ),
 -- The best comphet partner of each proband: 4 P in trans, 3 P unphased, 2 LP in trans, 1 LP unphased.
 cohort_comphet AS (
@@ -147,6 +177,7 @@ cohort_locus AS (
     SELECT
         e.locus_id,
         sum(IF(d.seq_id IS NULL, 0, 1)) AS denovo_confirmed,
+        sum(IF(d.seq_id IS NULL, 0, dp.confirmed)) AS denovo_confirmed_points,
         sum(IF(ch.category = 4, 1, 0)) AS p_trans,
         sum(IF(ch.category = 2, 1, 0)) AS lp_trans,
         sum(IF(ch.category = 3, 1, 0)) AS p_unphased,
@@ -154,6 +185,7 @@ cohort_locus AS (
     FROM cohort_evidence e
     LEFT JOIN shadowed sh ON sh.seq_id = e.seq_id AND sh.locus_id = e.locus_id
     LEFT JOIN cohort_de_novo d ON d.seq_id = e.seq_id AND d.locus_id = e.locus_id
+    LEFT JOIN de_novo_points dp ON dp.seq_id = e.seq_id AND dp.locus_id = e.locus_id
     LEFT JOIN cohort_comphet ch ON ch.seq_id = e.seq_id AND ch.locus_id = e.locus_id
     WHERE sh.seq_id IS NULL
     GROUP BY e.locus_id
@@ -188,8 +220,15 @@ SELECT
         IF(coalesce(v.germline_pc_wgs_not_affected, 0) + coalesce(v.germline_pc_wxs_not_affected, 0) > 0,
             NULL, cl.denovo_confirmed),
         IF(coalesce(cpa.parents, 0) = 2, o.de_novo, 0))) AS BIGINT) AS denovo_confirmed,
+    -- The same, in SVI points: each proband's by its own phenotype.
+    IF(rp.seq_id IS NOT NULL, 0.0, coalesce(
+        IF(coalesce(v.germline_pc_wgs_not_affected, 0) + coalesce(v.germline_pc_wxs_not_affected, 0) > 0,
+            NULL, cl.denovo_confirmed_points),
+        IF(coalesce(cpa.parents, 0) = 2 AND o.de_novo = 1, dp.confirmed, 0.0))) AS denovo_confirmed_points,
     -- PM6: the case's own unconfirmed de novo only.
     CAST(IF(rp.seq_id IS NOT NULL OR coalesce(cpa.parents, 0) = 2, 0, o.de_novo) AS BIGINT) AS denovo_assumed,
+    IF(rp.seq_id IS NOT NULL OR coalesce(cpa.parents, 0) = 2 OR o.de_novo = 0, 0.0, dp.assumed)
+        AS denovo_assumed_points,
     CAST(o.carrier_parents AS BIGINT) AS affected_carrier_parents,
     CAST(o.noncarrier_parents AS BIGINT) AS affected_noncarrier_parents,
     CAST(coalesce(cl.p_trans, IF(ch.category = 4, 1, 0)) AS BIGINT) AS comphet_p_trans,
@@ -203,5 +242,6 @@ LEFT JOIN cohort_comphet ch ON ch.seq_id = o.seq_id AND ch.locus_id = o.locus_id
 LEFT JOIN cohort_locus cl ON cl.locus_id = o.locus_id
 LEFT JOIN confirmed_parents cpa ON cpa.seq_id = o.seq_id
 LEFT JOIN rejected_parents rp ON rp.seq_id = o.seq_id
+LEFT JOIN de_novo_points dp ON dp.seq_id = o.seq_id AND dp.locus_id = o.locus_id
 LEFT JOIN ${tenant_db}.snv__variant v ON v.locus_id = o.locus_id
 WHERE o.de_novo + o.carrier_parents + o.noncarrier_parents > 0 OR ch.category IS NOT NULL OR cl.locus_id IS NOT NULL

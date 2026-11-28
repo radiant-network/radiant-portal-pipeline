@@ -1,31 +1,32 @@
 # ACMG classifier POC
 
 Classifies the occurrences of the affected probands of a tenant (all of them, one import part, or some sequencings)
-with the ACMG/AMP rules of `ruleset.yaml`, then ranks them by priority, in five steps:
+with the ACMG/AMP rules of `ruleset.yaml`, then ranks them by priority, in five steps (the phenotype first: the
+de novo points of step 3 read it):
 
 | Step | Facts (`sql/`) | Grain | Output (in `--output-db`) |
 |---|---|---|---|
-| 1. variant | `variant_facts.sql`, then `vcep_criteria.sql` | (locus, MANE transcript) | `acmg_variant_criteria`: one row per criterion met |
-| 2. occurrence | `occurrence_facts.sql` | (seq_id, locus), only where the case has evidence of its own | `acmg_occurrence_criteria`: one row per criterion met |
-| 3. classification | `classification_facts.sql`: both criteria tables per occurrence | (seq_id, locus, MANE transcript) | `acmg_classification`: class, points, codes, cancelled criteria |
-| 4. phenotype | `phenotype_facts.sql`: the case's observed HPO terms | (seq_id, gene) | `acmg_phenotype`: similarity, `top`, PP4 points |
+| 1. phenotype | `phenotype_facts.sql`: the observed HPO terms of every affected proband of the tenant | (seq_id, gene) | `acmg_phenotype`: similarity, `top`, PP4 points |
+| 2. variant | `variant_facts.sql`, then `vcep_criteria.sql` | (locus, MANE transcript) | `acmg_variant_criteria`: one row per criterion met |
+| 3. occurrence | `occurrence_facts.sql` | (seq_id, locus), only where the case has evidence of its own | `acmg_occurrence_criteria`: one row per criterion met |
+| 4. classification | `classification_facts.sql`: both criteria tables per occurrence | (seq_id, locus, MANE transcript) | `acmg_classification`: class, points, codes, cancelled criteria |
 | 5. priority | `priority.sql`, in StarRocks | (seq_id, locus, MANE transcript) | `acmg_priority`: ACMG points + PP4 + inheritance fit, as a probability; `pmid_count` and `published` (ClinVar citations) |
 
-Exclusions (BA1 cancels BS1, PVS1 cancels PP3, BP2 cancels PM3) and point caps (PM1 + PP3) apply at step 3, so the
+Exclusions (BA1 cancels BS1, PVS1 cancels PP3, BP2 cancels PM3) and point caps (PM1 + PP3) apply at step 4, so the
 criteria tables hold every criterion met, and `acmg_classification.acmg_cancelled` the ones dropped and by which
 criterion. Each criterion row explains itself for a report: `value` and `threshold` (the main test), `source` (the
 branch that met it: `revel` or `spliceai` for PP3, `clingen_hi` or `clinvar_lof` for PVS1, `gnomad` or `cohort` for
 BA1/BS1/BS2), `details` (every other value it tested, e.g. PS4's 2x2 table and confidence bound) and `refs` (the
 comphet partner's locus for PM3/BP2). The output tables are created if missing: drop them after a column change.
 
-PP4 and the inheritance fit enter the priority only, never the ACMG class: PP4's strengths come from a simulation
+PP4 and the inheritance fit enter the priority only, never the ACMG class (PP4 also scales the de novo points, below): PP4's strengths come from a simulation
 (below), not from a clinical review, and never adds to a variant predicted harmless (`pp4.blocked_by`: BP4, BP7). The inheritance fit takes points from a HET variant of a recessive-only gene
 (OMIM) with no comphet partner classed VUS or above (alone, it cannot explain the case), and from a variant of a
 dominant-only gene carried by a non-affected parent (unlikely causal unless the penetrance is incomplete). Sort a case by
 `priority_probability`, the probability of pathogenicity of the points (Tavtigian 2018: prior 0.1, 8 points = odds
 350).
 
-Steps 1 to 3 run the same way: StarRocks unloads the facts to Parquet on S3 (`INSERT INTO FILES()`), N worker processes
+Steps 2 to 4 run the same way: StarRocks unloads the facts to Parquet on S3 (`INSERT INTO FILES()`), N worker processes
 apply the rules (Polars expressions in `acmg/rules.py`, thresholds validated by the Pydantic models of
 `acmg/models.py`), StarRocks loads their files back with one `INSERT ... SELECT FROM FILES()`. Before the load, the
 rows of the scope are deleted: a rerun (new ClinVar, new occurrences) replaces them.
@@ -50,10 +51,22 @@ rows of the scope are deleted: a rerun (new ClinVar, new occurrences) replaces t
 | variant | PP2, BP1 | missense and LoF shares of the gene's ClinVar P/LP (`clinvar.mc`); PP2 is `disabled` (ClinGen VCEPs almost never apply it) | POC thresholds; `mc` format to check |
 | variant | BS2 | homozygotes in gnomAD (Strong from 50, else Supporting) or the tenant's not-affected (Supporting), gene with an OMIM inheritance; not on a ClinVar P/LP of `clinvar.expert_min_stars` (nor BS1) | POC thresholds; no penetrance data |
 | variant | PS4 | odds ratio affected vs not affected of the tenant (`germline_pc/pn_{wgs,wxs}_{affected,not_affected}`), CI lower bound > 1, variant meeting PM2 | individuals, not families: relatives and the case itself counted; not affected are mostly parents |
-| occurrence | PS2, PM6 | slivar de novo calls (slivar requires both parents unaffected). PS2: confirmed de novo (somalier finds both parents parent-child, `sample_relatedness`) of the tenant's affected probands on the variant, one per family (first-degree relatives and duplicates count once), on a variant rare as for PM2 and that no not affected of the tenant carries, else the case's own; PM6: the case's own unconfirmed de novo; neither when somalier finds a parent related to the proband but not parent-child | one proband = PS2_Moderate; phenotype specificity not scored, nor whether the other probands' phenotypes match |
+| occurrence | PS2, PM6 | slivar de novo calls (slivar requires both parents unaffected). PS2: confirmed de novo (somalier finds both parents parent-child, `sample_relatedness`) of the tenant's affected probands on the variant, one per family (first-degree relatives and duplicates count once), on a variant rare as for PM2 and that no not affected of the tenant carries, else the case's own; PM6: the case's own unconfirmed de novo; neither when somalier finds a parent related to the proband but not parent-child. Points per proband from its phenotype for the gene, as ClinGen SVI's de novo table (below); PS2 adds up each proband's own points | phenotype from the PP4 points of `acmg_phenotype`, not a clinical review; a proband with terms but sharing none informative with any gene counts as without phenotype |
 | occurrence | PP1, BS4 | the proband's affected parents carrying / not carrying the variant; BS4 in a dominant-only gene (OMIM) | PP1 never fires with 2 parents (< 3 meioses): segregation across families is for the ETL; BS4 assumes full penetrance |
 | occurrence | PM3 | comphet partners (`germline__snv__comphet`) P/LP in ClinVar of the tenant's affected probands on the variant, one per family, on a variant rare as for PM2, else the case's own; "trans" in a complete trio with both parents confirmed | no homozygous branch; other probands' phenotypes not compared |
 | occurrence | BP2 | in trans with a ClinVar pathogenic variant in a dominant-only gene (OMIM) | no "in cis" branch |
+
+De novo points (`de_novo` in the ruleset), confirmed (PS2) / assumed (PM6), from the proband's PP4 points for the gene:
+
+| Phenotype of the proband | PS2 | PM6 |
+|---|---|---|
+| PP4 ≥ 3 (specific to the gene) | 2 | 1 |
+| PP4 1 or 2 (consistent, not specific) | 1 | 0.5 |
+| PP4 0, HPO terms informative for some gene | 0.5 | 0.25 |
+| no usable phenotype (no HPO term beyond `HP:0000005`) | 1 | 0.5 |
+
+The strength comes from the total (`svi_points`: 0.5 Supporting, 1 Moderate, 2 Strong, 4 VeryStrong). The phenotype
+step covers every affected proband of the tenant, not only the cases of the run, as the cohort's PS2 needs theirs.
 
 OMIM inheritance (BS2, BS4, BP2, inheritance fit) is the classified transcript's gene's, from `omim_gene_panel`:
 `snv__variant.omim_inheritance_code` is the variant's picked gene's, an overlapping gene's at some loci (KDM6B
@@ -207,7 +220,7 @@ spikes out).
 
 | | |
 |---|---|
-| Reads | the three facts queries: `<shared db>.snv__consequence`, `gnomad_genomes_v3`, `clinvar`, `clinvar_rcv_summary`, `ensembl_exon_by_gene`, `staging_sequencing_experiment`, `<tenant db>.snv__variant`, `germline__snv__occurrence`, `germline__snv__comphet`; the ClinGen files under `<S3_BUCKET>/clingen/`, the HGNC file under `<S3_BUCKET>/hgnc/`, the erepo export under `<S3_BUCKET>/erepo/`, the CSpec export under `<S3_BUCKET>/cspec/`, `<S3_BUCKET>/clinvar_protein/`, `var_citations.txt` under `<S3_BUCKET>/clinvar_citations/` |
+| Reads | the facts queries: `<shared db>.snv__consequence`, `gnomad_genomes_v3`, `clinvar`, `clinvar_rcv_summary`, `ensembl_exon_by_gene`, `staging_sequencing_experiment`, `<tenant db>.snv__variant`, `germline__snv__occurrence`, `germline__snv__comphet`; the ClinGen files under `<S3_BUCKET>/clingen/`, the HGNC file under `<S3_BUCKET>/hgnc/`, the erepo export under `<S3_BUCKET>/erepo/`, the CSpec export under `<S3_BUCKET>/cspec/`, `<S3_BUCKET>/clinvar_protein/`, `var_citations.txt` under `<S3_BUCKET>/clinvar_citations/` |
 | Writes | the run's files under `s3://<bucket>/runs/<run id>/` (deleted at the end), the tables of `--output-db` (created if missing; **refused if it is the shared or the tenant database**) |
 | Never | DROP, TRUNCATE, UPDATE or DELETE on a Radiant table |
 | Prints | counts per class and per criterion, file and row counts, timings |
