@@ -118,8 +118,8 @@ PHENOTYPES = {
     "very_specific": (lambda p: phenotype(p, pp4=4), 2, 1),
     "consistent": (lambda p: phenotype(p, pp4=2), 1, 0.5),
     "weakly_consistent": (lambda p: phenotype(p, pp4=1), 1, 0.5),
-    "terms_but_none_fits_the_gene": (lambda p: phenotype(p, pp4=0), 0.5, 0.25),
-    "terms_of_another_gene_only": (lambda p: phenotype(p, symbol="G2", pp4=4), 0.5, 0.25),
+    "terms_but_none_fits_the_gene": (lambda p: phenotype(p, pp4=0), 1, 0.5),
+    "terms_of_another_gene_only": (lambda p: phenotype(p, symbol="G2", pp4=4), 1, 0.5),
     "no_phenotype": (lambda p: None, 1, 0.5),
 }
 
@@ -144,8 +144,8 @@ def test_cohort_de_novo_adds_up_each_probands_own_points():
     phenotype(weak, symbol="G2", pp4=4)  # terms, none for this gene
     points = denovo_points(specific, weak, unknown)
     assert denovo(specific, weak, unknown)[(weak, 100)] == (3, 0)
-    # 2 + 0.5 + 1 for each of the three: the cohort's total, whoever is asked.
-    assert {points[(p, 100)] for p in (specific, weak, unknown)} == {(3.5, 0)}
+    # 2 + 1 + 1 for each of the three: the cohort's total, whoever is asked.
+    assert {points[(p, 100)] for p in (specific, weak, unknown)} == {(4.0, 0)}
 
 
 def test_rejected_parent_gives_no_points_either():

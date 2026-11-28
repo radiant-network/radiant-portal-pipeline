@@ -36,6 +36,15 @@ omim_locus AS (
     ) om ON om.symbol = coalesce(gs.current, c.symbol)
     GROUP BY k.locus_id
 ),
+-- ClinGen no-disease flag of the same gene.
+clingen_locus AS (
+    SELECT k.locus_id, max(cgn.no_disease) AS no_disease
+    FROM classified k
+    JOIN ${shared_db}.snv__consequence c ON c.locus_id = k.locus_id AND c.transcript_id = k.transcript_id
+    LEFT JOIN ${output_db}.gene_symbol gs ON gs.symbol = c.symbol
+    JOIN ${output_db}.clingen_gene cgn ON cgn.symbol = coalesce(gs.current, c.symbol)
+    GROUP BY k.locus_id
+),
 sequencing AS (
     SELECT DISTINCT case_id, seq_id, family_role, affected_status
     FROM ${shared_db}.staging_sequencing_experiment
@@ -214,6 +223,7 @@ SELECT
     CAST(o.seq_id AS BIGINT) AS seq_id,
     o.locus_id,
     om.inheritance_code AS omim_inheritance,
+    coalesce(cg.no_disease, FALSE) AS clingen_no_disease,
     -- Nothing with a rejected parent. Cohort counts on a rare variant (the case included), unless a not affected of the
     -- tenant carries it (the case may have inherited it), else the case's own.
     CAST(IF(rp.seq_id IS NOT NULL, 0, coalesce(
@@ -238,6 +248,7 @@ SELECT
     ch.partner_locus_id AS comphet_partner_locus_id
 FROM occurrence o
 LEFT JOIN omim_locus om ON om.locus_id = o.locus_id
+LEFT JOIN clingen_locus cg ON cg.locus_id = o.locus_id
 LEFT JOIN cohort_comphet ch ON ch.seq_id = o.seq_id AND ch.locus_id = o.locus_id
 LEFT JOIN cohort_locus cl ON cl.locus_id = o.locus_id
 LEFT JOIN confirmed_parents cpa ON cpa.seq_id = o.seq_id

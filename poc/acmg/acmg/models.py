@@ -215,6 +215,7 @@ class ClinvarRule(Frozen):
 
 class ClingenRule(Frozen):
     no_disease_drops: list[str]
+    no_omim_drops: list[str]
 
 
 class Pm1Rule(Frozen):
@@ -380,7 +381,7 @@ class Fact(BaseModel):
     splice_frameshift: bool | None = None
     gnomad_hom: int | None = None
     local_hom_not_affected: int = 0
-    omim_inheritance: list[str] = []
+    omim_inheritance: list[str] | None = []  # None: not an OMIM gene
     # ClinGen: haploinsufficiency score; every gene-disease validity is Disputed, Refuted or No Known Disease.
     clingen_hi_score: int | None = None
     clingen_no_disease: bool = False
@@ -516,11 +517,12 @@ def polars_schema(model: type[BaseModel]) -> dict[str, pl.DataType]:
 
 FACT_SCHEMA = polars_schema(Fact)
 VARIANT_FACT_SCHEMA = {k: v for k, v in FACT_SCHEMA.items() if k not in OCCURRENCE_FIELDS}
-# BP2 reads the gene's inheritance next to the case's comphet partner.
+# BP2 reads the gene's inheritance next to the case's comphet partner; the gene-disease gate its OMIM and ClinGen.
 OCCURRENCE_FACT_SCHEMA = {
     "seq_id": pl.Int64,
     "locus_id": pl.Int64,
     "omim_inheritance": FACT_SCHEMA["omim_inheritance"],
+    "clingen_no_disease": FACT_SCHEMA["clingen_no_disease"],
 } | {k: FACT_SCHEMA[k] for k in OCCURRENCE_FIELDS}
 EVIDENCE_DTYPE = pl.Struct(polars_schema(Evidence))
 DETAILS_DTYPE = pl.List(pl.Struct(polars_schema(Detail)))

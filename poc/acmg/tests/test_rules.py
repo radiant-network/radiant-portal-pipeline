@@ -297,10 +297,9 @@ def test_common_variant_called_de_novo_gets_no_ps2_or_pm6():
 
 def test_de_novo_points_sql_follows_the_ruleset_table():
     assert de_novo_points(RULESET, "confirmed") == (
-        "CASE WHEN coalesce(n_terms, 0) = 0 THEN 1.0 WHEN pp4 >= 3 THEN 2.0 WHEN pp4 >= 1 THEN 1.0"
-        " WHEN pp4 >= 0 THEN 0.5 END"
+        "CASE WHEN coalesce(n_terms, 0) = 0 THEN 1.0 WHEN pp4 >= 3 THEN 2.0 WHEN pp4 >= 0 THEN 1.0 END"
     )
-    assert "THEN 0.25 END" in de_novo_points(RULESET, "assumed")
+    assert "THEN 0.5 END" in de_novo_points(RULESET, "assumed")
 
 
 def test_de_novo_phenotype_table_must_decrease_down_to_zero():
@@ -381,6 +380,14 @@ def test_pvs1_from_clingen_haploinsufficiency():
 def test_gene_without_disease_drops_pathogenic_gene_criteria():
     assert codes(consequences=["stop_gained"], clingen_hi_score=3, clingen_no_disease=True, **NOT_RARE) == []
     assert codes(**MISSENSE, **HOTSPOT, clingen_no_disease=True) == []
+    assert codes(denovo_confirmed=1, denovo_confirmed_points=1, clingen_no_disease=True, **NOT_RARE) == []
+
+
+def test_de_novo_and_comphet_need_an_omim_gene():
+    assert codes(denovo_confirmed=1, denovo_confirmed_points=1, omim_inheritance=None, **NOT_RARE) == []
+    assert codes(denovo_assumed=1, denovo_assumed_points=0.5, omim_inheritance=None, **NOT_RARE) == []
+    assert codes(comphet_p_trans=1, omim_inheritance=None, **NOT_RARE) == []
+    assert codes(denovo_confirmed=1, denovo_confirmed_points=1, **NOT_RARE) == ["PS2_Moderate"]
 
 
 def test_audit_names_the_branch_that_met_the_criterion():
