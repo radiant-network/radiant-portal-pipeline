@@ -87,12 +87,23 @@ def _cohort_af(rs: Ruleset) -> pl.Expr:
     return 1 - (1 - pl.max_horizontal(pf("wgs"), pf("wxs"))).sqrt()
 
 
+def _control_af(rs: Ruleset) -> pl.Expr:
+    """The ETL's allele frequency in the tenant's not affected (WGS or WXS, the higher), null below gnomAD's allele
+    count: a handful of people say nothing about a population frequency."""
+
+    def kind_af(kind: str) -> pl.Expr:
+        n = pl.col(f"germline_pn_{kind}_not_affected")
+        return pl.when(2 * n >= rs.frequency.min_an).then(pl.col(f"germline_af_{kind}_not_affected"))
+
+    return pl.max_horizontal(kind_af("wgs"), kind_af("wxs"))
+
+
 def _control_frequency(rs: Ruleset) -> tuple[pl.Expr, pl.Expr, dict[str, pl.Expr]]:
     """BA1/BS1 frequency: gnomAD AF (enough alleles) or the tenant's not-affected AF, the higher; its source and
     details. The tenant's is left out for ClinVar P/LP: a founder variant is common in a regional cohort and still
     pathogenic."""
     gnomad = pl.when(an >= rs.frequency.min_an).then(af)
-    cohort = pl.when(~pl.col("clinvar_plp")).then(_cohort_af(rs))
+    cohort = pl.when(~pl.col("clinvar_plp")).then(_control_af(rs))
     source = pl.when(gnomad >= cohort.fill_null(0.0)).then(pl.lit("gnomad")).otherwise(pl.lit("cohort"))
     details = {"gnomad_af": af, "gnomad_an": an, "cohort_af": cohort}
     return pl.max_horizontal(gnomad, cohort), source, details

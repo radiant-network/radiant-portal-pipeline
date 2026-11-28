@@ -40,7 +40,7 @@ rows of the scope are deleted: a rerun (new ClinVar, new occurrences) replaces t
 
 | Level | Criterion | Data | Limit |
 |---|---|---|---|
-| variant | BA1, BS1, PM2_Supporting | `gnomad_genomes_v3` (global AF, AN) and the AF of the tenant's not affected (`snv__variant` carrier frequency, Hardy-Weinberg), the higher, except for ClinVar P/LP; PM2 dropped when common in the not affected | global AF, not grpmax; no BA1 exception list beyond ClinVar P/LP |
+| variant | BA1, BS1, PM2_Supporting | `gnomad_genomes_v3` (global AF, AN) and the AF of the tenant's not affected (`snv__variant` `germline_af_*_not_affected`, from 1,000 individuals as gnomAD's `min_an` alleles), the higher, except for ClinVar P/LP; PM2 dropped when common in the not affected (carrier frequency, Hardy-Weinberg, from 20) | global AF, not grpmax; no BA1 exception list beyond ClinVar P/LP |
 | variant | PP3, BP4 | REVEL (Pejaver 2022), SpliceAI (Walker 2023) | — |
 | variant | BP7 | synonymous + low SpliceAI | — |
 | variant | PVS1 | LoF consequence + ClinGen HI 3 or 30, or LOEUF + LoF P/LP in the gene (`clinvar.mc`), or many LoF P/LP whatever LOEUF, or a few in an OMIM recessive-only gene; never with HI 40; stop or frameshift in the last exon, or a canonical splice site whose skipped exon keeps the frame (`ensembl_exon_by_gene` phases) or is not found, gives `PVS1_Strong`; start lost `PVS1_Moderate` | no 50-nt rule, no critical region, no cryptic site |
@@ -50,7 +50,7 @@ rows of the scope are deleted: a rerun (new ClinVar, new occurrences) replaces t
 | variant | PP2, BP1 | missense and LoF shares of the gene's ClinVar P/LP (`clinvar.mc`); PP2 is `disabled` (ClinGen VCEPs almost never apply it) | POC thresholds; `mc` format to check |
 | variant | BS2 | homozygotes in gnomAD (Strong from 50, else Supporting) or the tenant's not-affected (Supporting), gene with an OMIM inheritance; not on a ClinVar P/LP of `clinvar.expert_min_stars` (nor BS1) | POC thresholds; no penetrance data |
 | variant | PS4 | odds ratio affected vs not affected of the tenant (`germline_pc/pn_{wgs,wxs}_{affected,not_affected}`), CI lower bound > 1, variant meeting PM2 | individuals, not families: relatives and the case itself counted; not affected are mostly parents |
-| occurrence | PS2, PM6 | slivar de novo calls (slivar requires both parents unaffected). PS2: confirmed de novo (somalier finds both parents parent-child, `sample_relatedness`) of the tenant's affected probands on the variant, one per family (first-degree relatives and duplicates count once), on a variant rare as for PM2, else the case's own; PM6: the case's own unconfirmed de novo | one proband = PS2_Moderate; phenotype specificity not scored, nor whether the other probands' phenotypes match |
+| occurrence | PS2, PM6 | slivar de novo calls (slivar requires both parents unaffected). PS2: confirmed de novo (somalier finds both parents parent-child, `sample_relatedness`) of the tenant's affected probands on the variant, one per family (first-degree relatives and duplicates count once), on a variant rare as for PM2 and that no not affected of the tenant carries, else the case's own; PM6: the case's own unconfirmed de novo; neither when somalier finds a parent related to the proband but not parent-child | one proband = PS2_Moderate; phenotype specificity not scored, nor whether the other probands' phenotypes match |
 | occurrence | PP1, BS4 | the proband's affected parents carrying / not carrying the variant; BS4 in a dominant-only gene (OMIM) | PP1 never fires with 2 parents (< 3 meioses): segregation across families is for the ETL; BS4 assumes full penetrance |
 | occurrence | PM3 | comphet partners (`germline__snv__comphet`) P/LP in ClinVar of the tenant's affected probands on the variant, one per family, on a variant rare as for PM2, else the case's own; "trans" in a complete trio with both parents confirmed | no homozygous branch; other probands' phenotypes not compared |
 | occurrence | BP2 | in trans with a ClinVar pathogenic variant in a dominant-only gene (OMIM) | no "in cis" branch |
@@ -151,7 +151,7 @@ MANE summary (public, NCBI). Build it again to take a newer ClinVar:
 `sample_relatedness` in `--output-db` holds the related pairs of the tenant's samples (relatedness >= 0.1), from one
 `somalier relate` over the per-sample extracts the QC pipeline publishes (`reports/QC/<sample>/*.somalier`), the
 sample name being the aliquot. It is loaded outside the run (~1 min for 692 samples, `relate` itself 2 s). Empty, every
-de novo stays assumed (PM6). On exome, somalier's second and third degrees mostly reflect shared ancestry: only the
+de novo stays assumed (PM6), except a parent found related but not parent-child: no PS2, no PM6 (an unrelated parent is under the 0.1 floor, so not told from an untested one). On exome, somalier's second and third degrees mostly reflect shared ancestry: only the
 first degree and duplicates are reliable.
 
 ## CSpec registry

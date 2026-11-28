@@ -62,6 +62,17 @@ confirmed_parents AS (
     WHERE s.relatedness >= ${parent_min_relatedness} AND s.ibs0 <= ${parent_max_ibs0_share} * s.n
     GROUP BY p.seq_id
 ),
+-- Parents that somalier finds related to the proband but not parent-child (a sibling, a half-sibling): the pedigree
+-- is wrong, so the case's de novo means nothing.
+rejected_parents AS (
+    SELECT DISTINCT p.seq_id
+    FROM sequencing p
+    JOIN sequencing r ON r.case_id = p.case_id AND r.family_role IN ('mother', 'father')
+    JOIN ${output_db}.sample_relatedness s
+        ON (s.seq_id_a = p.seq_id AND s.seq_id_b = r.seq_id) OR (s.seq_id_b = p.seq_id AND s.seq_id_a = r.seq_id)
+    WHERE p.family_role = 'proband'
+        AND NOT (s.relatedness >= ${parent_min_relatedness} AND s.ibs0 <= ${parent_max_ibs0_share} * s.n)
+),
 -- Every affected proband of the tenant. Its de novo counts for the cohort, and its comphet is "in trans", only when
 -- both parents are confirmed: the trios with a wrong parent call thousands of false de novo.
 cohort AS (
@@ -171,10 +182,14 @@ SELECT
     CAST(o.seq_id AS BIGINT) AS seq_id,
     o.locus_id,
     om.inheritance_code AS omim_inheritance,
-    -- Cohort counts on a rare variant (the case included), else the case's own.
-    CAST(coalesce(cl.denovo_confirmed, IF(coalesce(cpa.parents, 0) = 2, o.de_novo, 0)) AS BIGINT) AS denovo_confirmed,
+    -- Nothing with a rejected parent. Cohort counts on a rare variant (the case included), unless a not affected of the
+    -- tenant carries it (the case may have inherited it), else the case's own.
+    CAST(IF(rp.seq_id IS NOT NULL, 0, coalesce(
+        IF(coalesce(v.germline_pc_wgs_not_affected, 0) + coalesce(v.germline_pc_wxs_not_affected, 0) > 0,
+            NULL, cl.denovo_confirmed),
+        IF(coalesce(cpa.parents, 0) = 2, o.de_novo, 0))) AS BIGINT) AS denovo_confirmed,
     -- PM6: the case's own unconfirmed de novo only.
-    CAST(IF(coalesce(cpa.parents, 0) = 2, 0, o.de_novo) AS BIGINT) AS denovo_assumed,
+    CAST(IF(rp.seq_id IS NOT NULL OR coalesce(cpa.parents, 0) = 2, 0, o.de_novo) AS BIGINT) AS denovo_assumed,
     CAST(o.carrier_parents AS BIGINT) AS affected_carrier_parents,
     CAST(o.noncarrier_parents AS BIGINT) AS affected_noncarrier_parents,
     CAST(coalesce(cl.p_trans, IF(ch.category = 4, 1, 0)) AS BIGINT) AS comphet_p_trans,
@@ -187,4 +202,6 @@ LEFT JOIN omim_locus om ON om.locus_id = o.locus_id
 LEFT JOIN cohort_comphet ch ON ch.seq_id = o.seq_id AND ch.locus_id = o.locus_id
 LEFT JOIN cohort_locus cl ON cl.locus_id = o.locus_id
 LEFT JOIN confirmed_parents cpa ON cpa.seq_id = o.seq_id
+LEFT JOIN rejected_parents rp ON rp.seq_id = o.seq_id
+LEFT JOIN ${tenant_db}.snv__variant v ON v.locus_id = o.locus_id
 WHERE o.de_novo + o.carrier_parents + o.noncarrier_parents > 0 OR ch.category IS NOT NULL OR cl.locus_id IS NOT NULL

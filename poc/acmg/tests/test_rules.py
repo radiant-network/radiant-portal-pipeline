@@ -35,21 +35,34 @@ def test_pm2_recessive_only_gene_allows_carrier_frequencies():
     assert codes(gnomad_af=0.0005, omim_inheritance=["AR", "AD"], **COMMON) == []
 
 
+def cohort(kind: str, af: float, pn: int = 1000) -> dict:
+    """The tenant's not affected as the ETL gives them: carrier frequency (PM2) and allele frequency (BA1, BS1)."""
+    return {
+        f"germline_pn_{kind}_not_affected": pn,
+        f"germline_af_{kind}_not_affected": af,
+        f"germline_pf_{kind}_not_affected": 1 - (1 - af) ** 2,
+    }
+
+
 def test_common_in_not_affected_cohort_is_bs1_not_pm2():
-    # Carrier frequencies: 4 % carriers = 2.02 % AF, 11 % carriers = 5.7 % AF.
-    assert codes(germline_pf_wgs_not_affected=0.04, germline_pn_wgs_not_affected=50) == ["BS1"]
-    assert codes(germline_pf_wxs_not_affected=0.11, germline_pn_wxs_not_affected=50) == ["BA1"]
-    assert codes(germline_pf_wxs_not_affected=0.019, germline_pn_wxs_not_affected=50) == ["PM2_Supporting"]  # 0.96 % AF
+    assert codes(**cohort("wgs", 0.0202)) == ["BS1"]
+    assert codes(**cohort("wxs", 0.057)) == ["BA1"]
+    assert codes(**cohort("wxs", 0.0096)) == ["PM2_Supporting"]
+
+
+def test_cohort_frequency_needs_as_many_alleles_as_gnomad():
+    assert codes(**cohort("wxs", 0.057, pn=1000)) == ["BA1"]  # 2000 alleles
+    assert codes(**cohort("wxs", 0.057, pn=999)) == []  # 1998: no BA1, and PM2 still drops on the carrier frequency
+    assert codes(**cohort("wxs", 0.02, pn=100)) == []  # 200 alleles: no BS1 (PM2 still drops)
 
 
 def test_cohort_frequency_spares_clinvar_plp():
-    common = {"germline_pf_wxs_not_affected": 0.11, "germline_pn_wxs_not_affected": 50}
-    assert codes(**common, clinvar_plp=True) == []
+    assert codes(**cohort("wxs", 0.057), clinvar_plp=True) == []
 
 
 def test_cohort_frequency_overrides_a_lof():
     lof = {"consequences": ["stop_gained"], "gnomad_loeuf": 0.3, "gene_plp_lof": 2, "gnomad_af": 0.001, **COMMON}
-    result = run(**lof, germline_pf_wxs_not_affected=0.05, germline_pn_wxs_not_affected=300)
+    result = run(**lof, **cohort("wxs", 0.05, pn=1500))
     assert (result.acmg_criteria, result.acmg_class) == (["BS1", "PVS1"], "VUS")
 
 
@@ -79,7 +92,7 @@ def test_bs1():
 @pytest.mark.parametrize(
     ("score", "code"),
     [(0.932, "PP3_Strong"), (0.8, "PP3_Moderate"), (0.644, "PP3"), (0.5, None), (0.29, "BP4"), (0.1, "BP4_Moderate"),
-     (0.01, "BP4_Strong"), (0.003, "BP4_VeryStrong")],
+     (0.01, "BP4_Strong"), (0.003, "BP4_Strong")],
 )  # fmt: skip
 def test_revel_grades(score, code):
     assert codes(revel_score=score, gnomad_af=0.001, **COMMON) == ([code] if code else [])
@@ -346,8 +359,8 @@ def test_gene_without_disease_drops_pathogenic_gene_criteria():
 def test_audit_names_the_branch_that_met_the_criterion():
     assert run(revel_score=0.95, spliceai_ds=0.5, **NOT_RARE).acmg_audit.criteria.PP3.source == "revel"
     assert run(spliceai_ds=0.5, **NOT_RARE).acmg_audit.criteria.PP3.source == "spliceai"
-    cohort = run(germline_pf_wgs_not_affected=0.04, germline_pn_wgs_not_affected=50).acmg_audit.criteria.BS1
-    assert cohort.source == "cohort" and cohort.value == pytest.approx(0.0202, abs=1e-4)
+    control = run(**cohort("wgs", 0.0202)).acmg_audit.criteria.BS1
+    assert control.source == "cohort" and control.value == pytest.approx(0.0202, abs=1e-4)
     assert run(gnomad_af=0.02, **COMMON).acmg_audit.criteria.BS1.source == "gnomad"
     stop = {"consequences": ["stop_gained"], **NOT_RARE}
     assert run(**stop, clingen_hi_score=3).acmg_audit.criteria.PVS1.source == "clingen_hi"

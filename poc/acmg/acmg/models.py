@@ -342,6 +342,8 @@ class Fact(BaseModel):
     germline_pn_wgs_not_affected: int | None = None
     germline_pf_wxs_not_affected: float | None = None
     germline_pn_wxs_not_affected: int | None = None
+    germline_af_wgs_not_affected: float | None = None
+    germline_af_wxs_not_affected: float | None = None
     # ClinVar counts computed by variant_facts.sql (never null).
     clinvar_plp: bool = False
     clinvar_plp_stars: int = 0

@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS ${tenant_db}.snv__variant (
     germline_pf_wgs_not_affected DOUBLE,
     germline_pn_wxs_not_affected INT,
     germline_pf_wxs_not_affected DOUBLE,
+    germline_af_wgs_not_affected DOUBLE,
+    germline_af_wxs_not_affected DOUBLE,
     germline_hom_wgs_not_affected INT,
     germline_hom_wxs_not_affected INT,
     germline_pc_wgs_affected INT,

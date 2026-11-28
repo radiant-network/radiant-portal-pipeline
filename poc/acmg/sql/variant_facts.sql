@@ -146,6 +146,8 @@ SELECT
     CAST(v.germline_pn_wgs_not_affected AS BIGINT) AS germline_pn_wgs_not_affected,
     v.germline_pf_wxs_not_affected,
     CAST(v.germline_pn_wxs_not_affected AS BIGINT) AS germline_pn_wxs_not_affected,
+    v.germline_af_wgs_not_affected,
+    v.germline_af_wxs_not_affected,
     CAST(coalesce(v.germline_hom_wgs_not_affected, 0) + coalesce(v.germline_hom_wxs_not_affected, 0) AS BIGINT)
         AS local_hom_not_affected,
     om.inheritance_code AS omim_inheritance,
