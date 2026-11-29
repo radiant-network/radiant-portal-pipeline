@@ -257,6 +257,12 @@ def test_pm4_in_frame_indel():
     assert codes(consequences=["inframe_deletion"], **NOT_RARE) == ["PM4"]
 
 
+def test_in_frame_indel_in_a_repeat_is_bp3_not_pm4():
+    assert codes(consequences=["inframe_insertion"], in_repeat=True, **NOT_RARE) == ["BP3"]
+    # A stop_lost keeps PM4 inside a repeat.
+    assert codes(consequences=["stop_lost"], in_repeat=True, **NOT_RARE) == ["PM4"]
+
+
 def test_expert_clinvar_plp_skips_bs1_and_bs2():
     common = {"gnomad_af": 0.02, "omim_inheritance": ["AR"], "gnomad_hom": 50, **COMMON}
     assert codes(**common, clinvar_plp_stars=1) == ["BS1", "BS2"]

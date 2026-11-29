@@ -199,8 +199,17 @@ def pvs1(rs: Ruleset) -> pl.Expr:
     )
 
 
+def _repeat_indel(rs: Ruleset) -> pl.Expr:
+    return _has_any(rs.pm4.repeat_consequences) & pl.col("in_repeat")
+
+
 def pm4(rs: Ruleset) -> pl.Expr:
-    return _graded(rs, "PM4", [(_has_any(rs.pm4.consequences), Strength.MODERATE, pl.lit(None), None)])
+    cond = _has_any(rs.pm4.consequences) & ~_repeat_indel(rs)
+    return _graded(rs, "PM4", [(cond, Strength.MODERATE, pl.lit(None), None)])
+
+
+def bp3(rs: Ruleset) -> pl.Expr:
+    return _graded(rs, "BP3", [(_repeat_indel(rs), Strength.SUPPORTING, pl.lit(None), None)])
 
 
 def bs2(rs: Ruleset) -> pl.Expr:
@@ -361,17 +370,18 @@ CRITERIA = {
     "PP3": pp3,
     "BP1": bp1,
     "BP2": bp2,
+    "BP3": bp3,
     "BP4": bp4,
     "BP7": bp7,
     "PVS1": pvs1,
 }
 # Criteria only a ClinGen VCEP gives (acmg.erepo): the columns exist so that its evidence is combined, never computed.
-EXTERNAL_CRITERIA = ["PS3", "PP5", "BS3", "BP3", "BP5", "BP6"]
+EXTERNAL_CRITERIA = ["PS3", "PP5", "BS3", "BP5", "BP6"]
 # PP4 keeps its place after PS3; a panel's PP4 replaces ours (vcep_criteria.sql).
 CRITERIA |= {"PS3": _external, "PP4": pp4} | dict.fromkeys(EXTERNAL_CRITERIA, _external)
 
 
-VARIANT_CRITERIA = ["BA1", "BS1", "BS2", "PM2", "PM1", "PM4", "PS1", "PM5", "PS4", "PP2", "PP3", "BP1", "BP4", "BP7", "PVS1"]
+VARIANT_CRITERIA = ["BA1", "BS1", "BS2", "PM2", "PM1", "PM4", "PS1", "PM5", "PS4", "PP2", "PP3", "BP1", "BP3", "BP4", "BP7", "PVS1"]
 OCCURRENCE_CRITERIA = ["BS4", "PM3", "PS2", "PM6", "PP1", "BP2", "PP4"]
 assert sorted(VARIANT_CRITERIA + OCCURRENCE_CRITERIA + EXTERNAL_CRITERIA) == sorted(CRITERIA)
 

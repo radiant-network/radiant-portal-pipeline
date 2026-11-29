@@ -128,6 +128,7 @@ class Pvs1Rule(Frozen):
 
 class Pm4Rule(Frozen):
     consequences: list[str]
+    repeat_consequences: list[str]
 
 
 class DeNovoPoints(Frozen):
@@ -383,6 +384,7 @@ class Fact(BaseModel):
     # Canonical splice site: skipping its exon shifts the frame (Ensembl start and end phases differ); null if unknown.
     splice_frameshift: bool | None = None
     exon_3p_nt: int | None = None  # stop or frameshift: nt from it to its exon's 3' end
+    in_repeat: bool = False  # inside a UCSC simpleRepeat interval
     gnomad_hom: int | None = None
     local_hom_not_affected: int = 0
     omim_inheritance: list[str] | None = []  # None: not an OMIM gene
@@ -472,6 +474,7 @@ class AuditCriteria(BaseModel):
     PP3: Evidence | None = None
     BP1: Evidence | None = None
     BP2: Evidence | None = None
+    BP3: Evidence | None = None
     BP4: Evidence | None = None
     BP7: Evidence | None = None
     PVS1: Evidence | None = None
@@ -480,7 +483,6 @@ class AuditCriteria(BaseModel):
     PP4: Evidence | None = None
     PP5: Evidence | None = None
     BS3: Evidence | None = None
-    BP3: Evidence | None = None
     BP5: Evidence | None = None
     BP6: Evidence | None = None
 

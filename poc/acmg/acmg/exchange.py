@@ -30,7 +30,7 @@ from urllib.parse import urlparse
 
 import polars as pl
 import pyarrow.parquet as pq
-from acmg import citations, clingen, cspec, erepo, hgnc, hpo, protein
+from acmg import citations, clingen, cspec, erepo, hgnc, hpo, protein, repeats
 from acmg.db import HERE, IDENTIFIERS, connect, execute, sql
 from acmg.models import OCCURRENCE_FACT_SCHEMA, VARIANT_FACT_SCHEMA, Ruleset
 from acmg.rules import OCCURRENCE_CRITERIA, VARIANT_CRITERIA, combine, evaluate, to_wide
@@ -320,6 +320,19 @@ def load_citations(output_db: str, prefix: str, s3) -> int:
     return variations.height
 
 
+def load_repeats(output_db: str, prefix: str, s3) -> int:
+    """Rebuilds the repeat_region table from the simpleRepeat track on S3, read by the variant facts."""
+    with s3.open_input_stream(f"{s3_settings()['bucket']}/{repeats.FILE}", compression=None) as f:
+        rows = repeats.intervals(f.read())
+    pq.write_table(rows.to_arrow(), f"{prefix}/repeats/intervals.parquet", filesystem=s3)
+    columns = ", ".join(repeats.SCHEMA)
+    execute(
+        f"INSERT OVERWRITE {output_db}.repeat_region ({columns})\nSELECT {columns}\n"
+        f"FROM FILES(\n{files_properties(f's3://{prefix}/repeats/intervals.parquet')}\n)"
+    )
+    return rows.height
+
+
 def replace_with_vcep(params: dict) -> dict:
     """Swaps the computed criteria of the variants a VCEP curated for the VCEP's (sql/vcep_criteria.sql)."""
     execute(sql("vcep_criteria.sql", **params))
@@ -446,6 +459,7 @@ def run(args) -> dict:
         log(clinvar_protein=load_protein(args.output_db))
         log(erepo=load_erepo(args.output_db, prefix, s3, rs))
         log(clinvar_citation_variations=load_citations(args.output_db, prefix, s3))
+        log(repeat_region_rows=load_repeats(args.output_db, prefix, s3))
         # First: the occurrence step reads each proband's phenotype.
         steps = {"phenotype": load_phenotype(params, rs, prefix, s3, symbols)}
         for name in LEVELS:

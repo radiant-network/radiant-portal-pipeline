@@ -144,6 +144,16 @@ truncating_exon AS (
     WHERE arrays_overlap(c.consequences, ['stop_gained', 'frameshift_variant'])
         AND v.start BETWEEN x.start AND x.end
     GROUP BY k.locus_id, k.transcript_id
+),
+-- In-frame indel inside a tandem repeat: the span of its reference allele overlaps a simpleRepeat interval.
+repeat_locus AS (
+    SELECT DISTINCT k.locus_id
+    FROM classified k
+    JOIN ${shared_db}.snv__consequence c ON c.locus_id = k.locus_id AND c.transcript_id = k.transcript_id
+    JOIN ${tenant_db}.snv__variant v ON v.locus_id = k.locus_id
+    JOIN ${output_db}.repeat_region r ON r.chromosome = replace(v.chromosome, 'chr', '') AND r.bin = floor(v.start / 10000)
+    WHERE arrays_overlap(c.consequences, ['inframe_insertion', 'inframe_deletion'])
+        AND r.start <= v.start + length(v.reference) - 1 AND r.end >= v.start
 )
 SELECT
     c.locus_id,
@@ -157,6 +167,7 @@ SELECT
     CAST(nullif(c.exon_total, '') AS BIGINT) AS exon_total,
     se.frameshift AS splice_frameshift,
     CAST(te.exon_3p_nt AS BIGINT) AS exon_3p_nt,
+    rl.locus_id IS NOT NULL AS in_repeat,
     g.af AS gnomad_af,
     CAST(g.an AS BIGINT) AS gnomad_an,
     CAST(g.hom AS BIGINT) AS gnomad_hom,
@@ -198,6 +209,7 @@ LEFT JOIN clinvar_locus cl ON cl.locus_id = c.locus_id
 LEFT JOIN clinvar_window w ON w.locus_id = c.locus_id
 LEFT JOIN splice_exon se ON se.locus_id = c.locus_id AND se.transcript_id = c.transcript_id
 LEFT JOIN truncating_exon te ON te.locus_id = c.locus_id AND te.transcript_id = c.transcript_id
+LEFT JOIN repeat_locus rl ON rl.locus_id = c.locus_id
 LEFT JOIN same_residue sr ON sr.locus_id = c.locus_id AND sr.transcript_id = c.transcript_id
 -- Gene joins on the current HGNC symbol: each source has its own release.
 LEFT JOIN ${output_db}.gene_symbol gs ON gs.symbol = c.symbol

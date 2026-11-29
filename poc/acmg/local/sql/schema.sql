@@ -55,7 +55,9 @@ CREATE TABLE IF NOT EXISTS ${tenant_db}.snv__variant (
     germline_pn_wxs_affected INT,
     germline_pc_wgs_not_affected INT,
     germline_pc_wxs_not_affected INT,
-    omim_inheritance_code ARRAY<VARCHAR(5)>
+    omim_inheritance_code ARRAY<VARCHAR(5)>,
+    reference VARCHAR(2000),
+    alternate VARCHAR(2000)
 )
 PRIMARY KEY (locus_id)
 DISTRIBUTED BY HASH(locus_id) BUCKETS 10;

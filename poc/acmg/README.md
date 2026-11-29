@@ -152,6 +152,12 @@ newer release:
 | `erepo/erepo.tsv` | https://erepo.clinicalgenome.org/evrepo/api/classifications/all?matchMode=exact&format=tabbed (slow: ~2 min) |
 | `clinvar_citations/var_citations.txt` | https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/var_citations.txt (260 MB) |
 
+## Tandem repeats
+
+Each run rebuilds `repeat_region` in `--output-db` from `<S3_BUCKET>/repeats/hg38.simpleRepeat.gff3.gz`: UCSC
+simpleRepeat, as the ETL's `import_igv_tracks` DAG writes it (copy it from that DAG's prefix). An in-frame indel inside
+one gets BP3 instead of PM4.
+
 ## ClinVar by protein residue
 
 Each run rebuilds `clinvar_protein` in `--output-db` from `<S3_BUCKET>/clinvar_protein/clinvar_protein.parquet`
@@ -220,7 +226,7 @@ spikes out).
 
 | | |
 |---|---|
-| Reads | the facts queries: `<shared db>.snv__consequence`, `gnomad_genomes_v3`, `clinvar`, `clinvar_rcv_summary`, `ensembl_exon_by_gene`, `staging_sequencing_experiment`, `<tenant db>.snv__variant`, `germline__snv__occurrence`, `germline__snv__comphet`; the ClinGen files under `<S3_BUCKET>/clingen/`, the HGNC file under `<S3_BUCKET>/hgnc/`, the erepo export under `<S3_BUCKET>/erepo/`, the CSpec export under `<S3_BUCKET>/cspec/`, `<S3_BUCKET>/clinvar_protein/`, `var_citations.txt` under `<S3_BUCKET>/clinvar_citations/` |
+| Reads | the facts queries: `<shared db>.snv__consequence`, `gnomad_genomes_v3`, `clinvar`, `clinvar_rcv_summary`, `ensembl_exon_by_gene`, `staging_sequencing_experiment`, `<tenant db>.snv__variant`, `germline__snv__occurrence`, `germline__snv__comphet`; the ClinGen files under `<S3_BUCKET>/clingen/`, the HGNC file under `<S3_BUCKET>/hgnc/`, the erepo export under `<S3_BUCKET>/erepo/`, the CSpec export under `<S3_BUCKET>/cspec/`, `<S3_BUCKET>/clinvar_protein/`, `var_citations.txt` under `<S3_BUCKET>/clinvar_citations/`, the simpleRepeat track under `<S3_BUCKET>/repeats/` |
 | Writes | the run's files under `s3://<bucket>/runs/<run id>/` (deleted at the end), the tables of `--output-db` (created if missing; **refused if it is the shared or the tenant database**) |
 | Never | DROP, TRUNCATE, UPDATE or DELETE on a Radiant table |
 | Prints | counts per class and per criterion, file and row counts, timings |

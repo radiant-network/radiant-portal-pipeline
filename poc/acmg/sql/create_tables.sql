@@ -77,6 +77,16 @@ CREATE TABLE IF NOT EXISTS ${output_db}.clinvar_citation (
 PRIMARY KEY (variation_id)
 DISTRIBUTED BY HASH(variation_id) BUCKETS 1;
 
+-- UCSC simpleRepeat intervals, one row per 10 kb bin they touch (acmg.repeats), rebuilt at each run from S3.
+CREATE TABLE IF NOT EXISTS ${output_db}.repeat_region (
+    chromosome VARCHAR(10) NOT NULL,
+    bin BIGINT NOT NULL,
+    start BIGINT NOT NULL,
+    end BIGINT NOT NULL
+)
+DUPLICATE KEY (chromosome, bin)
+DISTRIBUTED BY HASH(chromosome, bin) BUCKETS 4;
+
 -- Criteria met by a variant, before exclusions and caps (applied when an occurrence is classified).
 CREATE TABLE IF NOT EXISTS ${output_db}.acmg_variant_criteria (
     locus_id BIGINT NOT NULL,

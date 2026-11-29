@@ -20,7 +20,9 @@ SELECT
     0,
     IF(r3 < 0.1, CAST(r4 * 0.05 * IF(r1 < 0.5, 40 + CAST(r2 * 200 AS INT), 5) AS INT), 0),
     IF(r7 < 0.1, CAST(r8 * 0.05 * IF(r5 < 0.5, 40 + CAST(r6 * 200 AS INT), 5) AS INT), 0),
-    CASE n % 20000 % 4 WHEN 0 THEN ['AR'] WHEN 1 THEN ['AD'] WHEN 2 THEN ['AD', 'AR'] END
+    CASE n % 20000 % 4 WHEN 0 THEN ['AR'] WHEN 1 THEN ['AD'] WHEN 2 THEN ['AD', 'AR'] END,
+    'A',
+    'G'
 FROM (
     SELECT
         n,
