@@ -122,6 +122,7 @@ class Pvs1Rule(Frozen):
     consequences: list[str]
     nmd_escape_consequences: list[str]
     nmd_escape_strength: Strength
+    nmd_penultimate_nt: Annotated[int, Field(ge=0)]
     consequence_strength: dict[str, Strength]
 
 
@@ -381,6 +382,7 @@ class Fact(BaseModel):
     exon_total: int | None = None
     # Canonical splice site: skipping its exon shifts the frame (Ensembl start and end phases differ); null if unknown.
     splice_frameshift: bool | None = None
+    exon_3p_nt: int | None = None  # stop or frameshift: nt from it to its exon's 3' end
     gnomad_hom: int | None = None
     local_hom_not_affected: int = 0
     omim_inheritance: list[str] | None = []  # None: not an OMIM gene

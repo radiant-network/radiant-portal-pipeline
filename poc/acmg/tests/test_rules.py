@@ -236,6 +236,10 @@ def test_pvs1_strong_in_last_exon():
     stop = {"consequences": ["stop_gained"], "gnomad_loeuf": 0.3, "gene_plp_lof": 2, **NOT_RARE}
     assert codes(**stop, exon_rank=5, exon_total=5) == ["PVS1_Strong"]
     assert codes(**stop, exon_rank=4, exon_total=5) == ["PVS1"]
+    # The 3'-most 50 nt of the penultimate exon escape NMD too.
+    assert codes(**stop, exon_rank=4, exon_total=5, exon_3p_nt=49) == ["PVS1_Strong"]
+    assert codes(**stop, exon_rank=4, exon_total=5, exon_3p_nt=50) == ["PVS1"]
+    assert codes(**stop, exon_rank=3, exon_total=5, exon_3p_nt=10) == ["PVS1"]
 
 
 def test_pvs1_strength_by_consequence():
@@ -466,3 +470,4 @@ def test_pp4_dropped_by_benign_prediction_de_novo_and_genes_without_disease():
     assert "PP4" not in codes(denovo_confirmed=1, denovo_confirmed_points=1, phenotype_pp4=4)
     assert "PP4" not in codes(phenotype_pp4=4, omim_inheritance=None)
     assert "PP4" not in codes(phenotype_pp4=4, clingen_no_disease=True)
+

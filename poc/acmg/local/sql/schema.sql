@@ -151,6 +151,7 @@ CREATE TABLE IF NOT EXISTS ${shared_db}.ensembl_exon_by_gene (
     start BIGINT NULL,
     end BIGINT NULL,
     transcript_ids ARRAY<VARCHAR(128)> NULL,
+    strand CHAR(1) NULL,
     ensembl_phase VARCHAR(10) NULL,
     ensembl_end_phase VARCHAR(10) NULL
 )

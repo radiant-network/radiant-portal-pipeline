@@ -127,6 +127,23 @@ splice_exon AS (
     WHERE abs(s.start - x.pos) <= 3
         AND array_contains(array_map(t -> split_part(t, '.', 1), x.transcript_ids), s.transcript_id)
     GROUP BY s.locus_id, s.transcript_id
+),
+-- Stop or frameshift: nt from it to its exon's 3' end, for the 50-nt NMD rule.
+-- shortcut: a frameshift's stop lies downstream of the variant; needs the new reading frame to place it.
+truncating_exon AS (
+    SELECT k.locus_id, k.transcript_id,
+        min(IF(x.strand IN ('-', '-1'), v.start - x.start, x.end - v.start)) AS exon_3p_nt
+    FROM classified k
+    JOIN ${shared_db}.snv__consequence c ON c.locus_id = k.locus_id AND c.transcript_id = k.transcript_id
+    JOIN ${tenant_db}.snv__variant v ON v.locus_id = k.locus_id
+    JOIN (
+        SELECT split_part(u.t, '.', 1) AS transcript_id, e.start, e.end, e.strand
+        FROM ${shared_db}.ensembl_exon_by_gene e
+        CROSS JOIN unnest(e.transcript_ids) AS u(t)
+    ) x ON x.transcript_id = k.transcript_id
+    WHERE arrays_overlap(c.consequences, ['stop_gained', 'frameshift_variant'])
+        AND v.start BETWEEN x.start AND x.end
+    GROUP BY k.locus_id, k.transcript_id
 )
 SELECT
     c.locus_id,
@@ -139,6 +156,7 @@ SELECT
     CAST(nullif(c.exon_rank, '') AS BIGINT) AS exon_rank,
     CAST(nullif(c.exon_total, '') AS BIGINT) AS exon_total,
     se.frameshift AS splice_frameshift,
+    CAST(te.exon_3p_nt AS BIGINT) AS exon_3p_nt,
     g.af AS gnomad_af,
     CAST(g.an AS BIGINT) AS gnomad_an,
     CAST(g.hom AS BIGINT) AS gnomad_hom,
@@ -179,6 +197,7 @@ LEFT JOIN ${shared_db}.gnomad_genomes_v3 g ON g.locus_id = c.locus_id
 LEFT JOIN clinvar_locus cl ON cl.locus_id = c.locus_id
 LEFT JOIN clinvar_window w ON w.locus_id = c.locus_id
 LEFT JOIN splice_exon se ON se.locus_id = c.locus_id AND se.transcript_id = c.transcript_id
+LEFT JOIN truncating_exon te ON te.locus_id = c.locus_id AND te.transcript_id = c.transcript_id
 LEFT JOIN same_residue sr ON sr.locus_id = c.locus_id AND sr.transcript_id = c.transcript_id
 -- Gene joins on the current HGNC symbol: each source has its own release.
 LEFT JOIN ${output_db}.gene_symbol gs ON gs.symbol = c.symbol

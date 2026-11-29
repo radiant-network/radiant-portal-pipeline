@@ -170,7 +170,9 @@ def pvs1(rs: Ruleset) -> pl.Expr:
     clingen = hi.is_in(p.hi_scores).fill_null(False)
     mechanism = (clingen | clinvar_lof) & ~hi.is_in(p.not_hi_scores).fill_null(False)
     lof = _has_any(p.consequences) & mechanism
-    last_exon = (pl.col("exon_rank") == pl.col("exon_total")).fill_null(False)
+    rank, total = pl.col("exon_rank"), pl.col("exon_total")
+    penultimate_end = (rank == total - 1) & (pl.col("exon_3p_nt") < p.nmd_penultimate_nt)
+    escapes_nmd = ((rank == total) | penultimate_end).fill_null(False)
     truncating = _has_any(p.nmd_escape_consequences)
     # A stop or a frameshift, or a splice site whose exon skipping shifts the frame, keeps VeryStrong.
     keeps = truncating | pl.col("splice_frameshift").fill_null(False)
@@ -182,13 +184,14 @@ def pvs1(rs: Ruleset) -> pl.Expr:
         "recessive_only": recessive.cast(pl.Float64),
         "exon_rank": pl.col("exon_rank"),
         "exon_total": pl.col("exon_total"),
+        "exon_3p_nt": pl.col("exon_3p_nt"),
         "splice_frameshift": pl.col("splice_frameshift").cast(pl.Float64),
     }
     return _graded(
         rs,
         "PVS1",
         [
-            (lof & truncating & last_exon, p.nmd_escape_strength, loeuf, t, source),
+            (lof & truncating & escapes_nmd, p.nmd_escape_strength, loeuf, t, source),
             *by_type,
             (lof, Strength.VERY_STRONG, loeuf, t, source),
         ],
