@@ -27,7 +27,8 @@ def test_exon_3p_nt_follows_the_strand():
             f" VALUES ('g1', 'e1', '1', 1000, 1100, ['T1.3'], '+'), ('g2', 'e2', '1', 2000, 2100, ['T2.1'], '-')")
     classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence"
     query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
-                clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2)
+                clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2,
+                constraint_table=f"{DB}.gnomad_constraint")
     with connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT locus_id, exon_3p_nt FROM ({query}) f ORDER BY locus_id")
         assert cur.fetchall() == ((1, 30), (2, 30))
@@ -44,7 +45,8 @@ def test_in_repeat_flags_in_frame_indels_overlapping_a_repeat():
     execute(f"INSERT INTO {DB}.repeat_region (chromosome, bin, start, end) VALUES ('1', 0, 1000, 1050)")
     classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence"
     query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
-                clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2)
+                clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2,
+                constraint_table=f"{DB}.gnomad_constraint")
     with connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT locus_id, in_repeat FROM ({query}) f ORDER BY locus_id")
         assert cur.fetchall() == ((1, 1), (2, 0), (3, 0))
@@ -69,7 +71,8 @@ def test_stop_codon_splice_exon_critical_region_and_functional_repeat():
     execute(f"INSERT INTO {DB}.clinvar_rcv_summary (locus_id, review_status_stars) VALUES (10, 2), (11, 2), (12, 1)")
     classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence"
     query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
-                clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2)
+                clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2,
+                constraint_table=f"{DB}.gnomad_constraint")
     with connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT locus_id, ptc_exons_from_end, ptc_3p_nt, splice_exons_from_end, plp_lof_3p, in_repeat,"
                     f" repeat_plp_indel FROM ({query}) f ORDER BY locus_id")
@@ -82,3 +85,19 @@ def test_stop_codon_splice_exon_critical_region_and_functional_repeat():
     assert rows[2] == (3, None, None, 1, 1, 0, 0)
     # In-frame insertion in a repeat that holds a ClinVar P/LP in-frame deletion.
     assert rows[3] == (4, None, None, None, 0, 1, 1)
+
+
+def test_removed_fraction_from_the_first_changed_residue():
+    # T1: 300 nt of CDS (100 codons).
+    execute(f"INSERT INTO {DB}.gnomad_constraint (transcript, cds_length) VALUES ('T1', 300)")
+    execute(f"INSERT INTO {DB}.snv__variant (locus_id, chromosome, start) VALUES (1, '1', 10), (2, '1', 20), (3, '1', 30)")
+    execute(f"INSERT INTO {DB}.snv__consequence (locus_id, symbol, transcript_id, consequences, aa_change) VALUES"
+            f" (1, 'G1', 'T1', ['stop_gained'], 'p.Gln84Ter'), (2, 'G1', 'T1', ['frameshift_variant'], 'p.Arg10GlyfsTer60'),"
+            f" (3, 'G1', 'T1', ['missense_variant'], 'p.Arg10Gly')")
+    classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence"
+    query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
+                clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2,
+                constraint_table=f"{DB}.gnomad_constraint")
+    with connect() as conn, conn.cursor() as cur:
+        cur.execute(f"SELECT locus_id, round(removed_fraction, 2) FROM ({query}) f ORDER BY locus_id")
+        assert [(r[0], None if r[1] is None else float(r[1])) for r in cur.fetchall()] == [(1, 0.17), (2, 0.91), (3, None)]

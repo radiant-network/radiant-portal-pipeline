@@ -1,5 +1,5 @@
 # ACMG/AMP thresholds read by every engine of the POC. Bump `version` on any change: it is stored with each result.
-version: poc-43
+version: poc-44
 
 # Classified: the MANE Select consequence of a locus, when it has one of these consequences or a splice signal.
 # Everything else (intergenic, deep intronic, UTR without SpliceAI signal) would only get frequency criteria.
@@ -89,12 +89,13 @@ pvs1:
   # the 3'-most nmd_penultimate_nt of the penultimate exon, or a frame-shifting splice site whose skipped exon is one
   # of those two. PVS1 then drops to nmd_escape_strength, or to the critical strength when at least
   # nmd_escape_min_plp_lof_3p expert ClinVar P/LP loss-of-function variants lie 3' of it in the gene (proxy of a
-  # critical region; no protein length for the >10% rule).
+  # critical region) or a stop or frameshift removes more than nmd_escape_min_removed of the protein.
   nmd_escape_consequences: [stop_gained, frameshift_variant]
   nmd_escape_strength: Moderate
   nmd_escape_critical_strength: Strong
   nmd_escape_min_plp_lof_3p: 1
   nmd_penultimate_nt: 50
+  nmd_escape_min_removed: 0.1
   # Part of the decision tree (Abou Tayoun 2018): a skipped exon may keep the reading frame, and translation may start
   # at a downstream ATG. A stop, a frameshift, or a splice site whose skipped exon shifts the frame stays VeryStrong.
   consequence_strength:

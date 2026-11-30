@@ -117,6 +117,9 @@ def scope(args, rs: Ruleset) -> dict:
     for key in ("shared_db", "tenant_db", "output_db", "tenant_code", "clinical_db"):
         if not IDENTIFIERS[key].fullmatch(getattr(args, key)):
             raise ValueError(f"invalid {key}: {getattr(args, key)!r}")
+    constraint_table = getattr(args, "constraint_table", None) or f"{args.shared_db}.gnomad_constraint"
+    if not IDENTIFIERS["constraint_table"].fullmatch(constraint_table):
+        raise ValueError(f"invalid constraint_table: {constraint_table!r}")
     part = "" if args.part is None else f"AND o.part = {int(args.part)}"
     if args.seq_ids:
         seq_ids = f"AND se.seq_id IN ({', '.join(str(int(s)) for s in args.seq_ids)})"
@@ -156,6 +159,7 @@ def scope(args, rs: Ruleset) -> dict:
         "output_db": args.output_db,
         "tenant_code": args.tenant_code,
         "clinical_db": args.clinical_db,
+        "constraint_table": constraint_table,
         "ruleset_version": rs.version,
         "prior": str(rs.priority.prior),
         "very_strong_odds": str(rs.priority.very_strong_odds),
@@ -494,6 +498,8 @@ def main() -> None:
     parser.add_argument("--tenant-db", default="acmg_poc")
     parser.add_argument("--tenant-code", default="acmg_poc", help="tenant_code of staging_sequencing_experiment")
     parser.add_argument("--clinical-db", default="radiant_jdbc.public", help="catalog.database of obs_categorical")
+    parser.add_argument("--constraint-table", help="gnomAD constraint metrics with transcript and cds_length"
+                        " (default: <shared-db>.gnomad_constraint), an Iceberg one may end with VERSION AS OF '<ref>'")
     args = parser.parse_args()
     print(json.dumps(check(args) if args.check else run(args), indent=2))
 

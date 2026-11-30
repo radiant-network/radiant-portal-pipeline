@@ -197,6 +197,7 @@ def pvs1(rs: Ruleset) -> pl.Expr:
     splice_escape = splice_frameshift & (pl.col("splice_exons_from_end") <= 1).fill_null(False)
     escapes_nmd = (truncating & pl.when(from_end.is_not_null()).then(by_ptc).otherwise(by_rank).fill_null(False)) | splice_escape
     critical = pl.col("plp_lof_3p") >= p.nmd_escape_min_plp_lof_3p
+    large = (pl.col("removed_fraction") > p.nmd_escape_min_removed).fill_null(False)
     # A stop or a frameshift, or a splice site whose exon skipping shifts the frame, keeps VeryStrong.
     keeps = truncating | splice_frameshift
     source = pl.when(clingen).then(pl.lit("clingen_hi")).otherwise(pl.lit("clinvar_lof"))
@@ -211,13 +212,14 @@ def pvs1(rs: Ruleset) -> pl.Expr:
         "ptc_exons_from_end": from_end,
         "ptc_3p_nt": ptc_3p,
         "plp_lof_3p": pl.col("plp_lof_3p"),
+        "removed_fraction": pl.col("removed_fraction"),
         "splice_frameshift": pl.col("splice_frameshift").cast(pl.Float64),
     }
     return _graded(
         rs,
         "PVS1",
         [
-            (lof & escapes_nmd & critical, p.nmd_escape_critical_strength, loeuf, t, source),
+            (lof & escapes_nmd & (critical | large), p.nmd_escape_critical_strength, loeuf, t, source),
             (lof & escapes_nmd, p.nmd_escape_strength, loeuf, t, source),
             *by_type,
             (lof, Strength.VERY_STRONG, loeuf, t, source),

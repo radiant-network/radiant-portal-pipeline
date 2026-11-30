@@ -127,6 +127,7 @@ class Pvs1Rule(Frozen):
     nmd_escape_critical_strength: Strength
     nmd_escape_min_plp_lof_3p: Annotated[int, Field(gt=0)]
     nmd_penultimate_nt: Annotated[int, Field(ge=0)]
+    nmd_escape_min_removed: Probability
     consequence_strength: dict[str, Strength]
 
 
@@ -396,6 +397,7 @@ class Fact(BaseModel):
     ptc_3p_nt: int | None = None
     splice_exons_from_end: int | None = None  # canonical splice site: same for its skipped exon
     plp_lof_3p: int = 0  # expert ClinVar P/LP loss-of-function variants of the gene 3' of the variant
+    removed_fraction: float | None = None  # stop or frameshift: share of the protein lost
     in_repeat: bool = False  # at least half inside a UCSC simpleRepeat interval
     repeat_plp_indel: bool = False  # that repeat holds another ClinVar P/LP in-frame indel
     hgvsc: str | None = None  # MANE Select c. and p. changes

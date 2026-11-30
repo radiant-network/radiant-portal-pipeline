@@ -220,6 +220,13 @@ repeat_locus AS (
     LEFT JOIN clinvar cv ON replace(cv.chromosome, 'chr', '') = h.chromosome AND floor(cv.start / 10000) = h.bin
         AND cv.start BETWEEN h.r_start AND h.r_end AND cv.plp AND cv.inframe AND cv.locus_id <> h.locus_id
     GROUP BY h.locus_id
+),
+-- CDS length of each classified transcript, from the gnomAD constraint metrics.
+cds AS (
+    SELECT transcript AS transcript_id, max(cds_length) AS cds_length
+    FROM ${constraint_table}
+    WHERE transcript IN (SELECT transcript_id FROM classified)
+    GROUP BY transcript
 )
 SELECT
     c.locus_id,
@@ -237,6 +244,10 @@ SELECT
     CAST(pt.ptc_3p_nt AS BIGINT) AS ptc_3p_nt,
     CAST(sr2.exons_from_end AS BIGINT) AS splice_exons_from_end,
     CAST(coalesce(l3.n, 0) AS BIGINT) AS plp_lof_3p,
+    -- Share of the protein lost from the first changed residue of a stop or a frameshift.
+    IF(arrays_overlap(c.consequences, ['stop_gained', 'frameshift_variant']),
+        1 - (CAST(nullif(regexp_extract(c.aa_change, '^p[.][A-Z][a-z]{2}([0-9]+)', 1), '') AS DOUBLE) - 1) * 3
+            / nullif(cd.cds_length, 0), NULL) AS removed_fraction,
     rl.locus_id IS NOT NULL AS in_repeat,
     coalesce(rl.plp_indel, FALSE) AS repeat_plp_indel,
     c.dna_change AS hgvsc,
@@ -284,6 +295,7 @@ LEFT JOIN splice_exon se ON se.locus_id = c.locus_id AND se.transcript_id = c.tr
 LEFT JOIN truncating_exon te ON te.locus_id = c.locus_id AND te.transcript_id = c.transcript_id
 LEFT JOIN ptc pt ON pt.locus_id = c.locus_id AND pt.transcript_id = c.transcript_id
 LEFT JOIN splice_exon_rank sr2 ON sr2.locus_id = c.locus_id AND sr2.transcript_id = c.transcript_id
+LEFT JOIN cds cd ON cd.transcript_id = c.transcript_id
 LEFT JOIN lof_3p l3 ON l3.locus_id = c.locus_id AND l3.transcript_id = c.transcript_id
 LEFT JOIN repeat_locus rl ON rl.locus_id = c.locus_id
 LEFT JOIN same_residue sr ON sr.locus_id = c.locus_id AND sr.transcript_id = c.transcript_id

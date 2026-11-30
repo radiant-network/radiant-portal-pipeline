@@ -147,6 +147,13 @@ CREATE TABLE IF NOT EXISTS ${shared_db}.omim_gene_panel (
 DUPLICATE KEY (symbol, panel)
 DISTRIBUTED BY HASH(symbol) BUCKETS 1;
 
+CREATE TABLE IF NOT EXISTS ${shared_db}.gnomad_constraint (
+    transcript VARCHAR(128) NULL,
+    cds_length BIGINT NULL
+)
+DUPLICATE KEY (transcript)
+DISTRIBUTED BY HASH(transcript) BUCKETS 1;
+
 CREATE TABLE IF NOT EXISTS ${shared_db}.ensembl_exon_by_gene (
     gene_id VARCHAR(128) NULL,
     exon_id VARCHAR(128) NULL,

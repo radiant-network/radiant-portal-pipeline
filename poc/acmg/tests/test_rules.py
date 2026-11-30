@@ -241,10 +241,12 @@ def test_audit_lists_every_criterion():
 NOT_RARE = {"gnomad_af": 0.001, **COMMON}  # no PM2, no BA1/BS1
 
 
-def test_pvs1_nmd_escape_is_moderate_unless_a_critical_region_follows():
+def test_pvs1_nmd_escape_is_moderate_unless_a_critical_region_follows_or_much_is_lost():
     stop = {"consequences": ["stop_gained"], "gnomad_loeuf": 0.3, "gene_plp_lof": 2, **NOT_RARE}
     assert codes(**stop, exon_rank=5, exon_total=5) == ["PVS1_Moderate"]
     assert codes(**stop, exon_rank=5, exon_total=5, plp_lof_3p=1) == ["PVS1_Strong"]
+    assert codes(**stop, exon_rank=5, exon_total=5, removed_fraction=0.11) == ["PVS1_Strong"]
+    assert codes(**stop, exon_rank=5, exon_total=5, removed_fraction=0.1) == ["PVS1_Moderate"]
     assert codes(**stop, exon_rank=4, exon_total=5) == ["PVS1"]
     # The 3'-most 50 nt of the penultimate exon escape NMD too.
     assert codes(**stop, exon_rank=4, exon_total=5, exon_3p_nt=49) == ["PVS1_Moderate"]
