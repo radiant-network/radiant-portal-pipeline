@@ -109,19 +109,29 @@ def _control_frequency(rs: Ruleset) -> tuple[pl.Expr, pl.Expr, dict[str, pl.Expr
     return pl.max_horizontal(gnomad, cohort), source, details
 
 
-def ba1(rs: Ruleset) -> pl.Expr:
-    (freq, source, details), t = _control_frequency(rs), rs.frequency.ba1_min_af
-    return _graded(rs, "BA1", [(freq > t, Strength.STAND_ALONE, freq, t, source)], details)
-
-
 def _expert_plp(rs: Ruleset) -> pl.Expr:
     # Healthy carriers do not outweigh an expert P/LP: founder, hypomorphic or late-onset recessive variants.
     return pl.col("clinvar_plp_stars") >= rs.clinvar.expert_min_stars
 
 
+def _common_exempt(rs: Ruleset) -> pl.Expr:
+    """An expert P/LP or a listed exception: never BA1 or BS1."""
+    listed = pl.lit(False)
+    for gene, changes in rs.frequency.ba1_exceptions.items():
+        c_dot = [c for c in changes if c.startswith("c.")]
+        hgvsc = pl.any_horizontal(*(pl.col("hgvsc").str.starts_with(c) for c in c_dot)) if c_dot else pl.lit(False)
+        listed = listed | ((pl.col("symbol") == gene) & (pl.col("hgvsp").is_in(changes) | hgvsc).fill_null(False))
+    return _expert_plp(rs) | listed
+
+
+def ba1(rs: Ruleset) -> pl.Expr:
+    (freq, source, details), t = _control_frequency(rs), rs.frequency.ba1_min_af
+    return _graded(rs, "BA1", [((freq > t) & ~_common_exempt(rs), Strength.STAND_ALONE, freq, t, source)], details)
+
+
 def bs1(rs: Ruleset) -> pl.Expr:
     (freq, source, details), t = _control_frequency(rs), rs.frequency.bs1_min_af
-    return _graded(rs, "BS1", [((freq > t) & ~_expert_plp(rs), Strength.STRONG, freq, t, source)], details)
+    return _graded(rs, "BS1", [((freq > t) & ~_common_exempt(rs), Strength.STRONG, freq, t, source)], details)
 
 
 def pm2(rs: Ruleset) -> pl.Expr:

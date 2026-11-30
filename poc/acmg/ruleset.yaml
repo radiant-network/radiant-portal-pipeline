@@ -1,5 +1,5 @@
 # ACMG/AMP thresholds read by every engine of the POC. Bump `version` on any change: it is stored with each result.
-version: poc-38
+version: poc-39
 
 # Classified: the MANE Select consequence of a locus, when it has one of these consequences or a splice signal.
 # Everything else (intergenic, deep intronic, UTR without SpliceAI signal) would only get frequency criteria.
@@ -32,6 +32,16 @@ frequency:
   # WXS, min_an), and not for ClinVar P/LP variants (founder variants).
   ba1_min_af: 0.05       # strictly above
   bs1_min_af: 0.01       # strictly above
+  # Never BA1 or BS1, gene -> MANE Select c. or p. changes: common but pathogenic or uncertain (ClinGen SVI, Ghosh
+  # 2018 Table 1). BTD is listed on both of its transcripts' numbering.
+  ba1_exceptions:
+    ACAD9: [c.-44_-41dup]
+    GJB2: [p.Val37Ile]
+    HFE: [p.His63Asp, p.Cys282Tyr]
+    MEFV: [p.Pro369Ser, p.Arg408Gln]
+    PIBF1: [p.Arg405Gln]
+    ACADS: [p.Arg171Trp]
+    BTD: [p.Asp444His, p.Asp446His]
   pm2_max_af: 0.0001     # at or below, or absent from gnomAD
   # In a gene OMIM gives a recessive inheritance and no dominant one (pvs1 lists); a VCEP value (hearing loss AR).
   pm2_max_af_recessive: 0.0007
@@ -217,8 +227,9 @@ pp4:
   class_min_points: 1
   # Priority: no PP4 on a variant that meets one of these (in the class: exclusions). Not BS1/BS2: they also hit
   # common or incompletely penetrant pathogenic recessive variants (simulation: gating every variant under 1 ACMG
-  # point took 10 % of the spikes out of the top 50). A PP4 already in the class (ours or a panel's) is counted once.
-  blocked_by: [BP4, BP7]
+  # point took 10 % of the spikes out of the top 50). PS2/PM6: their points already read the phenotype. A PP4
+  # already in the class (ours or a panel's) is counted once.
+  blocked_by: [BP4, BP7, PS2, PM6]
   tables:
     - min_terms: 1
       bins: {0.05: 4, 0.1: 3, 0.25: 2}

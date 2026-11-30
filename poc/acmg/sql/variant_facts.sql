@@ -168,6 +168,8 @@ SELECT
     se.frameshift AS splice_frameshift,
     CAST(te.exon_3p_nt AS BIGINT) AS exon_3p_nt,
     rl.locus_id IS NOT NULL AS in_repeat,
+    c.dna_change AS hgvsc,
+    c.aa_change AS hgvsp,
     g.af AS gnomad_af,
     CAST(g.an AS BIGINT) AS gnomad_an,
     CAST(g.hom AS BIGINT) AS gnomad_hom,

@@ -76,6 +76,7 @@ class FrequencyThresholds(Frozen):
     pm2_max_af_recessive: Probability
     pm2_cohort_max_pf: Probability
     cohort_min_pn: Annotated[int, Field(ge=0)]
+    ba1_exceptions: dict[str, list[str]] = {}
 
     @model_validator(mode="after")
     def _ordered(self):
@@ -385,6 +386,8 @@ class Fact(BaseModel):
     splice_frameshift: bool | None = None
     exon_3p_nt: int | None = None  # stop or frameshift: nt from it to its exon's 3' end
     in_repeat: bool = False  # inside a UCSC simpleRepeat interval
+    hgvsc: str | None = None  # MANE Select c. and p. changes
+    hgvsp: str | None = None
     gnomad_hom: int | None = None
     local_hom_not_affected: int = 0
     omim_inheritance: list[str] | None = []  # None: not an OMIM gene

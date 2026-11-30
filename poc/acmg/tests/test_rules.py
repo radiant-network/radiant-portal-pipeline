@@ -77,6 +77,14 @@ def test_ba1_cancels_bs1_and_forces_benign():
     assert result.acmg_class == "Benign"
 
 
+def test_common_pathogenic_variants_are_never_ba1_or_bs1():
+    assert codes(gnomad_af=0.06, clinvar_plp_stars=2, **COMMON) == []
+    assert codes(gnomad_af=0.06, symbol="HFE", hgvsp="p.Cys282Tyr", **COMMON) == []
+    assert codes(gnomad_af=0.06, symbol="ACAD9", hgvsc="c.-44_-41dupTAAG", **COMMON) == []
+    # Same change in another gene: no exception.
+    assert codes(gnomad_af=0.06, symbol="GJB6", hgvsp="p.Val37Ile", **COMMON) == ["BA1"]
+
+
 def test_ba1_needs_enough_alleles():
     assert codes(gnomad_af=0.06, gnomad_an=1000) == []
 
