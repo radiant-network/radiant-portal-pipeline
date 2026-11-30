@@ -158,6 +158,7 @@ class DeNovoRule(Frozen):
     mosaic_min_ab: Probability
     mosaic_max_ab: Probability
     mosaic_parent_min_depth: Annotated[int, Field(ge=0)]
+    mosaic_parent_max_alt: Annotated[int, Field(ge=0)]
 
     @model_validator(mode="after")
     def _phenotype_by_pp4(self):
@@ -255,9 +256,9 @@ class SameResidueRule(Frozen):
 
 class Pp2Rule(Frozen):
     consequences: list[str]
-    min_plp: Annotated[int, Field(gt=0)]
-    min_missense_share: Probability
-    max_benign_missense_share: Probability
+    min_mis_z: float
+    min_plp_missense: Annotated[int, Field(gt=0)]
+    min_plp_to_blb_missense: Annotated[float, Field(gt=0)]
 
 
 class Bp1Rule(Frozen):
@@ -377,6 +378,7 @@ class Fact(BaseModel):
     revel_other_transcript: bool = False  # REVEL of another transcript of the gene (dbNSFP)
     spliceai_ds: float | None = None
     gnomad_loeuf: float | None = None
+    gnomad_mis_z: float | None = None  # missense constraint Z of the transcript
     gnomad_af: float | None = None
     gnomad_an: int | None = None
     germline_pf_wgs_not_affected: float | None = None

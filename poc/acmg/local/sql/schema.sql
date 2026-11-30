@@ -165,7 +165,8 @@ DISTRIBUTED BY HASH(symbol) BUCKETS 1;
 
 CREATE TABLE IF NOT EXISTS ${shared_db}.gnomad_constraint (
     transcript VARCHAR(128) NULL,
-    cds_length BIGINT NULL
+    cds_length BIGINT NULL,
+    mis_z_score DOUBLE NULL
 )
 DUPLICATE KEY (transcript)
 DISTRIBUTED BY HASH(transcript) BUCKETS 1;

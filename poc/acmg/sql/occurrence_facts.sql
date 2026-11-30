@@ -117,7 +117,7 @@ de_novo_call AS (
         AND o.locus_id IN (SELECT locus_id FROM classified)
 ),
 -- Probable mosaic de novo of a case: slivar's parental origin without its de novo mode, a low allele balance, both
--- parents covered with no alternate read. The case's own only, as PM6.
+-- parents covered with at most mosaic_parent_max_alt alternate read (sequencing noise). The case's own only, as PM6.
 mosaic_call AS (
     SELECT DISTINCT o.seq_id, o.locus_id
     FROM ${tenant_db}.germline__snv__occurrence o
@@ -125,7 +125,8 @@ mosaic_call AS (
     WHERE upper(o.parental_origin) = 'DENOVO' AND o.parental_origin_source = 'slivar'
         AND o.ad_ratio BETWEEN ${mosaic_min_ab} AND ${mosaic_max_ab}
         AND o.father_ad_total >= ${mosaic_parent_min_depth} AND o.mother_ad_total >= ${mosaic_parent_min_depth}
-        AND o.father_ad_alt = 0 AND o.mother_ad_alt = 0
+        -- The ETL stores no alternate read as NULL.
+        AND coalesce(o.father_ad_alt, 0) <= ${mosaic_parent_max_alt} AND coalesce(o.mother_ad_alt, 0) <= ${mosaic_parent_max_alt}
         AND o.seq_id IN (${cases})
         ${occurrence_part}
         AND o.locus_id IN (SELECT locus_id FROM classified)

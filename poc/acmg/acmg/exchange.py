@@ -180,6 +180,7 @@ def scope(args, rs: Ruleset) -> dict:
         "mosaic_min_ab": str(rs.de_novo.mosaic_min_ab),
         "mosaic_max_ab": str(rs.de_novo.mosaic_max_ab),
         "mosaic_parent_min_depth": str(rs.de_novo.mosaic_parent_min_depth),
+        "mosaic_parent_max_alt": str(rs.de_novo.mosaic_parent_max_alt),
         "cspec_not_applicable": "TRUE" if rs.clingen.cspec_not_applicable else "FALSE",
         "pm2_max_af": str(rs.frequency.pm2_max_af),
         "pm2_cohort_max_pf": str(rs.frequency.pm2_cohort_max_pf),

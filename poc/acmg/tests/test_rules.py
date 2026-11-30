@@ -200,21 +200,25 @@ def test_pm1_kept_with_pp3_moderate():
     assert (result.acmg_criteria, result.acmg_points) == (["PM1", "PP3_Moderate"], 4)
 
 
-WITH_PP2 = RULESET.model_copy(update={"disabled": []})
+WITHOUT_PP2 = RULESET.model_copy(update={"disabled": ["PP2"]})
+PP2_GENE = {"gnomad_mis_z": 5.6, "gene_plp_missense": 99, "gene_blb_missense": 12}
 
 
 def test_disabled_criterion_is_never_met():
-    assert codes(**MISSENSE, gene_plp=20, gene_plp_missense=6, gene_blb_missense=1) == []
+    assert codes(WITHOUT_PP2, **MISSENSE, **PP2_GENE) == []
 
 
-def test_pp2_in_missense_gene():
-    assert codes(WITH_PP2, **MISSENSE, gene_plp=20, gene_plp_missense=6, gene_blb_missense=1) == ["PP2"]
-    assert codes(WITH_PP2, **MISSENSE, gene_plp=20, gene_plp_missense=5) == []
+def test_pp2_in_constrained_missense_gene():
+    assert codes(**MISSENSE, **PP2_GENE) == ["PP2"]
+    assert codes(**MISSENSE, **(PP2_GENE | {"gnomad_mis_z": 3.0})) == []
+    assert codes(**MISSENSE, **(PP2_GENE | {"gnomad_mis_z": None})) == []
+    assert codes(**MISSENSE, **(PP2_GENE | {"gene_plp_missense": 9, "gene_blb_missense": 0})) == []
 
 
 def test_pp2_blocked_by_benign_missense():
-    assert codes(WITH_PP2, **MISSENSE, gene_plp=20, gene_plp_missense=12, gene_blb_missense=3) == ["PP2"]
-    assert codes(WITH_PP2, **MISSENSE, gene_plp=20, gene_plp_missense=12, gene_blb_missense=4) == []
+    # 12 P/LP against 27 B/LB: constraint alone is not enough.
+    assert codes(**MISSENSE, **(PP2_GENE | {"gene_plp_missense": 12, "gene_blb_missense": 27})) == []
+    assert codes(**MISSENSE, **(PP2_GENE | {"gene_plp_missense": 12, "gene_blb_missense": 4})) == ["PP2"]
 
 
 def test_bp1_in_lof_gene():

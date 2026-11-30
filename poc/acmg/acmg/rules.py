@@ -356,21 +356,15 @@ def pm5(rs: Ruleset) -> pl.Expr:
 
 def pp2(rs: Ruleset) -> pl.Expr:
     p = rs.pp2
-    plp, plp_missense, blb_missense = pl.col("gene_plp"), pl.col("gene_plp_missense"), pl.col("gene_blb_missense")
-    missense_share = plp_missense / plp
-    benign_share = blb_missense / (plp_missense + blb_missense)
+    mis_z, plp_missense, blb_missense = pl.col("gnomad_mis_z"), pl.col("gene_plp_missense"), pl.col("gene_blb_missense")
     cond = (
         _has_any(p.consequences)
-        & (plp >= p.min_plp)
-        & (missense_share >= p.min_missense_share)
-        & (benign_share <= p.max_benign_missense_share)
+        & (mis_z >= p.min_mis_z).fill_null(False)
+        & (plp_missense >= p.min_plp_missense)
+        & (plp_missense >= p.min_plp_to_blb_missense * blb_missense)
     )
-    details = {
-        "gene_plp": plp,
-        "benign_missense_share": benign_share,
-        "max_benign_missense_share": pl.lit(p.max_benign_missense_share),
-    }
-    return _graded(rs, "PP2", [(cond, Strength.SUPPORTING, missense_share, p.min_missense_share)], details)
+    details = {"gene_plp_missense": plp_missense, "gene_blb_missense": blb_missense}
+    return _graded(rs, "PP2", [(cond, Strength.SUPPORTING, mis_z, p.min_mis_z)], details)
 
 
 def bp1(rs: Ruleset) -> pl.Expr:

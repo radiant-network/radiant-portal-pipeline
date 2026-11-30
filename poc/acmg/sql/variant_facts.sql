@@ -259,9 +259,9 @@ gene_revel AS (
     WHERE c.revel_score IS NULL AND array_contains(c.consequences, 'missense_variant') AND d.revel_score IS NOT NULL
     GROUP BY k.locus_id, k.transcript_id
 ),
--- CDS length of each classified transcript, from the gnomAD constraint metrics.
+-- CDS length and missense Z of each classified transcript, from the gnomAD constraint metrics.
 cds AS (
-    SELECT transcript AS transcript_id, max(cds_length) AS cds_length
+    SELECT transcript AS transcript_id, max(cds_length) AS cds_length, max(mis_z_score) AS mis_z
     FROM ${constraint_table}
     WHERE transcript IN (SELECT transcript_id FROM classified)
     GROUP BY transcript
@@ -289,6 +289,7 @@ SELECT
     IF(arrays_overlap(c.consequences, ['stop_gained', 'frameshift_variant']),
         1 - (CAST(nullif(regexp_extract(c.aa_change, '^p[.][A-Z][a-z]{2}([0-9]+)', 1), '') AS DOUBLE) - 1) * 3
             / nullif(cd.cds_length, 0), NULL) AS removed_fraction,
+    CAST(cd.mis_z AS DOUBLE) AS gnomad_mis_z,
     rl.locus_id IS NOT NULL AS in_repeat,
     coalesce(rl.plp_indel, FALSE) AS repeat_plp_indel,
     c.dna_change AS hgvsc,

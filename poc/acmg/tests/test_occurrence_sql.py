@@ -14,7 +14,7 @@ PARAMS = {
     "shared_db": DB, "tenant_db": DB, "output_db": DB, "tenant_code": "t", "occurrence_part": "",
     "clinvar_min_stars": 0, "pm2_max_af": 0.0001, "pm2_cohort_max_pf": 0.01, "cohort_min_pn": 20,
     "parent_min_relatedness": 0.35, "parent_max_ibs0_share": 0.002,
-    "mosaic_min_ab": 0.1, "mosaic_max_ab": 0.3, "mosaic_parent_min_depth": 20,
+    "mosaic_min_ab": 0.1, "mosaic_max_ab": 0.3, "mosaic_parent_min_depth": 20, "mosaic_parent_max_alt": 1,
     "de_novo_confirmed_points": de_novo_points(RULESET, "confirmed"),
     "de_novo_assumed_points": de_novo_points(RULESET, "assumed"),
 }  # fmt: skip
@@ -169,15 +169,18 @@ def test_phenotype_alone_keeps_the_occurrence_for_pp4():
 def test_probable_mosaic_de_novo_is_pm6_with_confirmed_well_covered_parents():
     proband = family(5, father_carries=9)
     relatedness(5)
-    execute(f"INSERT INTO {DB}.snv__variant (locus_id, chromosome, start) VALUES (5, '1', 50), (6, '1', 60), (7, '1', 70)")
+    execute(f"INSERT INTO {DB}.snv__variant (locus_id, chromosome, start) VALUES (5, '1', 50), (6, '1', 60), (7, '1', 70), (8, '1', 80)")
     # Locus 5: parental origin DENOVO, no de novo mode, allele balance 0.17, parents 30 reads with no alternate read.
     # Locus 6: allele balance 0.45 (a germline het slivar did not call de novo); locus 7: father covered by 12 reads.
     execute(f"INSERT INTO {DB}.germline__snv__occurrence (part, seq_id, task_id, locus_id, father_calls, mother_calls,"
             f" parental_origin, parental_origin_source, ad_ratio, father_ad_alt, father_ad_total, mother_ad_alt,"
             f" mother_ad_total) VALUES (0, {proband}, 1, 5, [0], [0], 'DENOVO', 'slivar', 0.17, 0, 30, 0, 30),"
             f" (0, {proband}, 1, 6, [0], [0], 'DENOVO', 'slivar', 0.45, 0, 30, 0, 30),"
-            f" (0, {proband}, 1, 7, [0], [0], 'DENOVO', 'slivar', 0.17, 0, 12, 0, 30)")
+            f" (0, {proband}, 1, 7, [0], [0], 'DENOVO', 'slivar', 0.17, 0, 12, 0, 30),"
+            # Locus 8: father without alternate read (stored NULL), mother one read of noise.
+            f" (0, {proband}, 1, 8, [0], [0], 'DENOVO', 'slivar', 0.17, NULL, 30, 1, 30)")
     got = facts(proband, columns="denovo_confirmed, denovo_assumed, denovo_mosaic")
     assert got[(proband, 5)] == (0.0, 1.0, 1.0)
+    assert got[(proband, 8)] == (0.0, 1.0, 1.0)
     # No evidence: no facts row.
     assert (proband, 6) not in got and (proband, 7) not in got
