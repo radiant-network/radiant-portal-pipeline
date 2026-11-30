@@ -260,6 +260,7 @@ class Bp1Rule(Frozen):
     consequences: list[str]
     min_plp: Annotated[int, Field(gt=0)]
     min_lof_share: Probability
+    max_plp_missense: Annotated[int, Field(ge=0)]
 
 
 class Pp4Table(Frozen):
