@@ -156,14 +156,17 @@ def pm2(rs: Ruleset) -> pl.Expr:
 def pp3(rs: Ruleset) -> pl.Expr:
     revel_grades = [(revel >= t, s, revel, t, "revel") for s, t in rs.revel.pp3.items()]
     splice = (spliceai >= rs.spliceai.pp3_min, Strength.SUPPORTING, spliceai, rs.spliceai.pp3_min, "spliceai")
-    return _graded(rs, "PP3", [*revel_grades, splice], {"revel": revel, "spliceai": spliceai})
+    details = {"revel": revel, "spliceai": spliceai, "revel_other_transcript": pl.col("revel_other_transcript").cast(pl.Float64)}
+    return _graded(rs, "PP3", [*revel_grades, splice], details)
 
 
 def bp4(rs: Ruleset) -> pl.Expr:
     # REVEL scores missense only; a splice signal above benign_max vetoes the benign call.
     no_splice_signal = spliceai.is_null() | (spliceai <= rs.spliceai.benign_max)
     grades = [((revel <= t) & no_splice_signal, s, revel, t, "revel") for s, t in rs.revel.bp4.items()]
-    return _graded(rs, "BP4", grades, {"spliceai": spliceai, "spliceai_max": pl.lit(rs.spliceai.benign_max)})
+    details = {"spliceai": spliceai, "spliceai_max": pl.lit(rs.spliceai.benign_max),
+               "revel_other_transcript": pl.col("revel_other_transcript").cast(pl.Float64)}
+    return _graded(rs, "BP4", grades, details)
 
 
 def bp7(rs: Ruleset) -> pl.Expr:

@@ -369,6 +369,7 @@ class Fact(BaseModel):
     symbol: str | None = None
     consequences: list[str] = []
     revel_score: float | None = None
+    revel_other_transcript: bool = False  # REVEL of another transcript of the gene (dbNSFP)
     spliceai_ds: float | None = None
     gnomad_loeuf: float | None = None
     gnomad_af: float | None = None

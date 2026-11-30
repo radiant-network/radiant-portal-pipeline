@@ -239,6 +239,17 @@ clinvar_cited AS (
     WHERE cv.locus_id IN (SELECT locus_id FROM classified)
     GROUP BY cv.locus_id
 ),
+-- dbNSFP scores REVEL on few transcripts: when the classified one has none, the best of the gene's other transcripts.
+gene_revel AS (
+    SELECT k.locus_id, k.transcript_id, max(d.revel_score) AS revel
+    FROM classified k
+    JOIN ${shared_db}.snv__consequence c ON c.locus_id = k.locus_id AND c.transcript_id = k.transcript_id
+    JOIN ${shared_db}.snv__consequence o
+        ON o.locus_id = k.locus_id AND o.symbol = c.symbol AND o.transcript_id <> k.transcript_id
+    JOIN ${shared_db}.dbnsfp d ON d.locus_id = k.locus_id AND d.ensembl_transcript_id = o.transcript_id
+    WHERE c.revel_score IS NULL AND array_contains(c.consequences, 'missense_variant') AND d.revel_score IS NOT NULL
+    GROUP BY k.locus_id, k.transcript_id
+),
 -- CDS length of each classified transcript, from the gnomAD constraint metrics.
 cds AS (
     SELECT transcript AS transcript_id, max(cds_length) AS cds_length
@@ -251,7 +262,8 @@ SELECT
     c.transcript_id,
     c.symbol,
     c.consequences,
-    CAST(c.revel_score AS DOUBLE) AS revel_score,
+    CAST(coalesce(c.revel_score, gr.revel) AS DOUBLE) AS revel_score,
+    c.revel_score IS NULL AND gr.revel IS NOT NULL AS revel_other_transcript,
     CAST(c.spliceai_ds AS DOUBLE) AS spliceai_ds,
     CAST(c.gnomad_loeuf AS DOUBLE) AS gnomad_loeuf,
     CAST(nullif(c.exon_rank, '') AS BIGINT) AS exon_rank,
@@ -316,6 +328,7 @@ LEFT JOIN truncating_exon te ON te.locus_id = c.locus_id AND te.transcript_id = 
 LEFT JOIN ptc pt ON pt.locus_id = c.locus_id AND pt.transcript_id = c.transcript_id
 LEFT JOIN splice_exon_rank sr2 ON sr2.locus_id = c.locus_id AND sr2.transcript_id = c.transcript_id
 LEFT JOIN cds cd ON cd.transcript_id = c.transcript_id
+LEFT JOIN gene_revel gr ON gr.locus_id = c.locus_id AND gr.transcript_id = c.transcript_id
 LEFT JOIN clinvar_reported rp ON rp.locus_id = c.locus_id
 LEFT JOIN clinvar_cited cc ON cc.locus_id = c.locus_id
 LEFT JOIN lof_3p l3 ON l3.locus_id = c.locus_id AND l3.transcript_id = c.transcript_id

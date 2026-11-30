@@ -28,6 +28,14 @@ CREATE TABLE IF NOT EXISTS ${shared_db}.snv__consequence (
 PRIMARY KEY (locus_id, symbol, transcript_id)
 DISTRIBUTED BY HASH(locus_id) BUCKETS 10;
 
+CREATE TABLE IF NOT EXISTS ${shared_db}.dbnsfp (
+    locus_id BIGINT NOT NULL,
+    ensembl_transcript_id VARCHAR(128) NOT NULL,
+    revel_score FLOAT NULL
+)
+DUPLICATE KEY (locus_id)
+DISTRIBUTED BY HASH(locus_id) BUCKETS 1;
+
 CREATE TABLE IF NOT EXISTS ${shared_db}.gnomad_genomes_v3 (
     locus_id BIGINT NOT NULL,
     af DOUBLE NULL,

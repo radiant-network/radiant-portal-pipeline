@@ -125,3 +125,20 @@ def test_clinvar_plp_submitters_and_pmids():
     with connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT locus_id, clinvar_plp_submitters, clinvar_pmids FROM ({query}) f ORDER BY locus_id")
         assert cur.fetchall() == ((1, 2, 0), (2, 1, 2))
+
+
+def test_revel_from_another_transcript_of_the_same_gene():
+    # Locus 1: T1 (classified, no REVEL), T2 same gene 0.9, T3 another gene 0.99. Locus 2: T1 has its own 0.3.
+    execute(f"INSERT INTO {DB}.snv__variant (locus_id, chromosome, start) VALUES (1, '1', 10), (2, '1', 20)")
+    execute(f"INSERT INTO {DB}.snv__consequence (locus_id, symbol, transcript_id, consequences, revel_score) VALUES"
+            f" (1, 'G1', 'T1', ['missense_variant'], NULL), (1, 'G1', 'T2', ['missense_variant'], NULL),"
+            f" (1, 'G2', 'T3', ['missense_variant'], NULL), (2, 'G1', 'T1', ['missense_variant'], 0.3)")
+    execute(f"INSERT INTO {DB}.dbnsfp (locus_id, ensembl_transcript_id, revel_score) VALUES"
+            f" (1, 'T1', NULL), (1, 'T2', 0.9), (1, 'T3', 0.99), (2, 'T2', 0.8)")
+    classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence WHERE transcript_id = 'T1'"
+    query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
+                clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2, critical_min_stars=2,
+                constraint_table=f"{DB}.gnomad_constraint")
+    with connect() as conn, conn.cursor() as cur:
+        cur.execute(f"SELECT locus_id, round(revel_score, 2), revel_other_transcript FROM ({query}) f ORDER BY locus_id")
+        assert [(r[0], float(r[1]), r[2]) for r in cur.fetchall()] == [(1, 0.9, 1), (2, 0.3, 0)]
