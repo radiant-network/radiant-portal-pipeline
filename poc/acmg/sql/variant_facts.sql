@@ -221,6 +221,24 @@ repeat_locus AS (
         AND cv.start BETWEEN h.r_start AND h.r_end AND cv.plp AND cv.inframe AND cv.locus_id <> h.locus_id
     GROUP BY h.locus_id
 ),
+-- Cases reported in ClinVar (no submission text): distinct submitters calling the variant P/LP (best RCV), and the
+-- PubMed articles ClinVar cites for it.
+clinvar_reported AS (
+    SELECT r.locus_id,
+        max(array_length(array_filter(x -> x IS NOT NULL, array_distinct(array_map(x ->
+            IF(lower(x.clinical_significance) LIKE '%pathogenic%' AND lower(x.clinical_significance) NOT LIKE '%conflict%',
+                x.submitter, NULL), r.submissions))))) AS plp_submitters
+    FROM ${shared_db}.clinvar_rcv_summary r
+    WHERE r.locus_id IN (SELECT locus_id FROM classified)
+    GROUP BY r.locus_id
+),
+clinvar_cited AS (
+    SELECT cv.locus_id, max(array_length(ct.pmids)) AS pmids
+    FROM ${shared_db}.clinvar cv
+    JOIN ${output_db}.clinvar_citation ct ON ct.variation_id = cv.name
+    WHERE cv.locus_id IN (SELECT locus_id FROM classified)
+    GROUP BY cv.locus_id
+),
 -- CDS length of each classified transcript, from the gnomAD constraint metrics.
 cds AS (
     SELECT transcript AS transcript_id, max(cds_length) AS cds_length
@@ -244,6 +262,8 @@ SELECT
     CAST(pt.ptc_3p_nt AS BIGINT) AS ptc_3p_nt,
     CAST(sr2.exons_from_end AS BIGINT) AS splice_exons_from_end,
     CAST(coalesce(l3.n, 0) AS BIGINT) AS plp_lof_3p,
+    CAST(coalesce(rp.plp_submitters, 0) AS BIGINT) AS clinvar_plp_submitters,
+    CAST(coalesce(cc.pmids, 0) AS BIGINT) AS clinvar_pmids,
     -- Share of the protein lost from the first changed residue of a stop or a frameshift.
     IF(arrays_overlap(c.consequences, ['stop_gained', 'frameshift_variant']),
         1 - (CAST(nullif(regexp_extract(c.aa_change, '^p[.][A-Z][a-z]{2}([0-9]+)', 1), '') AS DOUBLE) - 1) * 3
@@ -296,6 +316,8 @@ LEFT JOIN truncating_exon te ON te.locus_id = c.locus_id AND te.transcript_id = 
 LEFT JOIN ptc pt ON pt.locus_id = c.locus_id AND pt.transcript_id = c.transcript_id
 LEFT JOIN splice_exon_rank sr2 ON sr2.locus_id = c.locus_id AND sr2.transcript_id = c.transcript_id
 LEFT JOIN cds cd ON cd.transcript_id = c.transcript_id
+LEFT JOIN clinvar_reported rp ON rp.locus_id = c.locus_id
+LEFT JOIN clinvar_cited cc ON cc.locus_id = c.locus_id
 LEFT JOIN lof_3p l3 ON l3.locus_id = c.locus_id AND l3.transcript_id = c.transcript_id
 LEFT JOIN repeat_locus rl ON rl.locus_id = c.locus_id
 LEFT JOIN same_residue sr ON sr.locus_id = c.locus_id AND sr.transcript_id = c.transcript_id

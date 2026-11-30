@@ -78,6 +78,7 @@ class FrequencyThresholds(Frozen):
     cohort_min_pn: Annotated[int, Field(ge=0)]
     ba1_exceptions: dict[str, list[str]] = {}
     cohort_bs1_strength: Strength
+    pm2_strength: Strength
 
     @model_validator(mode="after")
     def _ordered(self):
@@ -216,6 +217,8 @@ class Bp7Rule(Frozen):
 class Ps4Rule(Frozen):
     min_odds_ratio: Annotated[float, Field(gt=0)]
     ci_lower_min: Annotated[float, Field(gt=0)]
+    reported_strength: Strength
+    reported_min_submitters: Annotated[int, Field(gt=0)]
 
 
 class ClinvarRule(Frozen):
@@ -399,6 +402,8 @@ class Fact(BaseModel):
     splice_exons_from_end: int | None = None  # canonical splice site: same for its skipped exon
     plp_lof_3p: int = 0  # ClinVar P/LP loss-of-function variants of the gene 3' of the variant
     removed_fraction: float | None = None  # stop or frameshift: share of the protein lost
+    clinvar_plp_submitters: int = 0  # distinct ClinVar submitters calling it P/LP (best RCV)
+    clinvar_pmids: int = 0  # PubMed articles ClinVar cites for it
     in_repeat: bool = False  # at least half inside a UCSC simpleRepeat interval
     repeat_plp_indel: bool = False  # that repeat holds another ClinVar P/LP in-frame indel
     hgvsc: str | None = None  # MANE Select c. and p. changes

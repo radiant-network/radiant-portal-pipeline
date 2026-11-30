@@ -101,3 +101,27 @@ def test_removed_fraction_from_the_first_changed_residue():
     with connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT locus_id, round(removed_fraction, 2) FROM ({query}) f ORDER BY locus_id")
         assert [(r[0], None if r[1] is None else float(r[1])) for r in cur.fetchall()] == [(1, 0.17), (2, 0.91), (3, None)]
+
+
+def test_clinvar_plp_submitters_and_pmids():
+    # Locus 1: two submitters call it P/LP (one twice), a third VUS; locus 2: one, and a conflict.
+    execute(f"INSERT INTO {DB}.snv__variant (locus_id, chromosome, start) VALUES (1, '1', 10), (2, '1', 20)")
+    execute(f"INSERT INTO {DB}.snv__consequence (locus_id, symbol, transcript_id, consequences)"
+            f" VALUES (1, 'G1', 'T1', ['missense_variant']), (2, 'G1', 'T1', ['missense_variant'])")
+    execute(f"INSERT INTO {DB}.clinvar_rcv_summary (locus_id, review_status_stars, submissions) VALUES"
+            f" (1, 1, [named_struct('submitter', 'A', 'clinical_significance', 'Pathogenic'),"
+            f" named_struct('submitter', 'A', 'clinical_significance', 'Likely pathogenic'),"
+            f" named_struct('submitter', 'B', 'clinical_significance', 'Likely pathogenic'),"
+            f" named_struct('submitter', 'C', 'clinical_significance', 'Uncertain significance')]),"
+            f" (2, 1, [named_struct('submitter', 'A', 'clinical_significance', 'Pathogenic'),"
+            f" named_struct('submitter', 'D', 'clinical_significance', 'Conflicting classifications of pathogenicity')])")
+    execute(f"INSERT INTO {DB}.clinvar (locus_id, chromosome, start, clin_sig, mc, geneinfo, name) VALUES"
+            f" (2, '1', 20, ['Pathogenic'], ['missense_variant'], 'G1:1', '20')")
+    execute(f"INSERT INTO {DB}.clinvar_citation (variation_id, pmids) VALUES ('20', [111, 222])")
+    classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence"
+    query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
+                clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2, critical_min_stars=2,
+                constraint_table=f"{DB}.gnomad_constraint")
+    with connect() as conn, conn.cursor() as cur:
+        cur.execute(f"SELECT locus_id, clinvar_plp_submitters, clinvar_pmids FROM ({query}) f ORDER BY locus_id")
+        assert cur.fetchall() == ((1, 2, 0), (2, 1, 2))

@@ -122,7 +122,8 @@ DISTRIBUTED BY HASH(locus_id) BUCKETS 10;
 
 CREATE TABLE IF NOT EXISTS ${shared_db}.clinvar_rcv_summary (
     locus_id BIGINT NOT NULL,
-    review_status_stars INT
+    review_status_stars INT,
+    submissions ARRAY<STRUCT<submitter VARCHAR(512), clinical_significance VARCHAR(128)>>
 )
 DUPLICATE KEY (locus_id)
 DISTRIBUTED BY HASH(locus_id) BUCKETS 10;

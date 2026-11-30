@@ -1,5 +1,5 @@
 # ACMG/AMP thresholds read by every engine of the POC. Bump `version` on any change: it is stored with each result.
-version: poc-45
+version: poc-46
 
 # Classified: the MANE Select consequence of a locus, when it has one of these consequences or a splice signal.
 # Everything else (intergenic, deep intronic, UTR without SpliceAI signal) would only get frequency criteria.
@@ -35,6 +35,9 @@ frequency:
   # The tenant's not affected are mostly parents of probands, enriched in carriers of founder recessive variants:
   # their frequency never gives BA1, and BS1 only at this strength.
   cohort_bs1_strength: Supporting
+  # Franklin's strength; ClinGen SVI 2020 says Supporting. Measured on the clinicians' P/LP with the PS4 below:
+  # sensitivity 58 -> 80 %, precision 98 -> 94 %.
+  pm2_strength: Moderate
   # Never BA1 or BS1, gene -> MANE Select c. or p. changes: common but pathogenic or uncertain (ClinGen SVI, Ghosh
   # 2018 Table 1). BTD is listed on both of its transcripts' numbering.
   ba1_exceptions:
@@ -210,6 +213,10 @@ pm3:
 ps4:
   min_odds_ratio: 5
   ci_lower_min: 1
+  # Or cases reported in ClinVar (proxy, no submission text): a variant meeting PM2 that reported_min_submitters
+  # distinct submitters call P/LP, or that one does and ClinVar cites a PubMed article for.
+  reported_strength: Moderate
+  reported_min_submitters: 2
 
 # PP1: affected parents carrying the variant, one meiosis each (Jarvik & Browning 2016). Strongest first.
 pp1:

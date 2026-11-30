@@ -150,7 +150,7 @@ def pm2(rs: Ruleset) -> pl.Expr:
     cohort = _cohort_af(rs)
     cond = rare & ~(cohort > f.pm2_cohort_max_pf).fill_null(False)
     details = {"gnomad_an": an, "cohort_af": cohort, "cohort_max_af": pl.lit(f.pm2_cohort_max_pf)}
-    return _graded(rs, "PM2", [(cond, Strength.SUPPORTING, af.fill_null(0.0), max_af)], details)
+    return _graded(rs, "PM2", [(cond, f.pm2_strength, af.fill_null(0.0), max_af)], details)
 
 
 def pp3(rs: Ruleset) -> pl.Expr:
@@ -282,11 +282,18 @@ def ps4(rs: Ruleset) -> pl.Expr:
     d = pl.col("not_affected_total") - pl.col("not_affected_carriers") + 0.5
     odds_ratio = (a * d) / (b * c)
     ci_lower = (odds_ratio.log() - 1.96 * (1 / a + 1 / b + 1 / c + 1 / d).sqrt()).exp()
-    p = rs.ps4
-    cond = pm2(rs).is_not_null() & (odds_ratio >= p.min_odds_ratio) & (ci_lower > p.ci_lower_min)
+    p, rare = rs.ps4, pm2(rs).is_not_null()
+    cond = rare & (odds_ratio >= p.min_odds_ratio) & (ci_lower > p.ci_lower_min)
+    # Cases reported elsewhere, from ClinVar: several submitters, or one with a published report.
+    submitters, pmids = pl.col("clinvar_plp_submitters"), pl.col("clinvar_pmids")
+    reported = rare & ((submitters >= p.reported_min_submitters) | ((submitters >= 1) & (pmids >= 1)))
     details = {c: pl.col(c) for c in ("affected_carriers", "affected_total", "not_affected_carriers", "not_affected_total")}
-    details |= {"ci_lower": ci_lower, "ci_lower_min": pl.lit(p.ci_lower_min)}
-    return _graded(rs, "PS4", [(cond, Strength.STRONG, odds_ratio, p.min_odds_ratio)], details)
+    details |= {"ci_lower": ci_lower, "ci_lower_min": pl.lit(p.ci_lower_min), "clinvar_pmids": pmids}
+    grades = [
+        (cond, Strength.STRONG, odds_ratio, p.min_odds_ratio),
+        (reported, p.reported_strength, submitters, p.reported_min_submitters, "clinvar"),
+    ]
+    return _graded(rs, "PS4", grades, details)
 
 
 def pp1(rs: Ruleset) -> pl.Expr:

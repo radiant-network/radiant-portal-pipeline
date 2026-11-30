@@ -22,16 +22,16 @@ def codes(rs: Ruleset = RULESET, **fields) -> list[str]:
 
 
 def test_absent_from_gnomad_is_pm2():
-    assert codes() == ["PM2_Supporting"]
+    assert codes() == ["PM2"]
 
 
 def test_pm2_edge_is_inclusive():
-    assert codes(gnomad_af=0.0001, **COMMON) == ["PM2_Supporting"]
+    assert codes(gnomad_af=0.0001, **COMMON) == ["PM2"]
     assert codes(gnomad_af=0.00011, **COMMON) == []
 
 
 def test_pm2_recessive_only_gene_allows_carrier_frequencies():
-    assert codes(gnomad_af=0.0005, omim_inheritance=["AR"], **COMMON) == ["PM2_Supporting"]
+    assert codes(gnomad_af=0.0005, omim_inheritance=["AR"], **COMMON) == ["PM2"]
     assert codes(gnomad_af=0.0008, omim_inheritance=["AR"], **COMMON) == []
     assert codes(gnomad_af=0.0005, omim_inheritance=["AR", "AD"], **COMMON) == []
 
@@ -49,7 +49,7 @@ def test_common_in_not_affected_cohort_is_bs1_not_pm2():
     # The tenant's not affected (mostly parents of probands) give BS1 at Supporting only, never BA1.
     assert codes(**cohort("wgs", 0.0202)) == ["BS1_Supporting"]
     assert codes(**cohort("wxs", 0.057)) == ["BS1_Supporting"]
-    assert codes(**cohort("wxs", 0.0096)) == ["PM2_Supporting"]
+    assert codes(**cohort("wxs", 0.0096)) == ["PM2"]
 
 
 def test_cohort_frequency_needs_as_many_alleles_as_gnomad():
@@ -69,7 +69,7 @@ def test_cohort_frequency_only_lowers_a_lof():
 
 
 def test_pm2_kept_when_not_affected_cohort_too_small():
-    assert codes(germline_pf_wxs_not_affected=0.5, germline_pn_wxs_not_affected=4) == ["PM2_Supporting"]
+    assert codes(germline_pf_wxs_not_affected=0.5, germline_pn_wxs_not_affected=4) == ["PM2"]
 
 
 def test_ba1_cancels_bs1_and_forces_benign():
@@ -125,10 +125,10 @@ def test_bp7_synonymous_low_spliceai():
     assert codes(consequences=["synonymous_variant"], spliceai_ds=0.3, gnomad_af=0.001, **COMMON) == ["PP3"]
 
 
-def test_pvs1_cancels_pp3_and_scores_likely_pathogenic_with_pm2():
+def test_pvs1_cancels_pp3_and_scores_pathogenic_with_pm2():
     result = run(consequences=["stop_gained"], gnomad_loeuf=0.3, gene_plp_lof=2, spliceai_ds=0.9)
-    assert result.acmg_criteria == ["PM2_Supporting", "PVS1"]
-    assert (result.acmg_points, result.acmg_class) == (9, "Likely pathogenic")
+    assert result.acmg_criteria == ["PM2", "PVS1"]
+    assert (result.acmg_points, result.acmg_class) == (10, "Pathogenic")
 
 
 def test_pvs1_cancels_pm4_and_bp4():
@@ -164,9 +164,9 @@ def test_pvs1_in_recessive_only_gene_with_few_clinvar_lof():
     assert codes(**lof, gene_plp_lof=3) == []
 
 
-def test_vus_from_pp3_strong_and_pm2():
+def test_likely_pathogenic_from_pp3_strong_and_pm2():
     result = run(revel_score=0.95)
-    assert (result.acmg_points, result.acmg_class) == (5, "VUS")
+    assert (result.acmg_points, result.acmg_class) == (6, "Likely pathogenic")
 
 
 def test_likely_benign_then_benign_at_minus_seven():
@@ -363,13 +363,13 @@ COHORT = {"affected_total": 700, "not_affected_total": 1000}
 
 
 def test_ps4_enriched_in_affected():
-    assert codes(affected_carriers=6, **COHORT) == ["PM2_Supporting", "PS4"]
-    assert codes(affected_carriers=5, **COHORT) == ["PM2_Supporting"]  # OR 16 but CI reaches 1
+    assert codes(affected_carriers=6, **COHORT) == ["PM2", "PS4"]
+    assert codes(affected_carriers=5, **COHORT) == ["PM2"]  # OR 16 but CI reaches 1
     assert codes(affected_carriers=6, **COHORT, **NOT_RARE) == []
 
 
 def test_ps4_not_for_a_lab_artefact_in_both_groups():
-    assert codes(affected_carriers=30, not_affected_carriers=40, **COHORT) == ["PM2_Supporting"]
+    assert codes(affected_carriers=30, not_affected_carriers=40, **COHORT) == ["PM2"]
 
 
 def test_pp1_meioses():
@@ -490,17 +490,17 @@ def test_ps1_cancels_pm5_at_the_same_residue():
 
 
 def test_pp4_enters_the_class_at_supporting():
-    missense = {"consequences": ["missense_variant"], "revel_score": 0.95}  # PM2_Supporting + PP3_Strong = 5
-    assert run(**missense).acmg_class == "VUS"
+    missense = {"consequences": ["missense_variant"], "revel_score": 0.8}  # PM2 + PP3_Moderate = 4
     result = run(**missense, phenotype_pp4=4)
-    assert (result.acmg_criteria, result.acmg_points, result.acmg_class) == (
-        ["PM2_Supporting", "PP3_Strong", "PP4"], 6, "Likely pathogenic")
+    assert (result.acmg_criteria, result.acmg_points, result.acmg_class) == (["PM2", "PP3_Moderate", "PP4"], 5, "VUS")
     assert "PP4" not in codes(**missense, phenotype_pp4=2)  # below class_min_points: priority only
 
 
 def test_pp4_is_never_the_point_that_reaches_pathogenic():
-    lof = {"consequences": ["stop_gained"], "gnomad_loeuf": 0.3, "gene_plp_lof": 2}  # PVS1 + PM2_Supporting = 9
-    result = run(**lof, phenotype_pp4=3)
+    # PM2 2 + PS1 4 + PS4 reported 2 + PP3_Supporting 1 = 9
+    missense = {"consequences": ["missense_variant"], "revel_score": 0.7, "spliceai_ds": 0.0, "clinvar_same_aa": 2,
+                "clinvar_plp_submitters": 2}
+    result = run(**missense, phenotype_pp4=3)
     assert (result.acmg_points, result.acmg_class) == (10, "Likely pathogenic")
 
 
@@ -510,3 +510,10 @@ def test_pp4_dropped_by_benign_prediction_de_novo_and_genes_without_disease():
     assert "PP4" not in codes(phenotype_pp4=4, omim_inheritance=None)
     assert "PP4" not in codes(phenotype_pp4=4, clingen_no_disease=True)
 
+
+
+def test_ps4_moderate_from_cases_reported_in_clinvar():
+    assert codes(clinvar_plp_submitters=2) == ["PM2", "PS4_Moderate"]
+    assert codes(clinvar_plp_submitters=1, clinvar_pmids=1) == ["PM2", "PS4_Moderate"]
+    assert codes(clinvar_plp_submitters=1) == ["PM2"]
+    assert codes(clinvar_plp_submitters=3, **NOT_RARE) == []
