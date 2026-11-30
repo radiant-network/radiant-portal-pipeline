@@ -14,7 +14,8 @@ clinvar AS (
         arrays_overlap(clin_sig, ['Pathogenic', 'Likely_pathogenic', 'Pathogenic/Likely_pathogenic']) AS plp,
         arrays_overlap(clin_sig, ['Benign', 'Likely_benign', 'Benign/Likely_benign']) AS blb,
         array_join(mc, ',') LIKE '%missense_variant%' AS missense,
-        array_join(mc, ',') REGEXP 'nonsense|frameshift_variant|splice_donor_variant|splice_acceptor_variant' AS lof
+        array_join(mc, ',') REGEXP 'nonsense|frameshift_variant|splice_donor_variant|splice_acceptor_variant' AS lof,
+        array_join(mc, ',') LIKE '%inframe%' AS inframe
     FROM ${shared_db}.clinvar
     LEFT JOIN ${output_db}.gene_symbol gs ON gs.symbol = split_part(split_part(geneinfo, '|', 1), ':', 1)
     -- Review status: the best star rating among the variant's RCV (one per condition).
@@ -128,32 +129,97 @@ splice_exon AS (
         AND array_contains(array_map(t -> split_part(t, '.', 1), x.transcript_ids), s.transcript_id)
     GROUP BY s.locus_id, s.transcript_id
 ),
--- Stop or frameshift: nt from it to its exon's 3' end, for the 50-nt NMD rule.
--- shortcut: a frameshift's stop lies downstream of the variant; needs the new reading frame to place it.
+-- Exons of each classified transcript, numbered 5' to 3' on its strand.
+tx_exon AS (
+    SELECT x.transcript_id, x.start, x.end, x.strand, x.end - x.start + 1 AS len,
+        row_number() OVER (PARTITION BY x.transcript_id ORDER BY IF(x.strand IN ('-', '-1'), -x.start, x.start)) AS idx,
+        count(*) OVER (PARTITION BY x.transcript_id) AS n
+    FROM (
+        SELECT DISTINCT split_part(u.t, '.', 1) AS transcript_id, e.start, e.end, e.strand
+        FROM ${shared_db}.ensembl_exon_by_gene e
+        CROSS JOIN unnest(e.transcript_ids) AS u(t)
+    ) x
+    WHERE x.transcript_id IN (SELECT transcript_id FROM classified)
+),
+-- Stop or frameshift: its exon, nt from it to that exon's 3' end, and nt from it to the stop codon (a frameshift's
+-- p.(...fsTerN) counts N codons from the first changed one; without N, the variant's own position).
 truncating_exon AS (
-    SELECT k.locus_id, k.transcript_id,
-        min(IF(x.strand IN ('-', '-1'), v.start - x.start, x.end - v.start)) AS exon_3p_nt
+    SELECT k.locus_id, k.transcript_id, x.idx, x.n, x.strand, v.start AS pos,
+        IF(x.strand IN ('-', '-1'), v.start - x.start, x.end - v.start) AS exon_3p_nt,
+        IF(array_contains(c.consequences, 'frameshift_variant'),
+            coalesce((CAST(regexp_extract(c.aa_change, 'fsTer([0-9]+)$$', 1) AS INT) - 1) * 3, 0), 0) AS ptc_nt
     FROM classified k
     JOIN ${shared_db}.snv__consequence c ON c.locus_id = k.locus_id AND c.transcript_id = k.transcript_id
     JOIN ${tenant_db}.snv__variant v ON v.locus_id = k.locus_id
-    JOIN (
-        SELECT split_part(u.t, '.', 1) AS transcript_id, e.start, e.end, e.strand
-        FROM ${shared_db}.ensembl_exon_by_gene e
-        CROSS JOIN unnest(e.transcript_ids) AS u(t)
-    ) x ON x.transcript_id = k.transcript_id
+    JOIN tx_exon x ON x.transcript_id = k.transcript_id AND v.start BETWEEN x.start AND x.end
     WHERE arrays_overlap(c.consequences, ['stop_gained', 'frameshift_variant'])
-        AND v.start BETWEEN x.start AND x.end
-    GROUP BY k.locus_id, k.transcript_id
 ),
--- In-frame indel inside a tandem repeat: the span of its reference allele overlaps a simpleRepeat interval.
-repeat_locus AS (
-    SELECT DISTINCT k.locus_id
+-- Walk the exons 3' of the variant: exon j covers nt [first_nt, last_nt] from the variant.
+ptc_walk AS (
+    SELECT t.locus_id, t.transcript_id, t.n - j.idx AS exons_from_end, t.ptc_nt,
+        IF(j.idx = t.idx, 0, t.exon_3p_nt + 1 + run - j.len) AS first_nt, t.exon_3p_nt + run AS last_nt
+    FROM (
+        SELECT t.locus_id, t.transcript_id, t.idx, t.n, t.exon_3p_nt, t.ptc_nt, j.idx AS j_idx, j.len,
+            sum(IF(j.idx > t.idx, j.len, 0)) OVER (PARTITION BY t.locus_id, t.transcript_id ORDER BY j.idx
+                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS run
+        FROM truncating_exon t
+        JOIN tx_exon j ON j.transcript_id = t.transcript_id AND j.idx >= t.idx
+    ) t
+    JOIN tx_exon j ON j.transcript_id = t.transcript_id AND j.idx = t.j_idx
+),
+ptc AS (
+    SELECT locus_id, transcript_id, min(exons_from_end) AS exons_from_end, min(last_nt - ptc_nt) AS ptc_3p_nt
+    FROM ptc_walk
+    WHERE ptc_nt BETWEEN first_nt AND last_nt
+    GROUP BY locus_id, transcript_id
+),
+-- Canonical splice site: how far from the 3' end its skipped exon (an edge within 3 bp) is.
+splice_exon_rank AS (
+    SELECT s.locus_id, s.transcript_id, min(x.n - x.idx) AS exons_from_end
+    FROM splice_locus s
+    JOIN tx_exon x ON x.transcript_id = s.transcript_id
+    WHERE abs(s.start - x.start) <= 3 OR abs(s.start - x.end) <= 3
+    GROUP BY s.locus_id, s.transcript_id
+),
+-- PVS1 critical region proxy: expert ClinVar P/LP loss-of-function variants of the gene 3' of the variant.
+lof_locus AS (
+    SELECT DISTINCT k.locus_id, k.transcript_id, v.start AS pos, coalesce(gs.current, c.symbol) AS symbol, x.strand
+    FROM classified k
+    JOIN ${shared_db}.snv__consequence c ON c.locus_id = k.locus_id AND c.transcript_id = k.transcript_id
+    JOIN ${tenant_db}.snv__variant v ON v.locus_id = k.locus_id
+    JOIN tx_exon x ON x.transcript_id = k.transcript_id AND x.idx = 1
+    LEFT JOIN ${output_db}.gene_symbol gs ON gs.symbol = c.symbol
+    WHERE arrays_overlap(c.consequences,
+        ['stop_gained', 'frameshift_variant', 'splice_donor_variant', 'splice_acceptor_variant'])
+),
+lof_3p AS (
+    SELECT l.locus_id, l.transcript_id, count(DISTINCT cv.locus_id) AS n
+    FROM lof_locus l
+    JOIN clinvar cv ON cv.symbol = l.symbol AND cv.plp AND cv.lof AND cv.locus_id <> l.locus_id
+    JOIN (SELECT locus_id, max(review_status_stars) AS stars FROM ${shared_db}.clinvar_rcv_summary GROUP BY locus_id) r
+        ON r.locus_id = cv.locus_id AND r.stars >= ${expert_min_stars}
+    WHERE IF(l.strand IN ('-', '-1'), cv.start < l.pos, cv.start > l.pos)
+    GROUP BY l.locus_id, l.transcript_id
+),
+-- In-frame indel inside a tandem repeat: at least half the span of its reference allele lies in a simpleRepeat
+-- interval.
+repeat_hit AS (
+    SELECT DISTINCT k.locus_id, r.chromosome, r.bin, r.start AS r_start, r.end AS r_end
     FROM classified k
     JOIN ${shared_db}.snv__consequence c ON c.locus_id = k.locus_id AND c.transcript_id = k.transcript_id
     JOIN ${tenant_db}.snv__variant v ON v.locus_id = k.locus_id
     JOIN ${output_db}.repeat_region r ON r.chromosome = replace(v.chromosome, 'chr', '') AND r.bin = floor(v.start / 10000)
     WHERE arrays_overlap(c.consequences, ['inframe_insertion', 'inframe_deletion'])
-        AND r.start <= v.start + length(v.reference) - 1 AND r.end >= v.start
+        AND 2 * (least(r.end, v.start + length(v.reference) - 1) - greatest(r.start, v.start) + 1) >= length(v.reference)
+),
+-- A repeat with another ClinVar P/LP in-frame indel has a function (polyalanine tracts).
+-- shortcut: ClinVar variants in the repeat's other 10 kb bins are missed; repeats that long are rare.
+repeat_locus AS (
+    SELECT h.locus_id, max(IF(cv.locus_id IS NOT NULL, 1, 0)) = 1 AS plp_indel
+    FROM repeat_hit h
+    LEFT JOIN clinvar cv ON replace(cv.chromosome, 'chr', '') = h.chromosome AND floor(cv.start / 10000) = h.bin
+        AND cv.start BETWEEN h.r_start AND h.r_end AND cv.plp AND cv.inframe AND cv.locus_id <> h.locus_id
+    GROUP BY h.locus_id
 )
 SELECT
     c.locus_id,
@@ -167,7 +233,12 @@ SELECT
     CAST(nullif(c.exon_total, '') AS BIGINT) AS exon_total,
     se.frameshift AS splice_frameshift,
     CAST(te.exon_3p_nt AS BIGINT) AS exon_3p_nt,
+    CAST(pt.exons_from_end AS BIGINT) AS ptc_exons_from_end,
+    CAST(pt.ptc_3p_nt AS BIGINT) AS ptc_3p_nt,
+    CAST(sr2.exons_from_end AS BIGINT) AS splice_exons_from_end,
+    CAST(coalesce(l3.n, 0) AS BIGINT) AS plp_lof_3p,
     rl.locus_id IS NOT NULL AS in_repeat,
+    coalesce(rl.plp_indel, FALSE) AS repeat_plp_indel,
     c.dna_change AS hgvsc,
     c.aa_change AS hgvsp,
     g.af AS gnomad_af,
@@ -211,6 +282,9 @@ LEFT JOIN clinvar_locus cl ON cl.locus_id = c.locus_id
 LEFT JOIN clinvar_window w ON w.locus_id = c.locus_id
 LEFT JOIN splice_exon se ON se.locus_id = c.locus_id AND se.transcript_id = c.transcript_id
 LEFT JOIN truncating_exon te ON te.locus_id = c.locus_id AND te.transcript_id = c.transcript_id
+LEFT JOIN ptc pt ON pt.locus_id = c.locus_id AND pt.transcript_id = c.transcript_id
+LEFT JOIN splice_exon_rank sr2 ON sr2.locus_id = c.locus_id AND sr2.transcript_id = c.transcript_id
+LEFT JOIN lof_3p l3 ON l3.locus_id = c.locus_id AND l3.transcript_id = c.transcript_id
 LEFT JOIN repeat_locus rl ON rl.locus_id = c.locus_id
 LEFT JOIN same_residue sr ON sr.locus_id = c.locus_id AND sr.transcript_id = c.transcript_id
 -- Gene joins on the current HGNC symbol: each source has its own release.

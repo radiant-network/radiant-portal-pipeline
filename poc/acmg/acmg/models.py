@@ -123,6 +123,8 @@ class Pvs1Rule(Frozen):
     consequences: list[str]
     nmd_escape_consequences: list[str]
     nmd_escape_strength: Strength
+    nmd_escape_critical_strength: Strength
+    nmd_escape_min_plp_lof_3p: Annotated[int, Field(gt=0)]
     nmd_penultimate_nt: Annotated[int, Field(ge=0)]
     consequence_strength: dict[str, Strength]
 
@@ -130,6 +132,7 @@ class Pvs1Rule(Frozen):
 class Pm4Rule(Frozen):
     consequences: list[str]
     repeat_consequences: list[str]
+    functional_repeat_genes: list[str]
 
 
 class DeNovoPoints(Frozen):
@@ -386,7 +389,13 @@ class Fact(BaseModel):
     # Canonical splice site: skipping its exon shifts the frame (Ensembl start and end phases differ); null if unknown.
     splice_frameshift: bool | None = None
     exon_3p_nt: int | None = None  # stop or frameshift: nt from it to its exon's 3' end
-    in_repeat: bool = False  # inside a UCSC simpleRepeat interval
+    # Stop codon of a stop or frameshift: exons between its exon and the last (0: last exon), nt to its exon's 3' end.
+    ptc_exons_from_end: int | None = None
+    ptc_3p_nt: int | None = None
+    splice_exons_from_end: int | None = None  # canonical splice site: same for its skipped exon
+    plp_lof_3p: int = 0  # expert ClinVar P/LP loss-of-function variants of the gene 3' of the variant
+    in_repeat: bool = False  # at least half inside a UCSC simpleRepeat interval
+    repeat_plp_indel: bool = False  # that repeat holds another ClinVar P/LP in-frame indel
     hgvsc: str | None = None  # MANE Select c. and p. changes
     hgvsp: str | None = None
     gnomad_hom: int | None = None

@@ -168,6 +168,7 @@ def scope(args, rs: Ruleset) -> dict:
         "healthy_parent_mixed_points": str(rs.inheritance_fit.healthy_parent_mixed_points),
         "pm1_window_bp": str(rs.pm1.window_bp),
         "clinvar_min_stars": str(rs.clinvar.min_stars),
+        "expert_min_stars": str(rs.clinvar.expert_min_stars),
         "min_an": str(rs.frequency.min_an),
         "parent_min_relatedness": str(rs.de_novo.parent_min_relatedness),
         "parent_max_ibs0_share": str(rs.de_novo.parent_max_ibs0_share),

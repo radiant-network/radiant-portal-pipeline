@@ -240,14 +240,31 @@ def test_audit_lists_every_criterion():
 NOT_RARE = {"gnomad_af": 0.001, **COMMON}  # no PM2, no BA1/BS1
 
 
-def test_pvs1_strong_in_last_exon():
+def test_pvs1_nmd_escape_is_moderate_unless_a_critical_region_follows():
     stop = {"consequences": ["stop_gained"], "gnomad_loeuf": 0.3, "gene_plp_lof": 2, **NOT_RARE}
-    assert codes(**stop, exon_rank=5, exon_total=5) == ["PVS1_Strong"]
+    assert codes(**stop, exon_rank=5, exon_total=5) == ["PVS1_Moderate"]
+    assert codes(**stop, exon_rank=5, exon_total=5, plp_lof_3p=1) == ["PVS1_Strong"]
     assert codes(**stop, exon_rank=4, exon_total=5) == ["PVS1"]
     # The 3'-most 50 nt of the penultimate exon escape NMD too.
-    assert codes(**stop, exon_rank=4, exon_total=5, exon_3p_nt=49) == ["PVS1_Strong"]
+    assert codes(**stop, exon_rank=4, exon_total=5, exon_3p_nt=49) == ["PVS1_Moderate"]
     assert codes(**stop, exon_rank=4, exon_total=5, exon_3p_nt=50) == ["PVS1"]
     assert codes(**stop, exon_rank=3, exon_total=5, exon_3p_nt=10) == ["PVS1"]
+
+
+def test_pvs1_nmd_reads_the_new_stop_of_a_frameshift():
+    fs = {"consequences": ["frameshift_variant"], "gnomad_loeuf": 0.3, "gene_plp_lof": 2, **NOT_RARE}
+    # Variant 2 exons before the last, its new stop in the last exon: escapes NMD.
+    assert codes(**fs, exon_rank=3, exon_total=5, ptc_exons_from_end=0) == ["PVS1_Moderate"]
+    # Variant in the last exon by rank, but the placed stop says otherwise: the stop wins.
+    assert codes(**fs, exon_rank=5, exon_total=5, ptc_exons_from_end=2) == ["PVS1"]
+    assert codes(**fs, ptc_exons_from_end=1, ptc_3p_nt=20) == ["PVS1_Moderate"]
+
+
+def test_pvs1_frame_shifting_splice_site_in_the_last_exons_escapes_nmd():
+    gene = {"gnomad_loeuf": 0.3, "gene_plp_lof": 2, **NOT_RARE}
+    splice = {"consequences": ["splice_donor_variant"], "splice_frameshift": True, **gene}
+    assert codes(**splice, splice_exons_from_end=3) == ["PVS1"]
+    assert codes(**splice, splice_exons_from_end=1) == ["PVS1_Moderate"]
 
 
 def test_pvs1_strength_by_consequence():
@@ -269,6 +286,9 @@ def test_in_frame_indel_in_a_repeat_is_bp3_not_pm4():
     assert codes(consequences=["inframe_insertion"], in_repeat=True, **NOT_RARE) == ["BP3"]
     # A stop_lost keeps PM4 inside a repeat.
     assert codes(consequences=["stop_lost"], in_repeat=True, **NOT_RARE) == ["PM4"]
+    # A repeat with a function keeps PM4: a polyalanine gene, or another ClinVar P/LP in-frame indel there.
+    assert codes(consequences=["inframe_insertion"], in_repeat=True, symbol="PHOX2B", **NOT_RARE) == ["PM4"]
+    assert codes(consequences=["inframe_insertion"], in_repeat=True, repeat_plp_indel=True, **NOT_RARE) == ["PM4"]
 
 
 def test_expert_clinvar_plp_skips_bs1_and_bs2():

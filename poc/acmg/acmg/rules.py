@@ -180,12 +180,18 @@ def pvs1(rs: Ruleset) -> pl.Expr:
     clingen = hi.is_in(p.hi_scores).fill_null(False)
     mechanism = (clingen | clinvar_lof) & ~hi.is_in(p.not_hi_scores).fill_null(False)
     lof = _has_any(p.consequences) & mechanism
+    # Stop codon placed from the transcript's exons; else the variant's exon rank (exon positions unknown).
+    from_end, ptc_3p = pl.col("ptc_exons_from_end"), pl.col("ptc_3p_nt")
     rank, total = pl.col("exon_rank"), pl.col("exon_total")
-    penultimate_end = (rank == total - 1) & (pl.col("exon_3p_nt") < p.nmd_penultimate_nt)
-    escapes_nmd = ((rank == total) | penultimate_end).fill_null(False)
+    by_ptc = (from_end == 0) | ((from_end == 1) & (ptc_3p < p.nmd_penultimate_nt))
+    by_rank = (rank == total) | ((rank == total - 1) & (pl.col("exon_3p_nt") < p.nmd_penultimate_nt))
     truncating = _has_any(p.nmd_escape_consequences)
+    splice_frameshift = pl.col("splice_frameshift").fill_null(False)
+    splice_escape = splice_frameshift & (pl.col("splice_exons_from_end") <= 1).fill_null(False)
+    escapes_nmd = (truncating & pl.when(from_end.is_not_null()).then(by_ptc).otherwise(by_rank).fill_null(False)) | splice_escape
+    critical = pl.col("plp_lof_3p") >= p.nmd_escape_min_plp_lof_3p
     # A stop or a frameshift, or a splice site whose exon skipping shifts the frame, keeps VeryStrong.
-    keeps = truncating | pl.col("splice_frameshift").fill_null(False)
+    keeps = truncating | splice_frameshift
     source = pl.when(clingen).then(pl.lit("clingen_hi")).otherwise(pl.lit("clinvar_lof"))
     by_type = [(lof & ~keeps & _has_any([c]), s, loeuf, t, source) for c, s in p.consequence_strength.items()]
     details = {
@@ -195,13 +201,17 @@ def pvs1(rs: Ruleset) -> pl.Expr:
         "exon_rank": pl.col("exon_rank"),
         "exon_total": pl.col("exon_total"),
         "exon_3p_nt": pl.col("exon_3p_nt"),
+        "ptc_exons_from_end": from_end,
+        "ptc_3p_nt": ptc_3p,
+        "plp_lof_3p": pl.col("plp_lof_3p"),
         "splice_frameshift": pl.col("splice_frameshift").cast(pl.Float64),
     }
     return _graded(
         rs,
         "PVS1",
         [
-            (lof & truncating & escapes_nmd, p.nmd_escape_strength, loeuf, t, source),
+            (lof & escapes_nmd & critical, p.nmd_escape_critical_strength, loeuf, t, source),
+            (lof & escapes_nmd, p.nmd_escape_strength, loeuf, t, source),
             *by_type,
             (lof, Strength.VERY_STRONG, loeuf, t, source),
         ],
@@ -210,7 +220,8 @@ def pvs1(rs: Ruleset) -> pl.Expr:
 
 
 def _repeat_indel(rs: Ruleset) -> pl.Expr:
-    return _has_any(rs.pm4.repeat_consequences) & pl.col("in_repeat")
+    functional = pl.col("repeat_plp_indel") | pl.col("symbol").is_in(rs.pm4.functional_repeat_genes).fill_null(False)
+    return _has_any(rs.pm4.repeat_consequences) & pl.col("in_repeat") & ~functional
 
 
 def pm4(rs: Ruleset) -> pl.Expr:
