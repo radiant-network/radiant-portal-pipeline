@@ -66,6 +66,11 @@ scored AS (
                 WHEN array_contains(c.acmg_criteria, 'PP4') THEN 1
                 ELSE 0 END, 0)) AS pp4_points,
         CASE
+            -- HET on chrX is a girl (a boy is HEM outside the PAR): an X-linked carrier can manifest.
+            WHEN arrays_overlap(om.inheritance_code, ${recessive})
+                AND NOT arrays_overlap(om.inheritance_code, ${dominant})
+                AND g.zygosity = 'HET' AND sa.locus_id IS NULL AND replace(v.chromosome, 'chr', '') = 'X'
+                THEN ${single_het_x_points}
             WHEN arrays_overlap(om.inheritance_code, ${recessive})
                 AND NOT arrays_overlap(om.inheritance_code, ${dominant})
                 AND g.zygosity = 'HET' AND sa.locus_id IS NULL THEN ${single_het_recessive_points}
@@ -89,6 +94,7 @@ scored AS (
     LEFT JOIN genotype g ON g.seq_id = c.seq_id AND g.locus_id = c.locus_id
     LEFT JOIN second_allele sa ON sa.seq_id = c.seq_id AND sa.locus_id = c.locus_id
     LEFT JOIN citations ct ON ct.locus_id = c.locus_id
+    LEFT JOIN ${tenant_db}.snv__variant v ON v.locus_id = c.locus_id
     WHERE c.seq_id IN (${cases})
 )
 SELECT
