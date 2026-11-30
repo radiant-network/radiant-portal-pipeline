@@ -1,5 +1,5 @@
 # ACMG/AMP thresholds read by every engine of the POC. Bump `version` on any change: it is stored with each result.
-version: poc-50
+version: poc-51
 
 # Classified: the MANE Select consequence of a locus, when it has one of these consequences or a splice signal.
 # Everything else (intergenic, deep intronic, UTR without SpliceAI signal) would only get frequency criteria.
@@ -133,6 +133,8 @@ disabled: [PP2]
 clingen:
   no_disease_drops: [PVS1, PM1, PP2, PS2, PM6, PM3, PP4]
   no_omim_drops: [PS2, PM6, PM3, PP4]
+  # CSpec "not applicable" holds for the VCEP's disease, not for every case of the gene: off.
+  cspec_not_applicable: false
 
 # ClinVar-based criteria. POC values, to calibrate in the clinical review.
 # PM1 hotspot: P/LP missense ClinVar variants within window_bp of the variant (itself excluded), no B/LB missense there.
@@ -200,6 +202,12 @@ de_novo:
   no_phenotype: {confirmed: 1, assumed: 0.5}
   parent_min_relatedness: 0.35   # first degree is 0.5
   parent_max_ibs0_share: 0.002   # parent-child share an allele at almost every site; siblings do not
+  # Probable mosaic de novo, counted as PM6 (assumed): slivar's parental origin DENOVO without its de novo mode,
+  # proband allele balance in [mosaic_min_ab, mosaic_max_ab], both confirmed parents covered by at least
+  # mosaic_parent_min_depth reads with no alternate read.
+  mosaic_min_ab: 0.1
+  mosaic_max_ab: 0.3
+  mosaic_parent_min_depth: 20
 
 # PM3: comphet partner (RAD-39) that is P/LP in ClinVar, added up over the tenant's affected probands on the variant,
 # one per family, on a variant rare as for PM2 (else the case's own only). "In trans" when the case is a complete trio

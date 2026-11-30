@@ -261,7 +261,7 @@ def ps2(rs: Ruleset) -> pl.Expr:
 
 
 def pm6(rs: Ruleset) -> pl.Expr:
-    details = {"denovo_probands": pl.col("denovo_assumed")}
+    details = {"denovo_probands": pl.col("denovo_assumed"), "denovo_mosaic": pl.col("denovo_mosaic").cast(pl.Float64)}
     return _scored(rs, "PM6", pl.col("denovo_assumed_points"), rs.svi_points, details=details)
 
 

@@ -28,6 +28,7 @@ not_applicable AS (
     JOIN ${shared_db}.snv__consequence c ON c.locus_id = k.locus_id AND c.transcript_id = k.transcript_id
     LEFT JOIN ${output_db}.gene_symbol gs ON gs.symbol = c.symbol
     JOIN ${output_db}.cspec_not_applicable n ON n.symbol = coalesce(gs.current, c.symbol)
+    WHERE ${cspec_not_applicable}
     GROUP BY k.locus_id, k.transcript_id
 ),
 grouped AS (

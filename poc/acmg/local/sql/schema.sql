@@ -83,7 +83,14 @@ CREATE TABLE IF NOT EXISTS ${tenant_db}.germline__snv__occurrence (
     father_calls ARRAY<INT>,
     mother_calls ARRAY<INT>,
     transmission_mode VARCHAR(50),
-    transmission_mode_source VARCHAR(10)
+    transmission_mode_source VARCHAR(10),
+    ad_ratio FLOAT,
+    parental_origin VARCHAR(25),
+    parental_origin_source VARCHAR(10),
+    father_ad_alt INT,
+    father_ad_total INT,
+    mother_ad_alt INT,
+    mother_ad_total INT
 )
 DUPLICATE KEY (part, seq_id, task_id, locus_id)
 DISTRIBUTED BY HASH(locus_id) BUCKETS 10;

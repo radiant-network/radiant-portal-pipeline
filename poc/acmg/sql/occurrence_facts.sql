@@ -116,6 +116,20 @@ de_novo_call AS (
                                     'x_linked_recessive_de_novo')
         AND o.locus_id IN (SELECT locus_id FROM classified)
 ),
+-- Probable mosaic de novo of a case: slivar's parental origin without its de novo mode, a low allele balance, both
+-- parents covered with no alternate read. The case's own only, as PM6.
+mosaic_call AS (
+    SELECT DISTINCT o.seq_id, o.locus_id
+    FROM ${tenant_db}.germline__snv__occurrence o
+    LEFT ANTI JOIN de_novo_call d ON d.seq_id = o.seq_id AND d.locus_id = o.locus_id
+    WHERE upper(o.parental_origin) = 'DENOVO' AND o.parental_origin_source = 'slivar'
+        AND o.ad_ratio BETWEEN ${mosaic_min_ab} AND ${mosaic_max_ab}
+        AND o.father_ad_total >= ${mosaic_parent_min_depth} AND o.mother_ad_total >= ${mosaic_parent_min_depth}
+        AND o.father_ad_alt = 0 AND o.mother_ad_alt = 0
+        AND o.seq_id IN (${cases})
+        ${occurrence_part}
+        AND o.locus_id IN (SELECT locus_id FROM classified)
+),
 cohort_de_novo AS (
     SELECT d.seq_id, d.locus_id
     FROM de_novo_call d
@@ -138,7 +152,7 @@ de_novo_points AS (
         CAST(${de_novo_assumed_points} AS DOUBLE) AS assumed
     FROM (
         SELECT d.seq_id, d.locus_id, ct.n_terms, coalesce(max(p.pp4_points), 0) AS pp4
-        FROM de_novo_call d
+        FROM (SELECT seq_id, locus_id FROM de_novo_call UNION SELECT seq_id, locus_id FROM mosaic_call) d
         LEFT JOIN case_terms ct ON ct.seq_id = d.seq_id
         LEFT JOIN locus_gene lg ON lg.locus_id = d.locus_id
         LEFT JOIN ${output_db}.acmg_phenotype p ON p.seq_id = d.seq_id AND p.symbol = lg.symbol
@@ -243,10 +257,13 @@ SELECT
         IF(coalesce(v.germline_pc_wgs_not_affected, 0) + coalesce(v.germline_pc_wxs_not_affected, 0) > 0,
             NULL, cl.denovo_confirmed_points),
         IF(coalesce(cpa.parents, 0) = 2 AND o.de_novo = 1, dp.confirmed, 0.0))) AS denovo_confirmed_points,
-    -- PM6: the case's own unconfirmed de novo only.
-    CAST(IF(rp.seq_id IS NOT NULL OR coalesce(cpa.parents, 0) = 2, 0, o.de_novo) AS BIGINT) AS denovo_assumed,
-    IF(rp.seq_id IS NOT NULL OR coalesce(cpa.parents, 0) = 2 OR o.de_novo = 0, 0.0, dp.assumed)
+    -- PM6: the case's own unconfirmed de novo, or its probable mosaic one with both parents confirmed.
+    CAST(IF(rp.seq_id IS NOT NULL, 0,
+        IF(coalesce(cpa.parents, 0) = 2, IF(mc.seq_id IS NULL, 0, 1), o.de_novo)) AS BIGINT) AS denovo_assumed,
+    IF(rp.seq_id IS NOT NULL, 0.0,
+        IF(coalesce(cpa.parents, 0) = 2, IF(mc.seq_id IS NULL, 0.0, dp.assumed), IF(o.de_novo = 0, 0.0, dp.assumed)))
         AS denovo_assumed_points,
+    mc.seq_id IS NOT NULL AND rp.seq_id IS NULL AND coalesce(cpa.parents, 0) = 2 AS denovo_mosaic,
     CAST(o.carrier_parents AS BIGINT) AS affected_carrier_parents,
     CAST(o.noncarrier_parents AS BIGINT) AS affected_noncarrier_parents,
     CAST(coalesce(cl.p_trans, IF(ch.category = 4, 1, 0)) AS BIGINT) AS comphet_p_trans,
@@ -262,8 +279,9 @@ LEFT JOIN cohort_comphet ch ON ch.seq_id = o.seq_id AND ch.locus_id = o.locus_id
 LEFT JOIN cohort_locus cl ON cl.locus_id = o.locus_id
 LEFT JOIN confirmed_parents cpa ON cpa.seq_id = o.seq_id
 LEFT JOIN rejected_parents rp ON rp.seq_id = o.seq_id
+LEFT JOIN mosaic_call mc ON mc.seq_id = o.seq_id AND mc.locus_id = o.locus_id
 LEFT JOIN de_novo_points dp ON dp.seq_id = o.seq_id AND dp.locus_id = o.locus_id
 LEFT JOIN occurrence_pp4 pp ON pp.seq_id = o.seq_id AND pp.locus_id = o.locus_id
 LEFT JOIN ${tenant_db}.snv__variant v ON v.locus_id = o.locus_id
 WHERE o.de_novo + o.carrier_parents + o.noncarrier_parents > 0 OR ch.category IS NOT NULL OR cl.locus_id IS NOT NULL
-    OR pp.pp4 > 0
+    OR pp.pp4 > 0 OR mc.seq_id IS NOT NULL

@@ -155,6 +155,9 @@ class DeNovoRule(Frozen):
     no_phenotype: DeNovoPoints
     parent_min_relatedness: Probability
     parent_max_ibs0_share: Probability
+    mosaic_min_ab: Probability
+    mosaic_max_ab: Probability
+    mosaic_parent_min_depth: Annotated[int, Field(ge=0)]
 
     @model_validator(mode="after")
     def _phenotype_by_pp4(self):
@@ -229,6 +232,7 @@ class ClinvarRule(Frozen):
 class ClingenRule(Frozen):
     no_disease_drops: list[str]
     no_omim_drops: list[str]
+    cspec_not_applicable: bool
 
 
 class Pm1Rule(Frozen):
@@ -428,6 +432,7 @@ class Fact(BaseModel):
     denovo_assumed: int = 0
     denovo_confirmed_points: float = 0.0
     denovo_assumed_points: float = 0.0
+    denovo_mosaic: bool = False  # PM6 from a probable mosaic de novo (low allele balance)
     affected_carrier_parents: int = 0
     affected_noncarrier_parents: int = 0
     comphet_p_trans: int = 0
@@ -444,6 +449,7 @@ OCCURRENCE_FIELDS = [
     "denovo_assumed",
     "denovo_confirmed_points",
     "denovo_assumed_points",
+    "denovo_mosaic",
     "affected_carrier_parents",
     "affected_noncarrier_parents",
     "comphet_p_trans",
