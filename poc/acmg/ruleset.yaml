@@ -1,5 +1,5 @@
 # ACMG/AMP thresholds read by every engine of the POC. Bump `version` on any change: it is stored with each result.
-version: poc-39
+version: poc-40
 
 # Classified: the MANE Select consequence of a locus, when it has one of these consequences or a splice signal.
 # Everything else (intergenic, deep intronic, UTR without SpliceAI signal) would only get frequency criteria.
@@ -224,7 +224,9 @@ bs4:
 # class at Supporting from class_min_points, the higher bins in the priority only; never the point that reaches
 # Pathogenic (a phenotype match alone does not take LP to P). The de novo points (de_novo) read it too.
 pp4:
-  class_min_points: 1
+  # From 3 points (top 10 % or better): Richards 2015 asks for a phenotype highly specific for the gene; the lower
+  # bins match about a quarter of the annotated genes.
+  class_min_points: 3
   # Priority: no PP4 on a variant that meets one of these (in the class: exclusions). Not BS1/BS2: they also hit
   # common or incompletely penetrant pathogenic recessive variants (simulation: gating every variant under 1 ACMG
   # point took 10 % of the spikes out of the top 50). PS2/PM6: their points already read the phenotype. A PP4

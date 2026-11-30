@@ -470,12 +470,12 @@ def test_pp4_enters_the_class_at_supporting():
     result = run(**missense, phenotype_pp4=4)
     assert (result.acmg_criteria, result.acmg_points, result.acmg_class) == (
         ["PM2_Supporting", "PP3_Strong", "PP4"], 6, "Likely pathogenic")
-    assert "PP4" not in codes(**missense, phenotype_pp4=0)
+    assert "PP4" not in codes(**missense, phenotype_pp4=2)  # below class_min_points: priority only
 
 
 def test_pp4_is_never_the_point_that_reaches_pathogenic():
     lof = {"consequences": ["stop_gained"], "gnomad_loeuf": 0.3, "gene_plp_lof": 2}  # PVS1 + PM2_Supporting = 9
-    result = run(**lof, phenotype_pp4=2)
+    result = run(**lof, phenotype_pp4=3)
     assert (result.acmg_points, result.acmg_class) == (10, "Likely pathogenic")
 
 
