@@ -437,7 +437,9 @@ def _criterion(name: str, rs: Ruleset) -> pl.Expr:
         return pl.lit(None, EVIDENCE_DTYPE)
     expr = CRITERIA[name](rs)
     if name in rs.clingen.no_disease_drops:
-        expr = pl.when(~pl.col("clingen_no_disease")).then(expr).otherwise(pl.lit(None, EVIDENCE_DTYPE))
+        # ClinGen curates one disease at a time: a gene OMIM gives a phenotype keeps its criteria.
+        no_disease = pl.col("clingen_no_disease") & pl.col("omim_inheritance").is_null()
+        expr = pl.when(~no_disease).then(expr).otherwise(pl.lit(None, EVIDENCE_DTYPE))
     if name in rs.clingen.no_omim_drops:
         # Null: the gene is not in OMIM's panel; an empty list is an OMIM gene with no inheritance given.
         expr = pl.when(pl.col("omim_inheritance").is_not_null()).then(expr).otherwise(pl.lit(None, EVIDENCE_DTYPE))

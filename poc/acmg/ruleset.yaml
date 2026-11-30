@@ -1,5 +1,5 @@
 # ACMG/AMP thresholds read by every engine of the POC. Bump `version` on any change: it is stored with each result.
-version: poc-49
+version: poc-50
 
 # Classified: the MANE Select consequence of a locus, when it has one of these consequences or a splice signal.
 # Everything else (intergenic, deep intronic, UTR without SpliceAI signal) would only get frequency criteria.
@@ -128,7 +128,7 @@ clinvar:
 disabled: [PP2]
 
 # no_disease_drops: dropped in a gene whose every ClinGen gene-disease validity is Disputed, Refuted or No Known
-# Disease Relationship (a gene ClinGen has not curated keeps them). no_omim_drops: also dropped in a gene with no OMIM
+# Disease Relationship and that has no OMIM phenotype (a gene ClinGen has not curated keeps them). no_omim_drops: also dropped in a gene with no OMIM
 # phenotype, since any trio carries a de novo somewhere. Occurrence criteria only for no_omim_drops.
 clingen:
   no_disease_drops: [PVS1, PM1, PP2, PS2, PM6, PM3, PP4]

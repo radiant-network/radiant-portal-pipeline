@@ -426,9 +426,12 @@ def test_pvs1_from_clingen_haploinsufficiency():
 
 
 def test_gene_without_disease_drops_pathogenic_gene_criteria():
-    assert codes(consequences=["stop_gained"], clingen_hi_score=3, clingen_no_disease=True, **NOT_RARE) == []
-    assert codes(**MISSENSE, **HOTSPOT, clingen_no_disease=True) == []
-    assert codes(denovo_confirmed=1, denovo_confirmed_points=1, clingen_no_disease=True, **NOT_RARE) == []
+    none = {"clingen_no_disease": True, "omim_inheritance": None}
+    assert codes(consequences=["stop_gained"], clingen_hi_score=3, **none, **NOT_RARE) == []
+    assert codes(**MISSENSE, **HOTSPOT, **none) == []
+    assert codes(denovo_confirmed=1, denovo_confirmed_points=1, **none, **NOT_RARE) == []
+    # An OMIM phenotype outweighs ClinGen's disputed curations: the criteria stay.
+    assert codes(consequences=["stop_gained"], clingen_hi_score=3, clingen_no_disease=True, **NOT_RARE) == ["PVS1"]
 
 
 def test_de_novo_and_comphet_need_an_omim_gene():
@@ -513,7 +516,7 @@ def test_pp4_dropped_by_benign_prediction_de_novo_and_genes_without_disease():
     assert "PP4" not in codes(revel_score=0.01, consequences=["missense_variant"], phenotype_pp4=4)  # BP4
     assert "PP4" not in codes(denovo_confirmed=1, denovo_confirmed_points=1, phenotype_pp4=4)
     assert "PP4" not in codes(phenotype_pp4=4, omim_inheritance=None)
-    assert "PP4" not in codes(phenotype_pp4=4, clingen_no_disease=True)
+    assert "PP4" not in codes(phenotype_pp4=4, clingen_no_disease=True, omim_inheritance=None)
 
 
 
