@@ -391,6 +391,7 @@ class Fact(BaseModel):
     clinvar_same_residue: int = 0
     gene_plp: int = 0
     gene_plp_missense: int = 0
+    gene_missense_submitted_plp: int = 0  # missense of the gene with >= 1 P/LP submission
     gene_plp_lof: int = 0
     gene_blb_missense: int = 0
     exon_rank: int | None = None

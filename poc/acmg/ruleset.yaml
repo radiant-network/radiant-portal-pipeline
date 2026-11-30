@@ -1,5 +1,5 @@
 # ACMG/AMP thresholds read by every engine of the POC. Bump `version` on any change: it is stored with each result.
-version: poc-48
+version: poc-49
 
 # Classified: the MANE Select consequence of a locus, when it has one of these consequences or a splice signal.
 # Everything else (intergenic, deep intronic, UTR without SpliceAI signal) would only get frequency criteria.
@@ -163,7 +163,8 @@ bp1:
   consequences: [missense_variant]
   min_plp: 10
   min_lof_share: 0.95              # P/LP LoF / P/LP
-  # Truncating the ONLY known mechanism (Richards 2015): at most this many P/LP missense in the gene.
+  # Truncating the ONLY known mechanism (Richards 2015): at most this many other missense of the gene that a
+  # ClinVar submitter calls P/LP (a conflicting record counts).
   max_plp_missense: 1
 
 # BS2: healthy homozygotes in a gene with an OMIM inheritance. Strongest first. Below Strong, gnomAD holds carriers of

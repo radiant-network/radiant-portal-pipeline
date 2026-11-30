@@ -94,6 +94,15 @@ clinvar_gene AS (
     FROM clinvar
     GROUP BY symbol
 ),
+-- Missense of the gene that at least one submitter calls P/LP, whatever the aggregate class (a conflict counts).
+missense_submitted AS (
+    SELECT cv.symbol, count(DISTINCT cv.locus_id) AS n
+    FROM clinvar cv
+    JOIN ${shared_db}.clinvar_rcv_summary r ON r.locus_id = cv.locus_id
+    WHERE cv.missense AND array_length(array_filter(x -> lower(x.clinical_significance) LIKE '%pathogenic%'
+        AND lower(x.clinical_significance) NOT LIKE '%conflict%', r.submissions)) > 0
+    GROUP BY cv.symbol
+),
 splice_locus AS (
     SELECT k.locus_id, k.transcript_id, replace(v.chromosome, 'chr', '') AS chromosome, v.start
     FROM classified k
@@ -306,6 +315,7 @@ SELECT
     CAST(coalesce(sr.same_residue, 0) AS BIGINT) AS clinvar_same_residue,
     CAST(coalesce(cg.plp, 0) AS BIGINT) AS gene_plp,
     CAST(coalesce(cg.plp_missense, 0) AS BIGINT) AS gene_plp_missense,
+    CAST(coalesce(ms.n, 0) AS BIGINT) AS gene_missense_submitted_plp,
     CAST(coalesce(cg.plp_lof, 0) AS BIGINT) AS gene_plp_lof,
     CAST(coalesce(cg.blb_missense, 0) AS BIGINT) AS gene_blb_missense,
     -- PS4: carriers and sequenced patients of the tenant, affected vs not affected (ETL frequencies).
@@ -337,5 +347,6 @@ LEFT JOIN same_residue sr ON sr.locus_id = c.locus_id AND sr.transcript_id = c.t
 -- Gene joins on the current HGNC symbol: each source has its own release.
 LEFT JOIN ${output_db}.gene_symbol gs ON gs.symbol = c.symbol
 LEFT JOIN clinvar_gene cg ON cg.symbol = coalesce(gs.current, c.symbol)
+LEFT JOIN missense_submitted ms ON ms.symbol = coalesce(gs.current, c.symbol)
 LEFT JOIN ${output_db}.clingen_gene cgn ON cgn.symbol = coalesce(gs.current, c.symbol)
 LEFT JOIN omim om ON om.symbol = coalesce(gs.current, c.symbol)

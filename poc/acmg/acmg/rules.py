@@ -376,11 +376,13 @@ def pp2(rs: Ruleset) -> pl.Expr:
 def bp1(rs: Ruleset) -> pl.Expr:
     p = rs.bp1
     lof_share = pl.col("gene_plp_lof") / pl.col("gene_plp")
-    # Truncation must be the only mechanism: a few pathogenic missense already make missense one.
-    missense = pl.col("gene_plp_missense")
+    # Truncation must be the only mechanism: a few missense called P/LP by a submitter already make missense one.
+    # The variant's own submissions do not count.
+    own = (_has_any(p.consequences) & (pl.col("clinvar_plp_submitters") >= 1)).cast(pl.Int64)
+    missense = pl.col("gene_missense_submitted_plp") - own
     cond = (_has_any(p.consequences) & (pl.col("gene_plp") >= p.min_plp) & (lof_share >= p.min_lof_share)
             & (missense <= p.max_plp_missense))
-    details = {"gene_plp": pl.col("gene_plp"), "gene_plp_lof": pl.col("gene_plp_lof"), "gene_plp_missense": missense}
+    details = {"gene_plp": pl.col("gene_plp"), "gene_plp_lof": pl.col("gene_plp_lof"), "gene_missense_submitted_plp": missense}
     return _graded(rs, "BP1", [(cond, Strength.SUPPORTING, lof_share, p.min_lof_share)], details)
 
 

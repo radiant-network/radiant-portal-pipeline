@@ -142,3 +142,26 @@ def test_revel_from_another_transcript_of_the_same_gene():
     with connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT locus_id, round(revel_score, 2), revel_other_transcript FROM ({query}) f ORDER BY locus_id")
         assert [(r[0], float(r[1]), r[2]) for r in cur.fetchall()] == [(1, 0.9, 1), (2, 0.3, 0)]
+
+
+def test_gene_missense_submitted_plp_counts_conflicts_with_a_plp_submission():
+    # G1 missense: locus 10 conflicting with one P submission, 11 only VUS, 12 a P nonsense.
+    execute(f"INSERT INTO {DB}.snv__variant (locus_id, chromosome, start) VALUES (1, '1', 10)")
+    execute(f"INSERT INTO {DB}.snv__consequence (locus_id, symbol, transcript_id, consequences)"
+            f" VALUES (1, 'G1', 'T1', ['missense_variant'])")
+    execute(f"INSERT INTO {DB}.clinvar (locus_id, chromosome, start, clin_sig, mc, geneinfo, name) VALUES"
+            f" (10, '1', 500, ['Conflicting_classifications_of_pathogenicity'], ['missense_variant'], 'G1:1', '10'),"
+            f" (11, '1', 600, ['Uncertain_significance'], ['missense_variant'], 'G1:1', '11'),"
+            f" (12, '1', 700, ['Pathogenic'], ['nonsense'], 'G1:1', '12')")
+    execute(f"INSERT INTO {DB}.clinvar_rcv_summary (locus_id, review_status_stars, submissions) VALUES"
+            f" (10, 1, [named_struct('submitter', 'A', 'clinical_significance', 'Pathogenic'),"
+            f" named_struct('submitter', 'B', 'clinical_significance', 'Uncertain significance')]),"
+            f" (11, 1, [named_struct('submitter', 'A', 'clinical_significance', 'Uncertain significance')]),"
+            f" (12, 1, [named_struct('submitter', 'A', 'clinical_significance', 'Pathogenic')])")
+    classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence"
+    query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
+                clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2, critical_min_stars=2,
+                constraint_table=f"{DB}.gnomad_constraint")
+    with connect() as conn, conn.cursor() as cur:
+        cur.execute(f"SELECT gene_missense_submitted_plp FROM ({query}) f")
+        assert cur.fetchall() == ((1,),)
