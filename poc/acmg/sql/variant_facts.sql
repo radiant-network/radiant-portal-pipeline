@@ -197,7 +197,7 @@ lof_3p AS (
     FROM lof_locus l
     JOIN clinvar cv ON cv.symbol = l.symbol AND cv.plp AND cv.lof AND cv.locus_id <> l.locus_id
     JOIN (SELECT locus_id, max(review_status_stars) AS stars FROM ${shared_db}.clinvar_rcv_summary GROUP BY locus_id) r
-        ON r.locus_id = cv.locus_id AND r.stars >= ${expert_min_stars}
+        ON r.locus_id = cv.locus_id AND r.stars >= ${critical_min_stars}
     WHERE IF(l.strand IN ('-', '-1'), cv.start < l.pos, cv.start > l.pos)
     GROUP BY l.locus_id, l.transcript_id
 ),
