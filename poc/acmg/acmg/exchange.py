@@ -107,7 +107,7 @@ def de_novo_points(rs: Ruleset, kind: str) -> str:
     """SQL CASE of the de novo points of a proband (`kind`: confirmed or assumed), from its `pp4` points for the gene
     and its `n_terms` (null or 0: no usable phenotype)."""
     d = rs.de_novo
-    whens = " ".join(f"WHEN pp4 >= {p.min_pp4} THEN {getattr(p, kind)}" for p in d.phenotype)
+    whens = " ".join(f"WHEN pp4 >= {p.min_pp4} AND n_terms >= {p.min_terms} THEN {getattr(p, kind)}" for p in d.phenotype)
     return f"CASE WHEN coalesce(n_terms, 0) = 0 THEN {getattr(d.no_phenotype, kind)} {whens} END"
 
 

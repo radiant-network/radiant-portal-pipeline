@@ -77,6 +77,7 @@ class FrequencyThresholds(Frozen):
     pm2_cohort_max_pf: Probability
     cohort_min_pn: Annotated[int, Field(ge=0)]
     ba1_exceptions: dict[str, list[str]] = {}
+    cohort_bs1_strength: Strength
 
     @model_validator(mode="after")
     def _ordered(self):
@@ -142,6 +143,7 @@ class DeNovoPoints(Frozen):
 
 class DeNovoPhenotype(DeNovoPoints):
     min_pp4: Annotated[int, Field(ge=0)]
+    min_terms: Annotated[int, Field(ge=0)] = 0
 
 
 class DeNovoRule(Frozen):
@@ -153,10 +155,10 @@ class DeNovoRule(Frozen):
 
     @model_validator(mode="after")
     def _phenotype_by_pp4(self):
-        bounds = [p.min_pp4 for p in self.phenotype]
-        # The last row is 0: a proband with informative terms always reaches one.
-        if not bounds or bounds != sorted(set(bounds), reverse=True) or bounds[-1] != 0:
-            raise ValueError(f"de_novo.phenotype min_pp4 must strictly decrease down to 0: {bounds}")
+        bounds = [(p.min_pp4, p.min_terms) for p in self.phenotype]
+        # The last row is (0, 0): a proband with informative terms always reaches one.
+        if not bounds or bounds != sorted(set(bounds), reverse=True) or bounds[-1] != (0, 0):
+            raise ValueError(f"de_novo.phenotype (min_pp4, min_terms) must strictly decrease down to (0, 0): {bounds}")
         return self
 
 

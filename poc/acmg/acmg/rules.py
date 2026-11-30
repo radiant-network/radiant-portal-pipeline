@@ -125,13 +125,20 @@ def _common_exempt(rs: Ruleset) -> pl.Expr:
 
 
 def ba1(rs: Ruleset) -> pl.Expr:
-    (freq, source, details), t = _control_frequency(rs), rs.frequency.ba1_min_af
-    return _graded(rs, "BA1", [((freq > t) & ~_common_exempt(rs), Strength.STAND_ALONE, freq, t, source)], details)
+    (_, _, details), t = _control_frequency(rs), rs.frequency.ba1_min_af
+    gnomad = pl.when(an >= rs.frequency.min_an).then(af)
+    return _graded(rs, "BA1", [((gnomad > t) & ~_common_exempt(rs), Strength.STAND_ALONE, gnomad, t, "gnomad")], details)
 
 
 def bs1(rs: Ruleset) -> pl.Expr:
-    (freq, source, details), t = _control_frequency(rs), rs.frequency.bs1_min_af
-    return _graded(rs, "BS1", [((freq > t) & ~_common_exempt(rs), Strength.STRONG, freq, t, source)], details)
+    (_, _, details), t = _control_frequency(rs), rs.frequency.bs1_min_af
+    gnomad, cohort = pl.when(an >= rs.frequency.min_an).then(af), details["cohort_af"]
+    exempt = _common_exempt(rs)
+    grades = [
+        ((gnomad > t) & ~exempt, Strength.STRONG, gnomad, t, "gnomad"),
+        ((cohort > t) & ~exempt, rs.frequency.cohort_bs1_strength, cohort, t, "cohort"),
+    ]
+    return _graded(rs, "BS1", grades, details)
 
 
 def pm2(rs: Ruleset) -> pl.Expr:

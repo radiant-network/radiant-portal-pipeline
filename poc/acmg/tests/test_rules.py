@@ -46,13 +46,14 @@ def cohort(kind: str, af: float, pn: int = 1000) -> dict:
 
 
 def test_common_in_not_affected_cohort_is_bs1_not_pm2():
-    assert codes(**cohort("wgs", 0.0202)) == ["BS1"]
-    assert codes(**cohort("wxs", 0.057)) == ["BA1"]
+    # The tenant's not affected (mostly parents of probands) give BS1 at Supporting only, never BA1.
+    assert codes(**cohort("wgs", 0.0202)) == ["BS1_Supporting"]
+    assert codes(**cohort("wxs", 0.057)) == ["BS1_Supporting"]
     assert codes(**cohort("wxs", 0.0096)) == ["PM2_Supporting"]
 
 
 def test_cohort_frequency_needs_as_many_alleles_as_gnomad():
-    assert codes(**cohort("wxs", 0.057, pn=1000)) == ["BA1"]  # 2000 alleles
+    assert codes(**cohort("wxs", 0.057, pn=1000)) == ["BS1_Supporting"]  # 2000 alleles
     assert codes(**cohort("wxs", 0.057, pn=999)) == []  # 1998: no BA1, and PM2 still drops on the carrier frequency
     assert codes(**cohort("wxs", 0.02, pn=100)) == []  # 200 alleles: no BS1 (PM2 still drops)
 
@@ -61,10 +62,10 @@ def test_cohort_frequency_spares_clinvar_plp():
     assert codes(**cohort("wxs", 0.057), clinvar_plp=True) == []
 
 
-def test_cohort_frequency_overrides_a_lof():
+def test_cohort_frequency_only_lowers_a_lof():
     lof = {"consequences": ["stop_gained"], "gnomad_loeuf": 0.3, "gene_plp_lof": 2, "gnomad_af": 0.001, **COMMON}
     result = run(**lof, **cohort("wxs", 0.05, pn=1500))
-    assert (result.acmg_criteria, result.acmg_class) == (["BS1", "PVS1"], "VUS")
+    assert (result.acmg_criteria, result.acmg_class) == (["BS1_Supporting", "PVS1"], "Likely pathogenic")
 
 
 def test_pm2_kept_when_not_affected_cohort_too_small():
@@ -335,7 +336,9 @@ def test_common_variant_called_de_novo_gets_no_ps2_or_pm6():
 
 def test_de_novo_points_sql_follows_the_ruleset_table():
     assert de_novo_points(RULESET, "confirmed") == (
-        "CASE WHEN coalesce(n_terms, 0) = 0 THEN 1.0 WHEN pp4 >= 3 THEN 2.0 WHEN pp4 >= 0 THEN 1.0 END"
+        "CASE WHEN coalesce(n_terms, 0) = 0 THEN 1.0 WHEN pp4 >= 3 AND n_terms >= 0 THEN 2.0"
+        " WHEN pp4 >= 1 AND n_terms >= 0 THEN 1.0 WHEN pp4 >= 0 AND n_terms >= 3 THEN 0.5"
+        " WHEN pp4 >= 0 AND n_terms >= 0 THEN 1.0 END"
     )
     assert "THEN 0.5 END" in de_novo_points(RULESET, "assumed")
 

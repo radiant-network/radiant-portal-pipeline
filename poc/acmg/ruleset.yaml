@@ -1,5 +1,5 @@
 # ACMG/AMP thresholds read by every engine of the POC. Bump `version` on any change: it is stored with each result.
-version: poc-42
+version: poc-43
 
 # Classified: the MANE Select consequence of a locus, when it has one of these consequences or a splice signal.
 # Everything else (intergenic, deep intronic, UTR without SpliceAI signal) would only get frequency criteria.
@@ -27,11 +27,14 @@ classes:
 
 frequency:
   min_an: 2000           # gnomAD counts for BA1 and BS1 from this many alleles
-  # BA1 and BS1 take the higher of the gnomAD AF and the AF of the tenant's not affected (a control population,
-  # Richards 2015; the ETL's allele frequency), counted from as many alleles as gnomAD (2 per not affected, WGS or
-  # WXS, min_an), and not for ClinVar P/LP variants (founder variants).
+  # BA1 reads gnomAD. BS1 reads gnomAD, or at cohort_bs1_strength the AF of the tenant's not affected (the ETL's
+  # allele frequency), counted from as many alleles as gnomAD (2 per not affected, WGS or WXS, min_an), and not for
+  # ClinVar P/LP variants (founder variants).
   ba1_min_af: 0.05       # strictly above
   bs1_min_af: 0.01       # strictly above
+  # The tenant's not affected are mostly parents of probands, enriched in carriers of founder recessive variants:
+  # their frequency never gives BA1, and BS1 only at this strength.
+  cohort_bs1_strength: Supporting
   # Never BA1 or BS1, gene -> MANE Select c. or p. changes: common but pathogenic or uncertain (ClinGen SVI, Ghosh
   # 2018 Table 1). BTD is listed on both of its transcripts' numbering.
   ba1_exceptions:
@@ -182,8 +185,10 @@ svi_points:
 # the root): no_phenotype, the fit is unknown.
 de_novo:
   phenotype:
-    - {min_pp4: 3, confirmed: 2, assumed: 1}       # specific to the gene
-    - {min_pp4: 0, confirmed: 1, assumed: 0.5}     # else: sparse HPO is no evidence against the gene
+    - {min_pp4: 3, confirmed: 2, assumed: 1}                   # specific to the gene
+    - {min_pp4: 1, confirmed: 1, assumed: 0.5}                 # consistent with the gene
+    - {min_pp4: 0, min_terms: 3, confirmed: 0.5, assumed: 0.25}  # a rich phenotype the gene does not match
+    - {min_pp4: 0, confirmed: 1, assumed: 0.5}                 # sparse HPO: no evidence against the gene
   no_phenotype: {confirmed: 1, assumed: 0.5}
   parent_min_relatedness: 0.35   # first degree is 0.5
   parent_max_ibs0_share: 0.002   # parent-child share an allele at almost every site; siblings do not
