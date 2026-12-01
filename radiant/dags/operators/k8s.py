@@ -557,35 +557,18 @@ class Toolbox:
 # `/etc/nextflow-params`) even though the two pipelines need different content --
 # it is the ConfigMap *names* that differ, not the mounts, which is what keeps the
 # scripts near-identical.
-_NEXTFLOW_DRIVER_SCRIPT = """
-set -euo pipefail
-LAUNCH="${NXF_WORKSPACE}/work/.nextflow-launchdir/${RUN_TAG}"
-OUTDIR="${NXF_OUTDIR:-${NXF_WORKSPACE}/outputs/qlin/${RUN_TAG}}"
-mkdir -p "$LAUNCH" && cd "$LAUNCH"
-echo ">> run_tag=$RUN_TAG input=$NXF_INPUT outdir=$OUTDIR"
-nextflow run "${NXF_HOME}/assets/Ferlab-Ste-Justine/snv-post-processing" \
-    -profile docker \
-    -c /etc/nextflow/nextflow.config \
-    -resume \
-    -params-file /etc/nextflow-params/params.json \
-    --input "$NXF_INPUT" \
-    --outdir "$OUTDIR"
-# Let the /outputs DRA flush the last file events to S3 before the pod terminates.
-sleep "${POST_RUN_DRAIN_SECONDS}"
-"""
-
-
-# Some pipelines are run from a copy on the SHARED filesystem, not from the image's
+#
+# The pipelines are run from a copy on the SHARED filesystem, not from the image's
 # own `${NXF_HOME}/assets/...`, and that is load-bearing rather than tidiness.
 #
-# Those pipelines carry scripts under `bin/` or in nf-core module resources
-# (quality-control-pipeline: `modules/local/multiqc_python/resources/usr/bin/
-# multiqc_report.py`; cnv-post-processing: `bin/refine_genotypes.py`). Nextflow puts
-# those on PATH by exporting the *projectDir* path into the task wrapper -- but the
-# task runs in the module's own container, which mounts only ${NXF_WORKSPACE} and has
-# no /opt/nextflow. Run from the image path, the process dies with
-# `<script>: command not found` (exit 127). Post-processing never hit this because it
-# has no module resource scripts.
+# They read files of their *projectDir*: scripts under `bin/` or in nf-core module
+# resources (quality-control-pipeline: `modules/local/multiqc_python/resources/usr/bin/
+# multiqc_report.py`; cnv-post-processing: `bin/refine_genotypes.py`), which Nextflow
+# puts on PATH by exporting the projectDir path into the task wrapper, or assets staged
+# as inputs (snv-post-processing: `assets/slivar-functions.js`, the default `slivar_js`).
+# But the task runs in the module's own container, which mounts only ${NXF_WORKSPACE}
+# and has no /opt/nextflow. Run from the image path, the process dies with
+# `<script>: command not found` (exit 127) or `cannot open: slivar-functions.js`.
 #
 # The copy is keyed by the asset's git commit, so a rebuilt image with a new pipeline
 # revision lands in a new directory instead of silently reusing a stale one. The
@@ -648,6 +631,9 @@ _NEXTFLOW_QC_DRIVER_SCRIPT = _shared_project_driver_script("quality-control-pipe
 # the command line; reference data, VEP and Exomiser settings live in its params
 # ConfigMap.
 _NEXTFLOW_CNV_DRIVER_SCRIPT = _shared_project_driver_script("cnv-post-processing")
+
+# Germline post-processing and somatic annotation: the same pipeline, two params ConfigMaps.
+_NEXTFLOW_DRIVER_SCRIPT = _shared_project_driver_script("snv-post-processing")
 
 
 # `${RUN_TAG:?}` is load-bearing, not defensive style: an empty RUN_TAG would expand
