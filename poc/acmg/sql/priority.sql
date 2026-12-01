@@ -73,6 +73,11 @@ scored AS (
                 THEN ${single_het_x_points}
             WHEN arrays_overlap(om.inheritance_code, ${recessive})
                 AND NOT arrays_overlap(om.inheritance_code, ${dominant})
+                AND g.zygosity = 'HET' AND sa.locus_id IS NULL
+                AND arrays_overlap(array_map(x -> split_part(x, '_', 1), c.acmg_criteria), ['PS2', 'PM6'])
+                THEN ${single_het_de_novo_points}
+            WHEN arrays_overlap(om.inheritance_code, ${recessive})
+                AND NOT arrays_overlap(om.inheritance_code, ${dominant})
                 AND g.zygosity = 'HET' AND sa.locus_id IS NULL THEN ${single_het_recessive_points}
             WHEN arrays_overlap(om.inheritance_code, ${dominant})
                 AND NOT arrays_overlap(om.inheritance_code, ${recessive})

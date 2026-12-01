@@ -1,5 +1,5 @@
 # ACMG/AMP thresholds read by every engine of the POC. Bump `version` on any change: it is stored with each result.
-version: poc-53
+version: poc-54
 
 # Classified: the MANE Select consequence of a locus, when it has one of these consequences or a splice signal.
 # Everything else (intergenic, deep intronic, UTR without SpliceAI signal) would only get frequency criteria.
@@ -304,6 +304,8 @@ inheritance_fit:
   single_het_recessive_points: -4
   # A HET girl in an X-linked recessive gene: manifesting carriers exist (OTC, DMD, GLA).
   single_het_x_points: -1
+  # The same with PS2 or PM6: a de novo may reveal an undescribed dominant form or a second hit.
+  single_het_de_novo_points: -1
   healthy_parent_dominant_points: -1
   healthy_parent_mixed_points: -1
 

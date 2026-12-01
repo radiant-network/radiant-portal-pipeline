@@ -317,6 +317,7 @@ class InheritanceFitRule(Frozen):
     dominant: list[InheritanceCode]
     single_het_recessive_points: Annotated[int, Field(le=0)]
     single_het_x_points: Annotated[int, Field(le=0)]
+    single_het_de_novo_points: Annotated[int, Field(le=0)]
     healthy_parent_dominant_points: Annotated[int, Field(le=0)]
     healthy_parent_mixed_points: Annotated[int, Field(le=0)]
 

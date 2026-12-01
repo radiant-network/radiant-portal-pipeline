@@ -172,6 +172,7 @@ def scope(args, rs: Ruleset) -> dict:
         "dominant": "[" + ", ".join(f"'{c}'" for c in rs.inheritance_fit.dominant) + "]",
         "single_het_recessive_points": str(rs.inheritance_fit.single_het_recessive_points),
         "single_het_x_points": str(rs.inheritance_fit.single_het_x_points),
+        "single_het_de_novo_points": str(rs.inheritance_fit.single_het_de_novo_points),
         "healthy_parent_dominant_points": str(rs.inheritance_fit.healthy_parent_dominant_points),
         "healthy_parent_mixed_points": str(rs.inheritance_fit.healthy_parent_mixed_points),
         "pm1_window_bp": str(rs.pm1.window_bp),
