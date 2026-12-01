@@ -239,6 +239,13 @@ def tenants_of(families: list[Family]) -> list[str]:
     return sorted({f.tenant_code for f in families})
 
 
+def registered_tenants(pulled: dict | list | None) -> set[str]:
+    """The tenants `register_tasks` registered, from its XCom."""
+    # A mapped task with a single instance pulls as its one value, not as a list.
+    results = [pulled] if isinstance(pulled, dict) else pulled or []
+    return {r["tenant"] for r in results if r}
+
+
 def _group_by_case(members: list[CaseMember]) -> dict[int, list[CaseMember]]:
     by_case: dict[int, list[CaseMember]] = {}
     for member in members:

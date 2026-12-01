@@ -349,13 +349,13 @@ def nextflow_cnv_postprocessing_cases():
         from radiant.tasks.journal import Pipeline, record
         from radiant.tasks.nextflow.lineage import with_output_tasks
         from radiant.tasks.nextflow.model import family_id
-        from radiant.tasks.nextflow.resolve import outcome_entries
+        from radiant.tasks.nextflow.resolve import outcome_entries, registered_tenants
 
         context = get_current_context()
         if context["params"]["dry_run"]:
             raise AirflowSkipException("dry run: nothing registered, nothing to journal")
         selection = context["ti"].xcom_pull(task_ids="select_cases", key=SELECTION_KEY) or {}
-        registered = {r["tenant"] for r in (context["ti"].xcom_pull(task_ids="register_tasks") or []) if r}
+        registered = registered_tenants(context["ti"].xcom_pull(task_ids="register_tasks"))
         entries = with_output_tasks(
             outcome_entries(selection, registered, Pipeline.GERMLINE_CNV),
             context["ti"].xcom_pull(task_ids="collect_outputs"),

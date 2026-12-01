@@ -337,13 +337,14 @@ def nextflow_somatic_snv_annotation_cases():
 
         from radiant.tasks.journal import record
         from radiant.tasks.nextflow.lineage import with_output_tasks
+        from radiant.tasks.nextflow.resolve import registered_tenants
         from radiant.tasks.nextflow.somatic.resolve import outcome_entries
 
         context = get_current_context()
         if context["params"]["dry_run"]:
             raise AirflowSkipException("dry run: nothing registered, nothing to journal")
         selection = context["ti"].xcom_pull(task_ids="select_tasks", key=SELECTION_KEY) or {}
-        registered = {r["tenant"] for r in (context["ti"].xcom_pull(task_ids="register_tasks") or []) if r}
+        registered = registered_tenants(context["ti"].xcom_pull(task_ids="register_tasks"))
         # The outputs are keyed by calling task, the item's key.
         entries = with_output_tasks(
             outcome_entries(selection, registered),
