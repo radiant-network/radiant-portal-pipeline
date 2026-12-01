@@ -6,6 +6,7 @@ from radiant.tasks.nextflow.resolve import (
     CaseResolutionError,
     decide_cases,
     outcome_entries,
+    registered_tenants,
     resolve_families,
     select_cases,
     select_run_cases,
@@ -183,6 +184,21 @@ def test_a_run_may_span_several_tenants(trio_rows, singleton_rows):
 
     families = resolve_families([m.model_dump() for m in selection.members], [])
     assert tenants_of(families) == ["other", "radiant"]
+
+
+@pytest.mark.parametrize(
+    "pulled, expected",
+    [
+        ({"tenant": "qlin", "report": {"status": "SUCCESS"}}, {"qlin"}),
+        ([{"tenant": "qlin", "report": {}}, {"tenant": "other", "report": {}}], {"qlin", "other"}),
+        ([{"tenant": "qlin", "report": {}}, None], {"qlin"}),
+        (None, set()),
+    ],
+    ids=["one-tenant-pulls-a-dict", "several-tenants-pull-a-list", "failed-instance", "nothing-registered"],
+)
+def test_registered_tenants_reads_one_or_several_register_tasks(pulled, expected):
+    """One tenant registered: the mapped task pulls as its one dict, not a list of one."""
+    assert registered_tenants(pulled) == expected
 
 
 def test_an_excluded_tenant_is_left_out_before_the_pipeline_runs(singleton_rows):
