@@ -22,8 +22,8 @@ from radiant.tasks.nextflow.cnv.outputs import ANNOTATION_OUTPUTS, EXOMISER_OUTP
 ANNOTATION_TASK_TYPE = "radiant_germline_cnv_annotation"
 
 # The revision the launcher image pins (`CNV_PIPELINE_REV` in Dockerfile.nextflow.launcher).
-# A commit of main until the pipeline is tagged. Bump both together.
-ANNOTATION_PIPELINE = ("cnv-post-processing", "6e3be8d")
+# Bump both together.
+ANNOTATION_PIPELINE = ("cnv-post-processing", "v2.0.0")
 
 
 def build_patch_body(families: list[CnvFamily], collected: dict[str, dict]) -> dict:
