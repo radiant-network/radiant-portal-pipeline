@@ -1,0 +1,15 @@
+actions:
+  - when: before
+    do: >-
+      Deploy the snv-post-processing v4.0.0 config with this release. Replace the nextflow.config and params.json of
+      the nextflow-snv-cfg ConfigMap with the v4.0.0 versions of the bioinfo team (pipeline-configurations, snv/). The
+      launcher image of this release runs v4.0.0, which the previous config does not support, and the previous
+      launcher cannot run the new config. Runs started on the previous revision cannot be resumed: restart them.
+    preconditions:
+      - No radiant-nextflow-snv-postprocessing or radiant-nextflow-somatic-snv-annotation run is in progress.
+    refs:
+      - Dockerfile.nextflow.launcher
+      - radiant/tasks/nextflow/batch.py
+    check: >-
+      The next germline SNV post-processing run passes parameter validation, and its annotation task is registered
+      with pipeline_version v4.0.0.
