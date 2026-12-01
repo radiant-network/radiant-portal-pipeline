@@ -120,6 +120,9 @@ def scope(args, rs: Ruleset) -> dict:
     constraint_table = getattr(args, "constraint_table", None) or f"{args.shared_db}.gnomad_constraint"
     if not IDENTIFIERS["constraint_table"].fullmatch(constraint_table):
         raise ValueError(f"invalid constraint_table: {constraint_table!r}")
+    dbnsfp_table = getattr(args, "dbnsfp_table", None) or f"{args.shared_db}.dbnsfp_v1"
+    if not IDENTIFIERS["dbnsfp_table"].fullmatch(dbnsfp_table):
+        raise ValueError(f"invalid dbnsfp_table: {dbnsfp_table!r}")
     part = "" if args.part is None else f"AND o.part = {int(args.part)}"
     if args.seq_ids:
         seq_ids = f"AND se.seq_id IN ({', '.join(str(int(s)) for s in args.seq_ids)})"
@@ -160,6 +163,7 @@ def scope(args, rs: Ruleset) -> dict:
         "tenant_code": args.tenant_code,
         "clinical_db": args.clinical_db,
         "constraint_table": constraint_table,
+        "dbnsfp_table": dbnsfp_table,
         "ruleset_version": rs.version,
         "prior": str(rs.priority.prior),
         "very_strong_odds": str(rs.priority.very_strong_odds),
@@ -506,6 +510,8 @@ def main() -> None:
     parser.add_argument("--clinical-db", default="radiant_jdbc.public", help="catalog.database of obs_categorical")
     parser.add_argument("--constraint-table", help="gnomAD constraint metrics with transcript and cds_length"
                         " (default: <shared-db>.gnomad_constraint), an Iceberg one may end with VERSION AS OF '<ref>'")
+    parser.add_argument("--dbnsfp-table", help="dbNSFP with coordinates, ensembl_transcript_id and BayesDel_noAF_score"
+                        " (default: <shared-db>.dbnsfp_v1), an Iceberg one may end with VERSION AS OF '<ref>'")
     args = parser.parse_args()
     print(json.dumps(check(args) if args.check else run(args), indent=2))
 

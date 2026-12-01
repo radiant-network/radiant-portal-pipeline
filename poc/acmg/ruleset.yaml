@@ -1,5 +1,5 @@
 # ACMG/AMP thresholds read by every engine of the POC. Bump `version` on any change: it is stored with each result.
-version: poc-52
+version: poc-53
 
 # Classified: the MANE Select consequence of a locus, when it has one of these consequences or a splice signal.
 # Everything else (intergenic, deep intronic, UTR without SpliceAI signal) would only get frequency criteria.
@@ -56,6 +56,9 @@ frequency:
   pm2_cohort_max_pf: 0.01
   cohort_min_pn: 20
 
+# Missense predictor of PP3/BP4, one chosen in advance (ClinGen). BayesDel: +5 clinician P/LP, top 10 +4 over REVEL.
+insilico: bayesdel
+
 # REVEL (Pejaver 2022): PP3 when score >= threshold, BP4 when score <= threshold. Strongest first.
 revel:
   pp3:
@@ -66,6 +69,16 @@ revel:
     Strong: 0.016
     Moderate: 0.183
     Supporting: 0.290
+
+# BayesDel noAF (Pejaver 2022), same reading; no Strong BP4 calibrated.
+bayesdel:
+  pp3:
+    Strong: 0.50
+    Moderate: 0.27
+    Supporting: 0.13
+  bp4:
+    Moderate: -0.36
+    Supporting: -0.18
 
 # SpliceAI (Walker 2023)
 spliceai:

@@ -20,6 +20,7 @@ IDENTIFIERS = {
     "tenant_code": re.compile(r"^\w+$"),
     "clinical_db": re.compile(r"^\w+\.\w+$"),
     "constraint_table": re.compile(r"^\w+(\.\w+){1,2}( VERSION AS OF '\w+')?$"),
+    "dbnsfp_table": re.compile(r"^\w+(\.\w+){1,2}( VERSION AS OF '\w+')?$"),
 }
 
 

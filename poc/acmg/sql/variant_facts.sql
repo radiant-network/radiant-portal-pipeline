@@ -259,6 +259,20 @@ gene_revel AS (
     WHERE c.revel_score IS NULL AND array_contains(c.consequences, 'missense_variant') AND d.revel_score IS NOT NULL
     GROUP BY k.locus_id, k.transcript_id
 ),
+-- BayesDel noAF of each classified missense, from dbNSFP: the classified transcript's, else the locus's best.
+bayesdel AS (
+    SELECT k.locus_id, k.transcript_id,
+        coalesce(max(IF(d.ensembl_transcript_id = k.transcript_id, d.BayesDel_noAF_score, NULL)),
+            max(d.BayesDel_noAF_score)) AS score
+    FROM classified k
+    JOIN ${shared_db}.snv__consequence c ON c.locus_id = k.locus_id AND c.transcript_id = k.transcript_id
+    JOIN ${tenant_db}.snv__variant v ON v.locus_id = k.locus_id
+    JOIN ${dbnsfp_table} d
+        ON d.start = v.start AND d.reference = v.reference AND d.alternate = v.alternate
+        AND replace(d.chromosome, 'chr', '') = replace(v.chromosome, 'chr', '')
+    WHERE array_contains(c.consequences, 'missense_variant')
+    GROUP BY k.locus_id, k.transcript_id
+),
 -- CDS length and missense Z of each classified transcript, from the gnomAD constraint metrics.
 cds AS (
     SELECT transcript AS transcript_id, max(cds_length) AS cds_length, max(mis_z_score) AS mis_z
@@ -273,6 +287,7 @@ SELECT
     c.consequences,
     CAST(coalesce(c.revel_score, gr.revel) AS DOUBLE) AS revel_score,
     c.revel_score IS NULL AND gr.revel IS NOT NULL AS revel_other_transcript,
+    CAST(bd.score AS DOUBLE) AS bayesdel_score,
     CAST(c.spliceai_ds AS DOUBLE) AS spliceai_ds,
     CAST(c.gnomad_loeuf AS DOUBLE) AS gnomad_loeuf,
     CAST(nullif(c.exon_rank, '') AS BIGINT) AS exon_rank,
@@ -339,6 +354,7 @@ LEFT JOIN truncating_exon te ON te.locus_id = c.locus_id AND te.transcript_id = 
 LEFT JOIN ptc pt ON pt.locus_id = c.locus_id AND pt.transcript_id = c.transcript_id
 LEFT JOIN splice_exon_rank sr2 ON sr2.locus_id = c.locus_id AND sr2.transcript_id = c.transcript_id
 LEFT JOIN cds cd ON cd.transcript_id = c.transcript_id
+LEFT JOIN bayesdel bd ON bd.locus_id = c.locus_id AND bd.transcript_id = c.transcript_id
 LEFT JOIN gene_revel gr ON gr.locus_id = c.locus_id AND gr.transcript_id = c.transcript_id
 LEFT JOIN clinvar_reported rp ON rp.locus_id = c.locus_id
 LEFT JOIN clinvar_cited cc ON cc.locus_id = c.locus_id

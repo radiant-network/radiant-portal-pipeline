@@ -7,7 +7,7 @@ they are never instantiated per row on the hot path.
 import types
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Union, get_args, get_origin
+from typing import Annotated, Literal, Union, get_args, get_origin
 
 import polars as pl
 import yaml
@@ -87,19 +87,28 @@ class FrequencyThresholds(Frozen):
         return self
 
 
-class RevelThresholds(Frozen):
-    pp3: dict[Strength, Probability]
-    bp4: dict[Strength, Probability]
+class _MissenseThresholds(Frozen):
+    pp3: dict[Strength, float]
+    bp4: dict[Strength, float]
 
     @model_validator(mode="after")
     def _ordered(self):
         # Strongest first; the engine takes the first threshold a score meets.
         pp3, bp4 = list(self.pp3.values()), list(self.bp4.values())
         if pp3 != sorted(pp3, reverse=True) or bp4 != sorted(bp4):
-            raise ValueError("revel thresholds must be listed strongest first")
+            raise ValueError("missense predictor thresholds must be listed strongest first")
         if min(pp3) <= max(bp4):
-            raise ValueError("revel pp3 and bp4 ranges overlap")
+            raise ValueError("missense predictor pp3 and bp4 ranges overlap")
         return self
+
+
+class RevelThresholds(_MissenseThresholds):
+    pp3: dict[Strength, Probability]
+    bp4: dict[Strength, Probability]
+
+
+class BayesDelThresholds(_MissenseThresholds):
+    pass
 
 
 class SpliceAiThresholds(Frozen):
@@ -323,7 +332,9 @@ class Ruleset(Frozen):
     classes: ClassBounds
     scope: ScopeRule
     frequency: FrequencyThresholds
+    insilico: Literal["revel", "bayesdel"]
     revel: RevelThresholds
+    bayesdel: BayesDelThresholds
     spliceai: SpliceAiThresholds
     pvs1: Pvs1Rule
     bp7: Bp7Rule
@@ -375,6 +386,7 @@ class Fact(BaseModel):
     symbol: str | None = None
     consequences: list[str] = []
     revel_score: float | None = None
+    bayesdel_score: float | None = None  # BayesDel noAF (dbNSFP)
     revel_other_transcript: bool = False  # REVEL of another transcript of the gene (dbNSFP)
     spliceai_ds: float | None = None
     gnomad_loeuf: float | None = None

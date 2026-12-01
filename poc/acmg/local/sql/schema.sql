@@ -28,6 +28,17 @@ CREATE TABLE IF NOT EXISTS ${shared_db}.snv__consequence (
 PRIMARY KEY (locus_id, symbol, transcript_id)
 DISTRIBUTED BY HASH(locus_id) BUCKETS 10;
 
+CREATE TABLE IF NOT EXISTS ${shared_db}.dbnsfp_v1 (
+    chromosome VARCHAR(10) NOT NULL,
+    start BIGINT NOT NULL,
+    reference VARCHAR(1000) NOT NULL,
+    alternate VARCHAR(1000) NOT NULL,
+    ensembl_transcript_id VARCHAR(128) NULL,
+    BayesDel_noAF_score DOUBLE NULL
+)
+DUPLICATE KEY (chromosome, start)
+DISTRIBUTED BY HASH(start) BUCKETS 1;
+
 CREATE TABLE IF NOT EXISTS ${shared_db}.dbnsfp (
     locus_id BIGINT NOT NULL,
     ensembl_transcript_id VARCHAR(128) NOT NULL,

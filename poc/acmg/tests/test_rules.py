@@ -7,7 +7,9 @@ from acmg.models import FACT_SCHEMA, AuditCriteria, Classification, Fact, Rulese
 from acmg.rules import CRITERIA, classify
 from pydantic import ValidationError
 
-RULESET = Ruleset.load(Path(__file__).parents[1] / "ruleset.yaml")
+# The rule tests score missense with REVEL; BayesDel has its own test.
+RULESET = Ruleset.load(Path(__file__).parents[1] / "ruleset.yaml").model_copy(update={"insilico": "revel"})
+BAYESDEL = RULESET.model_copy(update={"insilico": "bayesdel"})
 COMMON = {"gnomad_an": 150_000}
 
 
@@ -529,3 +531,12 @@ def test_ps4_moderate_from_cases_reported_in_clinvar():
     assert codes(clinvar_plp_submitters=1, clinvar_pmids=1) == ["PM2", "PS4_Moderate"]
     assert codes(clinvar_plp_submitters=1) == ["PM2"]
     assert codes(clinvar_plp_submitters=3, **NOT_RARE) == []
+
+
+@pytest.mark.parametrize(("score", "code"), [
+    (0.55, "PP3_Strong"), (0.3, "PP3_Moderate"), (0.13, "PP3"), (0.0, None), (-0.2, "BP4"), (-0.4, "BP4_Moderate"),
+])
+def test_bayesdel_grades_pp3_and_bp4(score, code):
+    # REVEL 0.95 is ignored when BayesDel is the predictor.
+    got = codes(BAYESDEL, bayesdel_score=score, revel_score=0.95, gnomad_af=0.001, **COMMON)
+    assert got == ([code] if code else [])
