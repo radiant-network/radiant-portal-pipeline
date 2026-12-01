@@ -15,7 +15,7 @@ QC_TASK_TYPE = "quality_control_metrics"
 # The revision the launcher image pins (`QC_PIPELINE_REV` in Dockerfile.nextflow.launcher), short
 # like the SNV and CNV pins: bump both together. On each bump, check that a `VCF` row with
 # `dragenMetrics` is still never read: the somatic rows rely on it to skip somalier.
-QC_PIPELINE = ("quality-control-pipeline", "77d819e")
+QC_PIPELINE = ("quality-control-pipeline", "v2.1.0")
 
 
 def build_patch_body(cases: list[QcCase], collected: dict[str, dict]) -> dict:

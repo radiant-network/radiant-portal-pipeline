@@ -29,18 +29,17 @@ ARG PIPELINE_REV=v4.0.0
 
 # `-r` is load-bearing on this one: its manifest declares
 # `defaultBranch = 'master'` while the repo's actual default branch is `main`,
-# so a bare `nextflow pull` resolves a revision that does not exist. Pinned to a
-# commit of `main`, which has the report's DRAGEN CNV table;
+# so a bare `nextflow pull` resolves a revision that does not exist.
 # `radiant/tasks/nextflow/qc/batch.py::QC_PIPELINE` records the same revision on
 # every task it registers -- bump both together.
 ARG QC_PIPELINE_REPO=Ferlab-Ste-Justine/quality-control-pipeline
-ARG QC_PIPELINE_REV=77d819e5cc141b9920511d16ba6f03010e6cf527
+ARG QC_PIPELINE_REV=v2.1.0
 
-# Same `-r` story (manifest says `master`). Pinned to a commit of `main` until
-# the expanded pipeline is tagged; `radiant/tasks/nextflow/cnv/batch.py::ANNOTATION_PIPELINE` records
-# the same revision on every task it registers -- bump both together.
+# Same `-r` story (manifest says `master`).
+# `radiant/tasks/nextflow/cnv/batch.py::ANNOTATION_PIPELINE` records the same
+# revision on every task it registers -- bump both together.
 ARG CNV_PIPELINE_REPO=Ferlab-Ste-Justine/cnv-post-processing
-ARG CNV_PIPELINE_REV=6e3be8d4c3921649c7b6f6a7db05fa742b1c00b8
+ARG CNV_PIPELINE_REV=v2.0.0
 
 # Keep in sync with each pipeline's own `plugins` block: snv-post-processing
 # declares nf-schema@2.1.0 (v2.11.0 declared
