@@ -21,6 +21,7 @@ IDENTIFIERS = {
     "clinical_db": re.compile(r"^\w+\.\w+$"),
     "constraint_table": re.compile(r"^\w+(\.\w+){1,2}( VERSION AS OF '\w+')?$"),
     "dbnsfp_table": re.compile(r"^\w+(\.\w+){1,2}( VERSION AS OF '\w+')?$"),
+    "gnomad_joint_table": re.compile(r"^\w+(\.\w+){1,2}( VERSION AS OF '\w+')?$"),
 }
 
 

@@ -17,6 +17,7 @@ PARAMS = {
     "mosaic_min_ab": 0.1, "mosaic_max_ab": 0.3, "mosaic_parent_min_depth": 20, "mosaic_parent_max_alt": 1,
     "de_novo_confirmed_points": de_novo_points(RULESET, "confirmed"),
     "de_novo_assumed_points": de_novo_points(RULESET, "assumed"),
+    "gnomad_joint_table": f"{DB}.gnomad_joint_v1", "gnomad_frequency": "coalesce(gf.faf, g.af)",
 }  # fmt: skip
 
 

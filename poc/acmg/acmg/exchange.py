@@ -111,6 +111,10 @@ def de_novo_points(rs: Ruleset, kind: str) -> str:
     return f"CASE WHEN coalesce(n_terms, 0) = 0 THEN {getattr(d.no_phenotype, kind)} {whens} END"
 
 
+# gnomAD frequency of BA1, BS1 and PM2 in the facts queries: the joint FAF95 falls back on the AF where it is null.
+GNOMAD_FREQUENCY = {"af": "g.af", "faf95": "coalesce(gf.faf, g.af)"}
+
+
 def scope(args, rs: Ruleset) -> dict:
     """Template parameters of the facts queries: the cases asked for, every affected proband of the tenant (the cohort)
     and the (locus, transcript) classified."""
@@ -123,6 +127,9 @@ def scope(args, rs: Ruleset) -> dict:
     dbnsfp_table = getattr(args, "dbnsfp_table", None) or f"{args.shared_db}.dbnsfp_v1"
     if not IDENTIFIERS["dbnsfp_table"].fullmatch(dbnsfp_table):
         raise ValueError(f"invalid dbnsfp_table: {dbnsfp_table!r}")
+    gnomad_joint_table = getattr(args, "gnomad_joint_table", None) or f"{args.shared_db}.gnomad_joint_v1"
+    if not IDENTIFIERS["gnomad_joint_table"].fullmatch(gnomad_joint_table):
+        raise ValueError(f"invalid gnomad_joint_table: {gnomad_joint_table!r}")
     part = "" if args.part is None else f"AND o.part = {int(args.part)}"
     if args.seq_ids:
         seq_ids = f"AND se.seq_id IN ({', '.join(str(int(s)) for s in args.seq_ids)})"
@@ -164,6 +171,8 @@ def scope(args, rs: Ruleset) -> dict:
         "clinical_db": args.clinical_db,
         "constraint_table": constraint_table,
         "dbnsfp_table": dbnsfp_table,
+        "gnomad_joint_table": gnomad_joint_table,
+        "gnomad_frequency": GNOMAD_FREQUENCY[rs.frequency.gnomad_metric],
         "ruleset_version": rs.version,
         "prior": str(rs.priority.prior),
         "very_strong_odds": str(rs.priority.very_strong_odds),
@@ -513,6 +522,8 @@ def main() -> None:
                         " (default: <shared-db>.gnomad_constraint), an Iceberg one may end with VERSION AS OF '<ref>'")
     parser.add_argument("--dbnsfp-table", help="dbNSFP with coordinates, ensembl_transcript_id and BayesDel_noAF_score"
                         " (default: <shared-db>.dbnsfp_v1), an Iceberg one may end with VERSION AS OF '<ref>'")
+    parser.add_argument("--gnomad-joint-table", help="gnomAD joint with coordinates and faf95_max_joint"
+                        " (default: <shared-db>.gnomad_joint_v1), an Iceberg one may end with VERSION AS OF '<ref>'")
     args = parser.parse_args()
     print(json.dumps(check(args) if args.check else run(args), indent=2))
 

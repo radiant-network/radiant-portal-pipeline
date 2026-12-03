@@ -1,5 +1,5 @@
 # ACMG/AMP thresholds read by every engine of the POC. Bump `version` on any change: it is stored with each result.
-version: poc-54
+version: poc-55
 
 # Classified: the MANE Select consequence of a locus, when it has one of these consequences or a splice signal.
 # Everything else (intergenic, deep intronic, UTR without SpliceAI signal) would only get frequency criteria.
@@ -27,6 +27,9 @@ classes:
 
 frequency:
   min_an: 2000           # gnomAD counts for BA1 and BS1 from this many alleles
+  # gnomAD frequency of BA1, BS1 and PM2: af (joint, global) or faf95 (joint, highest FAF95 across groups, the AF
+  # where gnomAD gives none). ClinGen SVI: the FAF guards against a frequency inflated in one group or by chance.
+  gnomad_metric: faf95
   # BA1 reads gnomAD. BS1 reads gnomAD, or at cohort_bs1_strength the AF of the tenant's not affected (the ETL's
   # allele frequency), counted from as many alleles as gnomAD (2 per not affected, WGS or WXS, min_an), and not for
   # ClinVar P/LP variants (founder variants).

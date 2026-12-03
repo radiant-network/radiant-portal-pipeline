@@ -70,6 +70,7 @@ class ClassBounds(Frozen):
 
 class FrequencyThresholds(Frozen):
     min_an: Annotated[int, Field(ge=0)]
+    gnomad_metric: Literal["af", "faf95"]
     ba1_min_af: Probability
     bs1_min_af: Probability
     pm2_max_af: Probability

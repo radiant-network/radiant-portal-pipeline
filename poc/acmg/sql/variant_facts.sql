@@ -273,6 +273,16 @@ bayesdel AS (
     WHERE array_contains(c.consequences, 'missense_variant')
     GROUP BY k.locus_id, k.transcript_id
 ),
+-- gnomAD v4.1 joint (exomes + genomes) highest filtering allele frequency (FAF95) across groups.
+gnomad_faf AS (
+    SELECT v.locus_id, max(j.faf95_max_joint) AS faf
+    FROM (SELECT DISTINCT locus_id FROM classified) k
+    JOIN ${tenant_db}.snv__variant v ON v.locus_id = k.locus_id
+    JOIN ${gnomad_joint_table} j
+        ON j.start = v.start AND j.reference = v.reference AND j.alternate = v.alternate
+        AND replace(j.chromosome, 'chr', '') = replace(v.chromosome, 'chr', '')
+    GROUP BY v.locus_id
+),
 -- CDS length and missense Z of each classified transcript, from the gnomAD constraint metrics.
 cds AS (
     SELECT transcript AS transcript_id, max(cds_length) AS cds_length, max(mis_z_score) AS mis_z
@@ -309,7 +319,7 @@ SELECT
     coalesce(rl.plp_indel, FALSE) AS repeat_plp_indel,
     c.dna_change AS hgvsc,
     c.aa_change AS hgvsp,
-    g.af AS gnomad_af,
+    ${gnomad_frequency} AS gnomad_af,
     CAST(g.an AS BIGINT) AS gnomad_an,
     CAST(g.hom AS BIGINT) AS gnomad_hom,
     v.germline_pf_wgs_not_affected,
@@ -354,6 +364,7 @@ LEFT JOIN truncating_exon te ON te.locus_id = c.locus_id AND te.transcript_id = 
 LEFT JOIN ptc pt ON pt.locus_id = c.locus_id AND pt.transcript_id = c.transcript_id
 LEFT JOIN splice_exon_rank sr2 ON sr2.locus_id = c.locus_id AND sr2.transcript_id = c.transcript_id
 LEFT JOIN cds cd ON cd.transcript_id = c.transcript_id
+LEFT JOIN gnomad_faf gf ON gf.locus_id = c.locus_id
 LEFT JOIN bayesdel bd ON bd.locus_id = c.locus_id AND bd.transcript_id = c.transcript_id
 LEFT JOIN gene_revel gr ON gr.locus_id = c.locus_id AND gr.transcript_id = c.transcript_id
 LEFT JOIN clinvar_reported rp ON rp.locus_id = c.locus_id

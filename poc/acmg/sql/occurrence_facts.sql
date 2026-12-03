@@ -93,6 +93,16 @@ cohort AS (
     LEFT JOIN confirmed_parents cpa ON cpa.seq_id = s.seq_id
     WHERE s.family_role = 'proband' AND s.affected_status = 'affected'
 ),
+-- gnomAD v4.1 joint highest FAF95 across groups (see variant_facts.sql).
+gnomad_faf AS (
+    SELECT v.locus_id, max(j.faf95_max_joint) AS faf
+    FROM (SELECT DISTINCT locus_id FROM classified) k
+    JOIN ${tenant_db}.snv__variant v ON v.locus_id = k.locus_id
+    JOIN ${gnomad_joint_table} j
+        ON j.start = v.start AND j.reference = v.reference AND j.alternate = v.alternate
+        AND replace(j.chromosome, 'chr', '') = replace(v.chromosome, 'chr', '')
+    GROUP BY v.locus_id
+),
 -- Other probands' evidence counts on rare variants only, with PM2's general rarity (not the recessive-gene one):
 -- gnomAD and the tenant's not affected (AF from the carrier frequency, Hardy-Weinberg). A common variant recurs in many
 -- probands: in trans with the same P/LP partner, or as the same false de novo. The case's own evidence always counts (a recessive founder is not that rare).
@@ -101,7 +111,8 @@ rare_locus AS (
     FROM (SELECT DISTINCT locus_id FROM classified) k
     JOIN ${tenant_db}.snv__variant v ON v.locus_id = k.locus_id
     LEFT JOIN ${shared_db}.gnomad_genomes_v3 g ON g.locus_id = k.locus_id
-    WHERE coalesce(g.af, 0) <= ${pm2_max_af}
+    LEFT JOIN gnomad_faf gf ON gf.locus_id = k.locus_id
+    WHERE coalesce(${gnomad_frequency}, 0) <= ${pm2_max_af}
         AND coalesce(1 - sqrt(1 - greatest(
             IF(v.germline_pn_wgs_not_affected >= ${cohort_min_pn}, v.germline_pf_wgs_not_affected, 0),
             IF(v.germline_pn_wxs_not_affected >= ${cohort_min_pn}, v.germline_pf_wxs_not_affected, 0)
