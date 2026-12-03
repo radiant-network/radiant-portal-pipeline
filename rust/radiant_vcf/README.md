@@ -132,24 +132,34 @@ germline run.
 
 ## Found while porting (pre-existing, not changed)
 
-- `snv_variant.rsnumber` is `list<string>` but `process_variant` stores the VCF `ID` string in it, and pyarrow reads
-  a Python `str` as a sequence: `rs123` is stored as `["r", "s", "1", "2", "3"]`. The Rust engine reproduces it for
-  parity. Downstream, `snv_staging_variant_insert.sql` takes `rsnumber` from dbSNP, so the column of the Iceberg
-  table looks unused, but it is wrong data.
+- `snv_variant.rsnumber` is `list<string>` but `process_variant` stores the VCF `ID` string in it (`variant.py:79`),
+  and pyarrow reads a Python `str` as a sequence: `rs123` is stored as `["r", "s", "1", "2", "3"]`, `rs1;rs2` as
+  `["r", "s", "1", ";", "r", "s", "2"]`; an `ID` of `.` gives null. The Rust engine reproduces it for parity. Only the
+  Iceberg `snv_variant` and the StarRocks `snv_tmp_variant` carry the wrong list: the StarRocks `snv_variant.rsnumber`
+  read by the portal comes from dbSNP (`snv_staging_variant_insert.sql`, `snv_staging_variant_reannotate.sql`).
 - `SEXUAL_TRANSMISSION_LOOKUP` (germline `occurrence.py`) is keyed on `Male` / `Female`, but the experiments carry the
-  clinical `sex_code` (`male` / `female`, see `seeds.sql`; `nextflow/qc/inputs.py` maps them for that reason). The
-  ETL transmission mode on X and Y never matches and is null. Both engines do the same.
+  clinical `sex_code` (`male` / `female`, see `seeds.sql`; `nextflow/qc/inputs.py` maps them for that reason), with
+  no case change on the way. The lookup never matches. Scope: family cases whose VCF has no slivar mode tags (with
+  them, the mode comes from slivar); on X and Y, a carrier proband whose parents both have calls gets a null mode,
+  while the early values (`unknown_*_genotype`, `non_carrier_proband`) still appear. Autosomes are not affected. The
+  tests pass `Male`, so they do not see it. Both engines do the same.
 - `somatic_snv_occurrence.tumor_sq` / `normal_sq`: a missing `FORMAT/SQ` value (`.`) is stored as NaN, not null,
-  because cyvcf2's `format()` returns htslib's missing-float bit pattern, a NaN. The Rust engine reproduces it.
+  because cyvcf2's `format()` returns htslib's missing-float bit pattern, a NaN. Only when `SQ` is in the record's
+  `FORMAT`: without it, the value is null. The Rust engine reproduces it.
 - Somatic `occurrence.py` reads `INFO/CAL` (`info_cal`), but the table has no such column, so the value is dropped.
+  The Rust engine does not read it; no SQL uses it.
 
 ## Found while porting (fixed in both engines)
 
 - `phased` / `tumor_phased` / `normal_phased` of a haploid genotype: cyvcf2's `gt_phases` reads the phase bit of the
-  second allele whatever the ploidy, so a haploid sample took the next sample's bit, and the last sample read past
-  the genotype array (undefined: the parity tests failed on Linux, not on macOS). `vcf_utils.sample_phased` and
-  `genotype.rs::phased` now give False for a haploid sample. Rows written before this change keep their value until
-  the task is imported again.
+  second allele whatever the ploidy. In a record with a diploid sample too, that slot is the haploid sample's own
+  padding (`bcf_int32_vector_end`, low bit 1), so the sample was always phased. In a record where every sample is
+  haploid, it is the next sample's first allele, and for the last sample memory past the genotype array (undefined:
+  the parity tests failed on Linux, not on macOS). `vcf_utils.sample_phased` and `genotype.rs::phased` now give False
+  for a haploid sample. Rows written before this change keep their value until the task is imported again (no
+  upgrade note or SQL re-annotation changes `phased`).
+- Not fixed: the CNV extraction still reads `gt_phases` directly (`radiant/tasks/vcf/cnv/germline/occurrence.py`,
+  `radiant/tasks/vcf/cnv/somatic/occurrence.py`), so a haploid CNV call has the same wrong `phased`.
 
 ## Not done (POC scope)
 
