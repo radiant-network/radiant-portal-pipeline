@@ -164,6 +164,7 @@ class DeNovoRule(Frozen):
     phenotype: list[DeNovoPhenotype]
     no_phenotype: DeNovoPoints
     parent_min_relatedness: Probability
+    parent_max_relatedness: Probability
     parent_max_ibs0_share: Probability
     mosaic_min_ab: Probability
     mosaic_max_ab: Probability

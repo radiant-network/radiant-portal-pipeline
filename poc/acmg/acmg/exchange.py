@@ -190,6 +190,7 @@ def scope(args, rs: Ruleset) -> dict:
         "critical_min_stars": str(rs.pvs1.nmd_escape_critical_min_stars),
         "min_an": str(rs.frequency.min_an),
         "parent_min_relatedness": str(rs.de_novo.parent_min_relatedness),
+        "parent_max_relatedness": str(rs.de_novo.parent_max_relatedness),
         "parent_max_ibs0_share": str(rs.de_novo.parent_max_ibs0_share),
         "mosaic_min_ab": str(rs.de_novo.mosaic_min_ab),
         "mosaic_max_ab": str(rs.de_novo.mosaic_max_ab),

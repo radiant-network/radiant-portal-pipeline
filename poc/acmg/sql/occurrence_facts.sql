@@ -62,18 +62,19 @@ case_parents AS (
     GROUP BY case_id
 ),
 -- Parents that somalier finds parent-child with the proband: high relatedness, almost no site sharing no allele
--- (IBS0), unlike a sibling.
+-- (IBS0), unlike a sibling, and below a duplicate's relatedness. Counted by role: a parent sequenced twice is one.
 confirmed_parents AS (
-    SELECT p.seq_id, count(DISTINCT r.seq_id) AS parents
+    SELECT p.seq_id, count(DISTINCT r.family_role) AS parents
     FROM sequencing p
     JOIN sequencing r ON r.case_id = p.case_id AND r.family_role IN ('mother', 'father')
     JOIN ${output_db}.sample_relatedness s
         ON (s.seq_id_a = p.seq_id AND s.seq_id_b = r.seq_id) OR (s.seq_id_b = p.seq_id AND s.seq_id_a = r.seq_id)
-    WHERE s.relatedness >= ${parent_min_relatedness} AND s.ibs0 <= ${parent_max_ibs0_share} * s.n
+    WHERE s.relatedness BETWEEN ${parent_min_relatedness} AND ${parent_max_relatedness}
+        AND s.ibs0 <= ${parent_max_ibs0_share} * s.n
     GROUP BY p.seq_id
 ),
--- Parents that somalier finds related to the proband but not parent-child (a sibling, a half-sibling): the pedigree
--- is wrong, so the case's de novo means nothing.
+-- Parents that somalier finds related to the proband but not parent-child (a sibling, a half-sibling, the proband
+-- itself): the pedigree is wrong, so the case's de novo means nothing.
 rejected_parents AS (
     SELECT DISTINCT p.seq_id
     FROM sequencing p
@@ -81,7 +82,8 @@ rejected_parents AS (
     JOIN ${output_db}.sample_relatedness s
         ON (s.seq_id_a = p.seq_id AND s.seq_id_b = r.seq_id) OR (s.seq_id_b = p.seq_id AND s.seq_id_a = r.seq_id)
     WHERE p.family_role = 'proband'
-        AND NOT (s.relatedness >= ${parent_min_relatedness} AND s.ibs0 <= ${parent_max_ibs0_share} * s.n)
+        AND NOT (s.relatedness BETWEEN ${parent_min_relatedness} AND ${parent_max_relatedness}
+            AND s.ibs0 <= ${parent_max_ibs0_share} * s.n)
 ),
 -- Every affected proband of the tenant. Its de novo counts for the cohort, and its comphet is "in trans", only when
 -- both parents are confirmed: the trios with a wrong parent call thousands of false de novo.

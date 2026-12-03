@@ -13,7 +13,7 @@ DE_NOVO = "'autosomal_dominant_de_novo', 'slivar'"
 PARAMS = {
     "shared_db": DB, "tenant_db": DB, "output_db": DB, "tenant_code": "t", "occurrence_part": "",
     "clinvar_min_stars": 0, "pm2_max_af": 0.0001, "pm2_cohort_max_pf": 0.01, "cohort_min_pn": 20,
-    "parent_min_relatedness": 0.35, "parent_max_ibs0_share": 0.002,
+    "parent_min_relatedness": 0.35, "parent_max_relatedness": 0.75, "parent_max_ibs0_share": 0.002,
     "mosaic_min_ab": 0.1, "mosaic_max_ab": 0.3, "mosaic_parent_min_depth": 20, "mosaic_parent_max_alt": 1,
     "de_novo_confirmed_points": de_novo_points(RULESET, "confirmed"),
     "de_novo_assumed_points": de_novo_points(RULESET, "assumed"),
@@ -107,6 +107,20 @@ def test_rejected_parent_gives_no_ps2_and_no_pm6():
     facts = denovo(rejected, confirmed)
     assert facts[(rejected, 200)] == (0, 0)
     assert facts[(confirmed, 200)] == (1, 0)
+
+
+def test_parent_that_is_the_proband_gives_no_ps2_and_no_pm6():
+    duplicate = family(1, de_novo_locus=200)
+    relatedness(1, relatedness=0.98, parents=(3,))  # the mother's sample is the proband's
+    relatedness(1, parents=(2,))
+    assert denovo(duplicate)[(duplicate, 200)] == (0, 0)
+
+
+def test_mother_sequenced_twice_does_not_make_a_trio():
+    proband = family(1, de_novo_locus=300)
+    execute(f"UPDATE {DB}.staging_sequencing_experiment SET family_role = 'mother' WHERE seq_id = 12")
+    relatedness(1)  # both mother sequencings are parent-child with the proband, no father
+    assert denovo(proband)[(proband, 300)] == (0, 1)
 
 
 def test_untested_parent_stays_assumed():

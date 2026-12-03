@@ -1,5 +1,5 @@
 # ACMG/AMP thresholds read by every engine of the POC. Bump `version` on any change: it is stored with each result.
-version: poc-55
+version: poc-56
 
 # Classified: the MANE Select consequence of a locus, when it has one of these consequences or a splice signal.
 # Everything else (intergenic, deep intronic, UTR without SpliceAI signal) would only get frequency criteria.
@@ -218,6 +218,7 @@ de_novo:
     - {min_pp4: 0, confirmed: 1, assumed: 0.5}                 # sparse HPO: no evidence against the gene
   no_phenotype: {confirmed: 1, assumed: 0.5}
   parent_min_relatedness: 0.35   # first degree is 0.5
+  parent_max_relatedness: 0.75   # a duplicate (the proband registered as a parent) is 1
   parent_max_ibs0_share: 0.002   # parent-child share an allele at almost every site; siblings do not
   # Probable mosaic de novo, counted as PM6 (assumed): slivar's parental origin DENOVO without its de novo mode,
   # proband allele balance in [mosaic_min_ab, mosaic_max_ab], both confirmed parents covered by at least
