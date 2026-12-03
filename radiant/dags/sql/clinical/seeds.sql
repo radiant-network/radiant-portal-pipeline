@@ -80,7 +80,7 @@ INSERT INTO {{ params.clinical_project }} (id, code, name, description, tenant_c
     (2, 'N2', 'NeuroDev Phase II', 'Phase two NeuroDev cases', 'radiant');
 
 TRUNCATE {{ params.clinical_analysis_catalog }} CASCADE;
-INSERT INTO {{ params.clinical_analysis_catalog }} (id, code, name, panel_id, description, tenant_code) VALUES
+INSERT INTO {{ params.clinical_analysis_catalog }} (id, code, name_en, panel_id, description, tenant_code) VALUES
     (1, 'WGA', 'Whole Genome Analysis', NULL, 'A description of this analysis', 'radiant'),
     (2, 'IDGD', 'Intellectual Deficiency and Global Developmental Delay', NULL, 'A description of this analysis', 'radiant'),
     (3, 'MYOC', 'Congenital Myopathies', NULL, 'A description of this analysis', 'radiant'),
