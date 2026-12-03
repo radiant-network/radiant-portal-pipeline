@@ -18,7 +18,7 @@
 When the import reads a VCF, it does not spend its time reading the file. It spends it in the Python code that builds
 each row. On a sample of 100 000 records, reading the file takes about 1 second, and the whole run takes 24 seconds.
 
-Rust does the same row-building work in compiled code, so it is much faster.
+Rust does the same row-building work in compiled code, so it is much faster. 
 
 ## 2. How it works
 
