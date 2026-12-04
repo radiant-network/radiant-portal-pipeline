@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/radiant-network/radiant-portal-pipeline/compare/v1.3.0...v1.4.0) (2026-12-04)
+
+
+### Features
+
+* **clinical:** RAD-489 use the english and french panel and catalog name columns ([#389](https://github.com/radiant-network/radiant-portal-pipeline/issues/389)) ([c618906](https://github.com/radiant-network/radiant-portal-pipeline/commit/c618906e805a4d6b77a8e56f15a09abafaa06a83))
+
 ## [1.3.0](https://github.com/radiant-network/radiant-portal-pipeline/compare/v1.2.0...v1.3.0) (2026-12-03)
 
 
