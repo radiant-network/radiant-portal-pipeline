@@ -104,6 +104,10 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      - name: Pick the day of the package upgrade
+        id: date
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
       # Loaded into the runner's Docker, never pushed. Reads the layer cache the Trivy
       # workflow writes for the same image (same scope) and writes none: one writer per scope.
       - name: Build the image
@@ -114,6 +118,8 @@ jobs:
           load: true
           push: false
           tags: ${{ env.REGISTRY }}/${{ matrix.name }}:release-gate
+          # Same day as trivy.yml: today's cache is reused, an older `apt-get upgrade` layer is not
+          build-args: APT_UPGRADE_DATE=${{ steps.date.outputs.date }}
           cache-from: type=gha,scope=${{ matrix.name }}
 
       # Same severities, `ignore-unfixed` and ignore file as trivy.yml, but the step fails on a
