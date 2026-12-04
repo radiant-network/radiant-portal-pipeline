@@ -62,6 +62,9 @@ ARG NXF_PLUGINS="nf-schema@2.1.0 nf-schema@2.3.0"
 ENV NXF_HOME=/opt/nextflow \
     NXF_ASSETS=/opt/nextflow/assets
 
+# CI passes the day as APT_UPGRADE_DATE (same name as the Debian images), so a layer cache keeps
+# the installed packages, and the CVEs fixed since, one day at most
+ARG APT_UPGRADE_DATE
 RUN dnf install -y \
         java-21-amazon-corretto-headless \
         awscli-2 \
