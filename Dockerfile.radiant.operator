@@ -50,7 +50,9 @@ USER root
 
 # bcftools left-aligns the COSMIC Mutation Census variants (radiant/tasks/open_data/cosmic_mutation_set.py);
 # tabix brings bgzip and tabix, which compress and index the public IGV tracks (radiant/tasks/open_data/igv_tracks.py).
-# The upgrade takes the Debian security fixes that the python base image does not have yet
+# The upgrade takes the Debian security fixes that the python base image does not have yet. CI passes the day as
+# APT_UPGRADE_DATE, so a layer cache keeps the upgrade one day at most
+ARG APT_UPGRADE_DATE
 RUN apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends bcftools tabix \
