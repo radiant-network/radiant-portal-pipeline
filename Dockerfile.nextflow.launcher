@@ -62,10 +62,14 @@ ARG NXF_PLUGINS="nf-schema@2.1.0 nf-schema@2.3.0"
 ENV NXF_HOME=/opt/nextflow \
     NXF_ASSETS=/opt/nextflow/assets
 
+# The upgrade takes the Amazon Linux security fixes that the base image does not have yet.
+# `--releasever=latest`: AL2023 locks the repos to the base image's release, where a plain upgrade
+# finds nothing (https://docs.aws.amazon.com/linux/al2023/ug/deterministic-upgrades.html).
 # CI passes the day as APT_UPGRADE_DATE (same name as the Debian images), so a layer cache keeps
-# the installed packages, and the CVEs fixed since, one day at most
+# the upgrade, and the CVEs fixed since, one day at most
 ARG APT_UPGRADE_DATE
-RUN dnf install -y \
+RUN dnf upgrade -y --releasever=latest \
+    && dnf install -y --releasever=latest \
         java-21-amazon-corretto-headless \
         awscli-2 \
         git \
