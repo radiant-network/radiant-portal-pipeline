@@ -13,7 +13,14 @@ if IS_AWS:
 else:
     from radiant.dags.operators import k8s as operators
 
-TOOLBOX_COMMANDS = ["create-tenant", "create-user", "update-user", "refresh-tenants", "check-lock"]
+TOOLBOX_COMMANDS = [
+    "create-tenant",
+    "create-user",
+    "update-user",
+    "refresh-tenants",
+    "convert-panel-filters",
+    "check-lock",
+]
 
 # DAG commands backed by a differently named binary in the toolbox image.
 _TOOLBOX_BINARIES = {"update-user": "create-user"}

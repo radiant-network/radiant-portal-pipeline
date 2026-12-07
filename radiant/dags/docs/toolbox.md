@@ -9,9 +9,10 @@ command, hit trigger.
 | **create-user** | Provisions a user across Keycloak, Postgres, Ranger and StarRocks | Toolbox image |
 | **update-user** | Adds grants to an existing Keycloak user, without touching Keycloak | Toolbox image |
 | **refresh-tenants** | Re-applies StarRocks views and Ranger masking policies | Toolbox image |
+| **convert-panel-filters** | Converts the gene panel filters of saved filters and preferences from names to codes | Toolbox image |
 | **check-lock** | Reports, and optionally clears, the import mutex | This DAG |
 
-The four image-backed commands launch a one-off ECS task or K8s pod from the radiant-portal
+The image-backed commands launch a one-off ECS task or K8s pod from the radiant-portal
 backend's toolbox image (radiant-portal/backend/toolbox.Dockerfile). **check-lock** touches
 neither — it is a plain S3 read and an optional delete, run inside this DAG.
 
@@ -106,6 +107,28 @@ radiant-portal/backend/cmd/refresh-tenants/README.md.
 
 ---
 
+## convert-panel-filters
+
+| Flag | Type | Required | Effect |
+|:--|:--|:--|:--|
+| **-dry-run** | switch | No | Report the conversions without writing anything |
+
+One-off, for the deploy that moves the « My Network » gene panel filter from panel names to
+panel codes. Rewrites the **tenant\_gene\_panel** values of the saved filters and of the user
+preferences. Run it after **refresh-tenants**, and again the next day. See
+radiant-portal/backend/cmd/convert-panel-filters/README.md.
+
+The report is in the **run_toolbox_command** log, and the run stays green whatever it holds: a
+summary line at warning level means **unmapped** values (no panel, or several, kept as they are)
+or **skipped** filters (saved by a user during the run, converted by the next run).
+
+> Only toolbox images built from the portal release with RAD-516 have this command. Check the
+> deployment's toolbox image first: with an older one, the run fails at container start.
+
+**args**: "-dry-run" first, check the report, then nothing at all to write.
+
+---
+
 ## check-lock
 
 | args | Effect |
@@ -142,7 +165,7 @@ a cleared task — where waiting out the remaining TTL is not worth it.
 
 | Param | Contents |
 |:--|:--|
-| **command** | Which of the five commands above to run |
+| **command** | Which of the commands above to run |
 | **args** | CLI flags for that command, per the tables above |
 | **env_vars** | Plain, non-secret container env vars: a list of objects with a name and a value. Ignored by check-lock |
 
