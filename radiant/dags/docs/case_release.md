@@ -36,7 +36,9 @@ another tenant's email:
 
 - **set_in_progress** sends the status change; no call for a tenant with nothing to move;
 - **create_case_group** POSTs **/{tenant}/case_groups** with the cases now **in_progress** and the ones to notify
-  unchanged. The name is the key and the call overwrites, so a retry lands on the same group;
+  unchanged. The name is the key and the call overwrites, so it is retried (2 retries, 1 minute apart) and a retry
+  lands on the same group. Its failure would leave the cases **in_progress** with no email, and no later run names
+  them again;
 - **notify_labs** POSTs **/{tenant}/case_groups/{name}/notify**: the portal emails each diagnosis laboratory the TSV
   manifest of its cases' documents. Skipped when **notify** is false.
 
