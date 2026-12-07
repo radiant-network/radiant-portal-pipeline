@@ -1,0 +1,36 @@
+actions:
+  - when: after
+    do: >-
+      Point the toolbox at the portal release with RAD-516. Set the toolbox image of the deployment (the ECS task
+      definition, or RADIANT_TOOLBOX_OPERATOR_IMAGE on K8s) to a radiant-toolbox build of that release. An older image
+      has no convert-panel-filters: the radiant-toolbox run fails at container start.
+    preconditions:
+      - The portal API of the release with RAD-516 is deployed.
+    refs:
+      - radiant/dags/toolbox.py
+      - radiant-portal backend/cmd/convert-panel-filters/README.md
+    check: The toolbox image of the deployment is a radiant-toolbox build of the portal release with RAD-516.
+  - when: after
+    do: >-
+      Move the tenant gene panel views to panel codes. Run radiant-toolbox with command refresh-tenants and no args:
+      it re-creates each tenant's gene panel MV on panel codes. During it (a few seconds per tenant), the « My Network »
+      filter finds no panel and a gene panel upload fails. If it fails for a tenant, run it again.
+    preconditions:
+      - No gene panel upload is running (radiant-import-tenant-gene-panel, or any portal upload).
+    refs:
+      - radiant-toolbox
+      - radiant-portal backend/cmd/refresh-tenants/README.md
+    check: >-
+      The run_toolbox_command log has a re-created line for each tenant, and SHOW CREATE MATERIALIZED VIEW
+      <tenant>_tenant.gene_panel_mv shows p.code AS panel.
+  - when: after
+    do: >-
+      Convert the saved panel filters to panel codes. Run radiant-toolbox with command convert-panel-filters and args
+      -dry-run, and read the report in the run_toolbox_command log. Run it again with no args to write. Run it once
+      more the next day: a query builder left open saves its panel names back.
+    refs:
+      - radiant-toolbox
+      - radiant-portal backend/cmd/convert-panel-filters/README.md
+    check: >-
+      The last summary line of the write run lists no skipped entries. The unmapped values it lists are names that
+      match no panel, or several.

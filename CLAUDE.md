@@ -91,7 +91,7 @@ VCF file → cyvcf2 parse
 - **Import mutex**: `import_part` and `reannotate_open_data` share one S3 lock (`radiant/tasks/locking.py`, `_locks/import_mutex` in `RADIANT_LOCK_S3_BUCKET`, stale after 6 h) so they never write the same tables at once. `toolbox`'s `check-lock` command reports/clears it.
 - `init_iceberg_tables.py`, `init_starrocks_tables.py`, `init-qa-clinical-data.py` — one-time setup.
 - `diagnostics.py` — manual ops DAG (e.g. StarRocks DNS TTL checks).
-- `toolbox.py` — manual: one maintenance command per run (`create-tenant`, `create-user`, `update-user`, `refresh-tenants` run the radiant-portal backend toolbox image on ECS/K8s; `check-lock` runs in-DAG).
+- `toolbox.py` — manual: one maintenance command per run (the image-backed commands run the radiant-portal backend toolbox image on ECS/K8s; `check-lock` runs in-DAG).
 - `data_integrity_starrocks.py` — runs the `data_qa` dbt suite in a container (ECS/K8s), reads results back from S3, optionally pushes JUnit to TestQuality (`testquality_conn`).
 - `notify_cases.py` — manual re-send of a case group's lab email (`POST /{tenant}/case_groups/{name}/notify`); every run sends, no dedup.
 - `import_igv_tracks.py` — manual, once per env: builds the public IGV reference tracks (+ tabix index) under one S3 prefix. Files only, no StarRocks/Iceberg.
