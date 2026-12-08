@@ -138,7 +138,8 @@ def test_gnomad_reads_the_joint_callset_columns():
 
 def test_gnomad_constraint_reads_the_v4_columns_on_the_contract_and_the_v2_columns_held_back():
     """`gnomad_constraint_v1` is built from gnomAD v4.1.2 (`lof.pLI` -> `lof_pLI`, `lof.oe_ci.upper` ->
-    `lof_oe_ci_upper`). The pre-contract table is v2.1.1, which names the same values `pLI` and `oe_lof_upper`."""
+    `lof_oe_ci_upper`). The pre-contract table is v2.1.1, which names the same values `pLI` and `oe_lof_upper`,
+    and leaves `cds_length` and `mis_z` NULL."""
     path = _OPEN_DATA_SQL / "gnomad_constraint_insert.sql"
     sql = _statement(_render(path))
     assert "gnomad_constraint_v1" in sql
@@ -151,7 +152,9 @@ def test_gnomad_constraint_reads_the_v4_columns_on_the_contract_and_the_v2_colum
     assert "gnomad_constraint_v_2_1_1" in sql
     assert "t.pLI as pli" in sql
     assert "t.oe_lof_upper as loeuf" in sql
-    assert not re.search(r"\bt\.lof_", sql)
+    assert "CAST(NULL AS INT) as cds_length" in sql
+    assert "CAST(NULL AS FLOAT) as mis_z" in sql
+    assert not re.search(r"\bt\.(lof_|cds_length|mis_z)", sql)
 
 
 def test_hpo_gene_panel_reads_the_upstream_column_names():

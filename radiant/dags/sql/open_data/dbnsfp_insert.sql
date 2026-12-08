@@ -15,6 +15,7 @@ SELECT
     d.LRT_score AS lrt_score,
     d.LRT_pred AS lrt_pred,
     d.phyloP17way_primate AS phyloP17way_primate,
-    d.phyloP100way_vertebrate AS phyloP100way_vertebrate
+    d.phyloP100way_vertebrate AS phyloP100way_vertebrate,
+    d.BayesDel_noAF_score AS bayesdel_noaf_score
 FROM {{ mapping.iceberg_dbnsfp }} d
 LEFT JOIN {{ mapping.starrocks_variant_lookup }} v ON d.locus_hash = v.locus_hash

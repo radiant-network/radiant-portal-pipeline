@@ -1,0 +1,35 @@
+actions:
+  - when: before
+    do: >-
+      Pause radiant-reannotate-open-data. Keep it paused until the deploy is done: the open-data inserts of the old
+      DAGs fail against the migrated tables.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant-reannotate-open-data
+    check: radiant-reannotate-open-data shows as paused.
+  - when: before
+    do: >-
+      Add bayesdel_noaf_score to dbnsfp, and cds_length and mis_z to gnomad_constraint. Run the ALTERs of the
+      migration file in the base database, one at a time, each until FINISHED, right before the deploy. Against an
+      unmigrated table, the dbnsfp and gnomad_constraint imports of radiant-import-open-data fail. New deployments
+      must not run it.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant/dags/sql/radiant/migrations/RAD-544_dbnsfp_gnomad_constraint_add_columns.sql
+    check: >-
+      SHOW ALTER TABLE COLUMN gives State = FINISHED, DESC dbnsfp lists bayesdel_noaf_score after
+      phyloP100way_vertebrate, and DESC gnomad_constraint lists cds_length then mis_z after loeuf.
+  - when: after
+    do: >-
+      Fill the new columns, then unpause radiant-reannotate-open-data. Trigger radiant-import-open-data with
+      force_import true. It re-imports every open-data source, not only these two, so it takes as long as a full
+      open-data import. A source held back on its pre-contract table is imported on every run, so without
+      force_import the next run fills it; a contract source waits for its next OpenDataLake publish.
+    refs:
+      - radiant-import-open-data
+      - radiant-reannotate-open-data
+    check: >-
+      dbnsfp has rows with a non-null bayesdel_noaf_score, gnomad_constraint has rows with a non-null mis_z unless
+      it is held back on the pre-contract table, and radiant-reannotate-open-data is unpaused.
