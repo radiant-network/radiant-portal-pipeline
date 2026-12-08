@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS {{ mapping.starrocks_dbnsfp }} (
   `lrt_pred` varchar(1) NULL COMMENT "",
   `phyloP17way_primate` float NULL COMMENT "",
   `phyloP100way_vertebrate` float NULL COMMENT "",
-  `bayesdel_noaf_score` float NULL COMMENT ""
+  `bayesdel_noaf_score` double NULL COMMENT ""
 )
 ENGINE=OLAP
 DUPLICATE KEY(`locus_id`, `ensembl_transcript_id`)

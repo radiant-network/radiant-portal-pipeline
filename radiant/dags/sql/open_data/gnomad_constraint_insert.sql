@@ -12,7 +12,7 @@ SELECT
 	-- gnomAD v2.1.1 lof_metrics.by_gene (pre-contract `gnomad_constraint_v_2_1_1`).
 	t.pLI as pli,
 	t.oe_lof_upper as loeuf,
-	CAST(NULL AS INT) as cds_length,
+	CAST(NULL AS BIGINT) as cds_length,
 	CAST(NULL AS FLOAT) as mis_z
 {% endif %}
 FROM {{ mapping.iceberg_gnomad_constraint }} t

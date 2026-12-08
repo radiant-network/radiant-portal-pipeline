@@ -25,11 +25,10 @@ actions:
     do: >-
       Fill the new columns, then unpause radiant-reannotate-open-data. Trigger radiant-import-open-data with
       force_import true. It re-imports every open-data source, not only these two, so it takes as long as a full
-      open-data import. A source held back on its pre-contract table is imported on every run, so without
-      force_import the next run fills it; a contract source waits for its next OpenDataLake publish.
+      open-data import. Without force_import, each table waits for the next OpenDataLake publish of its source.
     refs:
       - radiant-import-open-data
       - radiant-reannotate-open-data
     check: >-
-      dbnsfp has rows with a non-null bayesdel_noaf_score, gnomad_constraint has rows with a non-null mis_z unless
-      it is held back on the pre-contract table, and radiant-reannotate-open-data is unpaused.
+      dbnsfp has rows with a non-null bayesdel_noaf_score, gnomad_constraint has rows with a non-null mis_z, and
+      radiant-reannotate-open-data is unpaused.

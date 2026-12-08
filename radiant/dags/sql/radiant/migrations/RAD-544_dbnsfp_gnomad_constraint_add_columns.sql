@@ -13,16 +13,14 @@
 -- the table state is not NORMAL.
 --
 -- The new columns start NULL. They are filled by the next radiant-import-open-data run with force_import true (it
--- re-imports every source): its gate skips a contract source OpenDataLake did not publish again. Held back on the
--- pre-contract
--- gnomad_constraint_v_2_1_1, cds_length and mis_z stay NULL.
+-- re-imports every source): its gate skips a contract source OpenDataLake did not publish again.
 
 ALTER TABLE dbnsfp ADD COLUMN (
-    bayesdel_noaf_score FLOAT NULL COMMENT ""
+    bayesdel_noaf_score DOUBLE NULL COMMENT ""
 );
 
 ALTER TABLE gnomad_constraint ADD COLUMN (
-    cds_length INT NULL COMMENT "",
+    cds_length BIGINT NULL COMMENT "",
     mis_z FLOAT NULL COMMENT ""
 );
 
@@ -43,4 +41,4 @@ ALTER TABLE gnomad_constraint ADD COLUMN (
 --
 --   SELECT count(*) AS should_be_non_zero FROM dbnsfp WHERE bayesdel_noaf_score IS NOT NULL;
 --   SELECT count(*) AS should_be_non_zero FROM gnomad_constraint WHERE mis_z IS NOT NULL;
---       -- 0 on dbnsfp means the import did not run; 0 on gnomad_constraint also when it is held back.
+--       -- 0 means the import did not run.

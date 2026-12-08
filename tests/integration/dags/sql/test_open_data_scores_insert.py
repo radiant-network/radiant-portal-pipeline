@@ -59,7 +59,7 @@ def test_dbnsfp_copies_bayesdel_noaf_score(starrocks_session, local_mapping):
 
     source = _fetch(
         starrocks_session,
-        f"SELECT ensembl_transcript_id, CAST(BayesDel_noAF_score AS FLOAT) FROM {local_mapping['iceberg_dbnsfp']} d",
+        f"SELECT ensembl_transcript_id, BayesDel_noAF_score FROM {local_mapping['iceberg_dbnsfp']} d",
     )
     target = _fetch(
         starrocks_session,
@@ -76,7 +76,7 @@ def test_gnomad_constraint_copies_cds_length_and_mis_z(starrocks_session, local_
 
     source = _fetch(
         starrocks_session,
-        f"SELECT transcript, CAST(cds_length AS INT), CAST(mis_z_score AS FLOAT) "
+        f"SELECT transcript, cds_length, CAST(mis_z_score AS FLOAT) "
         f"FROM {local_mapping['iceberg_gnomad_constraint']} t",
     )
     target = _fetch(

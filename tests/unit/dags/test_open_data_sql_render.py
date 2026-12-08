@@ -152,7 +152,7 @@ def test_gnomad_constraint_reads_the_v4_columns_on_the_contract_and_the_v2_colum
     assert "gnomad_constraint_v_2_1_1" in sql
     assert "t.pLI as pli" in sql
     assert "t.oe_lof_upper as loeuf" in sql
-    assert "CAST(NULL AS INT) as cds_length" in sql
+    assert "CAST(NULL AS BIGINT) as cds_length" in sql
     assert "CAST(NULL AS FLOAT) as mis_z" in sql
     assert not re.search(r"\bt\.(lof_|cds_length|mis_z)", sql)
 
