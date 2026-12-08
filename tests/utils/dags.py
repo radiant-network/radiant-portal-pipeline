@@ -65,7 +65,8 @@ def get_pyarrow_table_from_csv(
     """
     Get the pyarrow schema from a CSV file.
     """
-    df = pd.read_csv(csv_path, sep=sep)
+    # A column of numeric chromosomes would load as bigint, but every source publishes it as a string.
+    df = pd.read_csv(csv_path, sep=sep, dtype={"chromosome": str})
 
     if na_fill is not None:
         df = df.map(lambda x: na_fill if pd.isna(x) else x)
