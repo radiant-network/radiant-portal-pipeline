@@ -181,7 +181,7 @@ STARROCKS_OPEN_DATA_MAPPING = {
     "starrocks_clinvar": "clinvar",
     "starrocks_dbnsfp": "dbnsfp",
     "starrocks_dbsnp": "dbsnp",
-    "starrocks_gnomad_genomes_v3": "gnomad_genomes_v3",
+    "starrocks_gnomad_joint": "gnomad_joint",
     "starrocks_spliceai": "spliceai",
     "starrocks_topmed_bravo": "topmed_bravo",
     "starrocks_gnomad_constraint": "gnomad_constraint",
