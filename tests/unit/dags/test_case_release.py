@@ -34,6 +34,13 @@ def test_each_tenant_is_released_on_its_own(dag_bag):
     assert isinstance(group, MappedTaskGroup)
 
 
+def test_only_the_idempotent_portal_calls_are_retried(dag_bag):
+    dag = dag_bag.get_dag(DAG_ID)
+    assert dag.get_task("release_cases.set_in_progress").retries == 2
+    assert dag.get_task("release_cases.create_case_group").retries == 2
+    assert dag.get_task("release_cases.notify_labs").retries == 0
+
+
 def test_not_scheduled_and_one_run_at_a_time(dag_bag):
     dag = dag_bag.get_dag(DAG_ID)
     assert dag.schedule is None

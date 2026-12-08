@@ -23,10 +23,10 @@ DAG_ID = f"{NAMESPACE}-case-release"
 # file name.
 CASE_GROUP_PREFIX = "results"
 
-# The status PATCH is guarded by the expected status, so a retry can only report `updated: false` for what the first
-# attempt already changed.
-STATUS_RETRIES = 2
-STATUS_RETRY_DELAY = datetime.timedelta(minutes=1)
+# Only the calls before the email are retried. The status PATCH is guarded by the expected status, so a retry can only
+# report `updated: false` for what the first attempt already changed; the case group is overwritten by its name.
+PORTAL_RETRIES = 2
+PORTAL_RETRY_DELAY = datetime.timedelta(minutes=1)
 
 CASE_IDS_PARAMETERS = {"case_ids": "{{ params.case_ids }}"}
 
@@ -119,15 +119,20 @@ def case_release():
     @task(
         task_id="set_in_progress",
         task_display_name="[PyOp] Move cases to in_progress",
-        retries=STATUS_RETRIES,
-        retry_delay=STATUS_RETRY_DELAY,
+        retries=PORTAL_RETRIES,
+        retry_delay=PORTAL_RETRY_DELAY,
     )
     def set_in_progress(batch: dict) -> Any:
         from radiant.tasks.nextflow.case_status import change_tenant_status
 
         return change_tenant_status(batch, IN_PROGRESS)
 
-    @task(task_id="create_case_group", task_display_name="[PyOp] Group the cases to notify")
+    @task(
+        task_id="create_case_group",
+        task_display_name="[PyOp] Group the cases to notify",
+        retries=PORTAL_RETRIES,
+        retry_delay=PORTAL_RETRY_DELAY,
+    )
     def create_case_group(batch: dict, results: Any) -> str:
         """One group per run and tenant, named after the run tag so a retry overwrites its own."""
         from airflow.exceptions import AirflowSkipException
