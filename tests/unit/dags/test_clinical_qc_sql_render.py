@@ -93,6 +93,14 @@ def test_documents_are_selected_on_type_fields_never_on_file_name(filename):
     assert "LIKE" not in sql
 
 
+@pytest.mark.parametrize("filename", ["qc_metrics_file_select.sql", "qc_metrics_member_select.sql"])
+def test_the_qc_metrics_queries_read_the_qc_tasks_never_a_file_name(filename):
+    sql = _without_comments(_render(filename))
+    assert "{{" not in sql
+    assert "'quality_control_metrics'" in sql
+    assert "LIKE" not in sql and "metrics.json" not in sql
+
+
 def test_a_germline_candidate_has_a_cram_not_quality_controlled_for_the_case():
     sql = _without_comments(_render(FACTS))
     controlled = sql.split("quality_controlled AS (")[1].split("candidate AS (")[0]
