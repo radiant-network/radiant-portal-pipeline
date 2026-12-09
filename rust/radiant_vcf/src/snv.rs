@@ -429,12 +429,12 @@ impl RecordDecoder {
     }
 }
 
-/// `int(record.QUAL)` as the float column holds it, and `record.FILTER or "PASS"`.
+/// `record.QUAL` and `record.FILTER or "PASS"`.
 ///
 /// # Safety
 /// `hdr` and `rec` must be valid, `rec` unpacked.
 pub unsafe fn quality_and_filter(hdr: *mut htslib::bcf_hdr_t, rec: &htslib::bcf1_t) -> (Option<f32>, String) {
-    let quality = hts::qual(rec).map(|q| q.trunc());
+    let quality = hts::qual(rec);
     let filter = unsafe { hts::filter(hdr, rec) }.unwrap_or_else(|| "PASS".to_string());
     (quality, filter)
 }
