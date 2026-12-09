@@ -429,7 +429,7 @@ impl RecordDecoder {
     }
 }
 
-/// `float(record.QUAL)` and `record.FILTER or "PASS"`.
+/// `record.QUAL` and `record.FILTER or "PASS"`.
 ///
 /// # Safety
 /// `hdr` and `rec` must be valid, `rec` unpacked.

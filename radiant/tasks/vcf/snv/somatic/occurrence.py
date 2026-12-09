@@ -170,7 +170,7 @@ def process_occurrence(
 
     info_fields = record.INFO
     info = (info_keys or InfoKeys()).value
-    info_quality = float(record.QUAL) if record.QUAL is not None else None
+    info_quality = record.QUAL
     info_filter = record.FILTER or "PASS"
     info_old_record = info(info_fields, "OLD_RECORD")
     baseq_ranksum = info(info_fields, "BaseQRankSum")
