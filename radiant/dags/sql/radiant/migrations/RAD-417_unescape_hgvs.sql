@@ -8,8 +8,8 @@
 -- Run it with radiant-import and radiant-reannotate-open-data paused and no import running. Re-running it is
 -- harmless: the second run matches no row.
 --
--- The Iceberg tables snv_consequence and snv_variant keep the escape. An import reads them only for the tasks it
--- loads, so the escape comes back only if a task loaded before the fix is imported again.
+-- The Iceberg tables snv_consequence and snv_variant keep the escape, but nothing reads it again: an import
+-- re-extracts its tasks from their VCFs and overwrites their Iceberg partitions before it reads them.
 
 
 UPDATE snv__consequence
@@ -35,9 +35,12 @@ WHERE locate('%3D', hgvsp) > 0
 -- Base database, after this script:
 --
 --   SELECT count(*) FROM snv__consequence WHERE locate('%3D', aa_change) > 0 OR locate('%3D', dna_change) > 0;
---   SELECT count(*) FROM snv__staging_variant WHERE locate('%3D', hgvsp) > 0 OR locate('%3D', aa_change) > 0;
+--   SELECT count(*) FROM snv__staging_variant
+--   WHERE locate('%3D', hgvsp) > 0 OR locate('%3D', hgvsc) > 0 OR locate('%3D', aa_change) > 0 OR locate('%3D', dna_change) > 0;
 --
 -- Every {tenant}_tenant database, after the forced re-annotation:
 --
---   SELECT count(*) FROM snv__variant WHERE locate('%3D', hgvsp) > 0 OR locate('%3D', aa_change) > 0;
---   SELECT count(*) FROM snv__variant_partitioned WHERE locate('%3D', hgvsp) > 0 OR locate('%3D', aa_change) > 0;
+--   SELECT count(*) FROM snv__variant
+--   WHERE locate('%3D', hgvsp) > 0 OR locate('%3D', hgvsc) > 0 OR locate('%3D', aa_change) > 0 OR locate('%3D', dna_change) > 0;
+--   SELECT count(*) FROM snv__variant_partitioned
+--   WHERE locate('%3D', hgvsp) > 0 OR locate('%3D', hgvsc) > 0 OR locate('%3D', aa_change) > 0 OR locate('%3D', dna_change) > 0;

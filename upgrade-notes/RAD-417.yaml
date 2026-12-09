@@ -12,7 +12,7 @@ actions:
     do: >-
       Decode the %3D escape in the protein and DNA changes already loaded. Run the migration file once, in the base
       database only. It corrects snv__consequence and snv__staging_variant; re-running it is harmless. The Iceberg
-      tables keep the escape: it comes back only if a task loaded before this release is imported again.
+      tables keep the escape, but no import reads it again: an import re-extracts its tasks from their VCFs first.
     refs:
       - radiant/dags/sql/radiant/migrations/RAD-417_unescape_hgvs.sql
     check: The base database post-checks of the migration file return 0.
