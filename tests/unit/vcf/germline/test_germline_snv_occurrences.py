@@ -53,6 +53,12 @@ def test_one_sample():
     assert occ is not None
 
 
+def test_quality_keeps_its_decimals():
+    v = variant("test_occurrence_one_sample.vcf")
+    occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common)[1]
+    assert occ["quality"] == pytest.approx(44.64)
+
+
 def test_homozygous():
     v = variant("test_occurrence_zygosity.vcf")
     occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common).get(1, None)

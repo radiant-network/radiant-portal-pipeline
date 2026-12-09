@@ -189,7 +189,7 @@ def process_occurrence(
         "length": end - start,
         "name": record.ID,
         "vcf_id": record.ID,
-        "quality": int(record.QUAL) if record.QUAL is not None else None,
+        "quality": float(record.QUAL) if record.QUAL is not None else None,
         "filter": record.FILTER or "PASS",
         "reflen": rlen,
         "svlen": record.INFO.get("SVLEN", None),

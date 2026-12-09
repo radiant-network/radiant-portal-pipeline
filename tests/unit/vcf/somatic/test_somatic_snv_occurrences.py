@@ -259,6 +259,7 @@ def test_tenant_code_is_set_from_tumor_experiment(experiments, common):
     [
         (50.0, 50),
         (0.0, 0),
+        (29.97, 29.97),
         (None, None),
     ],
 )

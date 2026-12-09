@@ -225,6 +225,19 @@ def test_filter_is_the_records_without_an_ft_header(tmp_path):
     assert row["filter"] == "cnvLength;cnvQual"
 
 
+def test_quality_keeps_its_decimals(tmp_path):
+    vcf_path = tmp_path / "qual.vcf"
+    vcf_path.write_text(
+        _FT_HEADER
+        + "chr2\t129792123\tDRAGEN:LOSS:chr2:129792124-129801200\tN\t<DEL>\t29.97\tPASS\tEND=129801200\t"
+        + "GT:CN:FT\t0/1:1:PASS\t0/1:1:PASS\n"
+    )
+    record = next(VCF(str(vcf_path)))
+
+    row = process_slivar_occurrence(record, 1, 11, "test", 9701, "KID", 0, mother_idx=1, father_idx=None)
+    assert row["quality"] == pytest.approx(29.97)
+
+
 def test_missing_parent_values_are_null(trio_rows):
     """A `./.` parent with empty FORMAT values: calls kept as no-call, every number NULL, never INT32 min."""
     row = trio_rows["DRAGEN:GAIN:chr1:50001-60000"]
