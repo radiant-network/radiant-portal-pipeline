@@ -1,0 +1,9 @@
+hgnc_id	status	withdrawn_symbol	merged_into_hgnc_ids	merged_into_symbols
+HGNC:10458	Merged/Split	RSC1A1	["HGNC:24578"]	["DDI2"]
+HGNC:49667	Entry Withdrawn	ABALON	[]	[]
+HGNC:1871	Merged/Split	CFAG	["HGNC:10498","HGNC:10499"]	["S100A8","S100A9"]
+HGNC:50662	Merged/Split	FOXF2-DT	["HGNC:50670"]	["FOXF2-AS1"]
+HGNC:99001	Merged/Split	WDPRESENT	["HGNC:31038"]	["MYH16"]
+HGNC:99002	Merged/Split	WDGONE	["HGNC:99999"]	["NOTPRESENT"]
+HGNC:99003	Merged/Split	WDCHAIN	["HGNC:99004"]	["WDMID"]
+HGNC:99004	Merged/Split	WDMID	["HGNC:31038"]	["MYH16"]

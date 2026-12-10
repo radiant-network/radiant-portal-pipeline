@@ -196,3 +196,8 @@
      mirrors facets.go and frontend i18n — keep in sync #}
   {{ return(['1', '2', '3', 'Other']) }}
 {% endmacro %}
+
+{% macro dict_hgnc_gene_lookup_id_type() %}
+  {# Not a portal facet: the id types hgnc_gene_lookup_insert.sql writes. #}
+  {{ return(['ensembl', 'entrez', 'symbol', 'hgnc']) }}
+{% endmacro %}

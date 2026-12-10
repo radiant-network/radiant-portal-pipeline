@@ -163,6 +163,13 @@ def test_hpo_gene_panel_reads_the_upstream_column_names():
         assert column not in sql
 
 
+def test_hgnc_gene_lookup_reads_each_contract_table_once():
+    """The three sources are shared through CTEs: a second read of one is a second scan of the table."""
+    sql = _statement(_render(_OPEN_DATA_SQL / "hgnc_gene_lookup_insert.sql"))
+    for table in ("hgnc_v1", "hgnc_withdrawn_v1", "hgnc_xref_v1"):
+        assert len(re.findall(rf"\.{table} VERSION AS OF", sql)) == 1, table
+
+
 _EXON_LEGACY_ONLY_COLUMNS = ("phase", "alias", "description", "external_name", "logic_name")
 
 

@@ -91,6 +91,7 @@ with DAG(
         "ensembl_gene",
         "ensembl_exon_by_gene",
         "gene_reference_transcript",
+        "hgnc_gene_lookup",
         "cytoband",
         "orphanet_gene_panel",
         "ddd_gene_panel",
