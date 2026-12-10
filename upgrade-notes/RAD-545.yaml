@@ -1,8 +1,8 @@
 actions:
   - when: before
     do: >-
-      Pause radiant-import-open-data and radiant-reannotate-open-data. Keep them paused until the new columns are
-      filled: the old gnomAD insert fails against the migrated table, and the new one against an unmigrated table.
+      Pause radiant-import-open-data and radiant-reannotate-open-data. Keep them paused until the deploy is done: the
+      old gnomAD insert fails against the migrated table.
     preconditions:
       - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
     refs:
@@ -23,10 +23,10 @@ actions:
       faf95_max and faf95_max_gen_anc after hom.
   - when: after
     do: >-
-      Fill the new columns, then unpause radiant-import-open-data and radiant-reannotate-open-data. Trigger
-      radiant-import-open-data with force_import true. It re-imports every open-data source, not only gnomAD, so it
-      takes as long as a full open-data import. Without force_import, gnomad_joint waits for the next OpenDataLake
-      publish of gnomAD.
+      Unpause radiant-import-open-data and radiant-reannotate-open-data, then trigger radiant-import-open-data with
+      force_import true. It fills the new columns. It re-imports every open-data source, not only gnomAD, so it takes
+      as long as a full open-data import. Without force_import, gnomad_joint waits for the next OpenDataLake publish
+      of gnomAD.
     preconditions:
       - >-
         RADIANT_OPEN_DATA_REF reads a gnomad_joint_v1 release of contract 1.1 or later (latest does), or the gnomAD
