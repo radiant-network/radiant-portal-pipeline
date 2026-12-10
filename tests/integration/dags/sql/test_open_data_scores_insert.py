@@ -1,8 +1,9 @@
-"""dbnsfp_insert.sql and gnomad_constraint_insert.sql copy the scores of their contract tables unchanged.
+"""dbnsfp_insert.sql, gnomad_constraint_insert.sql and gnomad_insert.sql copy the values of their contract tables
+unchanged.
 
-Both inserts are positional, so each test compares the new columns with the source columns they come from: a
-column out of place gives another score. The tables are test-local copies (the init DDL rendered under other
-names), so the shared dbnsfp and gnomad_constraint stay untouched.
+The inserts are positional, so each test compares the new columns with the source columns they come from: a
+column out of place gives another value. The tables are test-local copies (the init DDL rendered under other
+names), so the shared dbnsfp, gnomad_constraint and gnomad_joint stay untouched.
 """
 
 import os
@@ -22,17 +23,18 @@ def local_mapping(starrocks_session, open_data_iceberg_tables, radiant_mapping):
         **radiant_mapping,
         "starrocks_dbnsfp": f"{database_name}.test_dbnsfp_{suffix}",
         "starrocks_gnomad_constraint": f"{database_name}.test_gnomad_constraint_{suffix}",
+        "starrocks_gnomad_joint": f"{database_name}.test_gnomad_joint_{suffix}",
     }
     _create_table(starrocks_session, "radiant", "variant_lookup", mapping, truncate=False)
     with starrocks_session.cursor() as cursor:
-        for table in ("iceberg_dbnsfp", "iceberg_gnomad_constraint"):
+        for table in ("iceberg_dbnsfp", "iceberg_gnomad_constraint", "iceberg_gnomad_joint"):
             # The mapping value carries the ref clause, which REFRESH does not take.
             cursor.execute(f"REFRESH EXTERNAL TABLE {mapping[table].split(' VERSION AS OF ')[0]}")
 
     yield mapping
 
     with starrocks_session.cursor() as cursor:
-        for table in ("starrocks_dbnsfp", "starrocks_gnomad_constraint"):
+        for table in ("starrocks_dbnsfp", "starrocks_gnomad_constraint", "starrocks_gnomad_joint"):
             cursor.execute(f"DROP TABLE IF EXISTS {mapping[table]} FORCE")
 
 
@@ -87,3 +89,29 @@ def test_gnomad_constraint_copies_cds_length_and_mis_z(starrocks_session, local_
     assert source
     assert len(target) == len(source)
     assert {row[0]: row[1:] for row in target} == {row[0]: row[1:] for row in source}
+
+
+def _nulls_first(row):
+    return tuple((value is not None, value if value is not None else 0) for value in row)
+
+
+def test_gnomad_joint_copies_grpmax_and_faf95(starrocks_session, local_mapping):
+    _insert(starrocks_session, local_mapping, "gnomad")
+
+    source = _fetch(
+        starrocks_session,
+        "SELECT af_joint, ac_joint, an_joint, hom_joint, grpmax_joint, af_grpmax_joint, an_grpmax_joint, "
+        f"faf95_max_joint, faf95_max_gen_anc_joint FROM {local_mapping['iceberg_gnomad_joint']} t",
+    )
+    target = _fetch(
+        starrocks_session,
+        "SELECT af, ac, an, hom, grpmax, af_grpmax, an_grpmax, faf95_max, faf95_max_gen_anc "
+        f"FROM {local_mapping['starrocks_gnomad_joint']}",
+    )
+
+    assert source
+    assert sorted(target, key=_nulls_first) == sorted(source, key=_nulls_first)
+    # Rows with AC = 0 have no grpmax and no FAF, and rows with AC = 1 a grpmax and no FAF: both are kept.
+    assert any(row[1] == 0 and row[4:] == (None,) * 5 for row in target)
+    assert any(row[4] is not None and row[7] is None for row in target)
+    assert any(None not in row for row in target)
