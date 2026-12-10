@@ -1,18 +1,20 @@
 actions:
-  - when: after
+  - when: before
     do: >-
-      Pause radiant-reannotate-open-data. Keep it paused until the new columns are filled: until the ALTER below,
-      the gnomAD insert of radiant-import-open-data, which it triggers, fails against the unmigrated table.
+      Pause radiant-import-open-data and radiant-reannotate-open-data. Keep them paused until the new columns are
+      filled: the old gnomAD insert fails against the migrated table, and the new one against an unmigrated table.
     preconditions:
-      - No import is running (radiant-import-open-data, radiant-reannotate-open-data).
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
     refs:
+      - radiant-import-open-data
       - radiant-reannotate-open-data
-    check: radiant-reannotate-open-data shows as paused.
-  - when: after
+    check: radiant-import-open-data and radiant-reannotate-open-data show as paused.
+  - when: before
     do: >-
       Add the gnomAD grpmax and FAF95 max columns to gnomad_joint. Run the ALTER of the migration file in the base
-      database, until FINISHED. New deployments must not run it.
+      database, right before the deploy, until FINISHED. New deployments must not run it.
     preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
       - The RAD-618 migration has run, so the table is named gnomad_joint.
     refs:
       - radiant/dags/sql/radiant/migrations/RAD-545_gnomad_joint_add_grpmax_faf95.sql
@@ -21,9 +23,10 @@ actions:
       faf95_max and faf95_max_gen_anc after hom.
   - when: after
     do: >-
-      Fill the new columns, then unpause radiant-reannotate-open-data. Trigger radiant-import-open-data with
-      force_import true. It re-imports every open-data source, not only gnomAD, so it takes as long as a full
-      open-data import. Without force_import, gnomad_joint waits for the next OpenDataLake publish of gnomAD.
+      Fill the new columns, then unpause radiant-import-open-data and radiant-reannotate-open-data. Trigger
+      radiant-import-open-data with force_import true. It re-imports every open-data source, not only gnomAD, so it
+      takes as long as a full open-data import. Without force_import, gnomad_joint waits for the next OpenDataLake
+      publish of gnomAD.
     preconditions:
       - >-
         RADIANT_OPEN_DATA_REF reads a gnomad_joint_v1 release of contract 1.1 or later (latest does), or the gnomAD
@@ -32,5 +35,5 @@ actions:
       - radiant-import-open-data
       - radiant-reannotate-open-data
     check: >-
-      gnomad_joint has rows with a non-null af_grpmax and a non-null faf95_max, and radiant-reannotate-open-data is
-      unpaused.
+      gnomad_joint has rows with a non-null af_grpmax and a non-null faf95_max, and radiant-import-open-data and
+      radiant-reannotate-open-data are unpaused.

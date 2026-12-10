@@ -1,9 +1,10 @@
 -- The gnomAD grpmax (group with the highest frequency, its AF and AN) and FAF95 max (with its genetic ancestry).
 --
--- Run manually, ONCE, in the base database (gnomad_joint is a shared open-data table), after the new DAGs are
--- deployed, with radiant-reannotate-open-data paused: gnomad_insert.sql is a positional INSERT with no target
--- column list, so the new one fails against an unmigrated table. The columns are appended last for the same
--- reason: the table must end up in exactly the order of init/gnomad_create_table.sql.
+-- Run manually, ONCE, in the base database (gnomad_joint is a shared open-data table), right before the deploy,
+-- with radiant-import-open-data and radiant-reannotate-open-data paused until the new columns are filled:
+-- gnomad_insert.sql is a positional INSERT with no target column list, so the old one fails against the migrated
+-- table and the new one against an unmigrated table. The columns are appended last for the same reason: the table
+-- must end up in exactly the order of init/gnomad_create_table.sql.
 --
 -- Needs the table name gnomad_joint: run it after RAD-618_gnomad_unversioned_names.sql.
 --
