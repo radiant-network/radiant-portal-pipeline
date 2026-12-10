@@ -527,6 +527,18 @@ def test_cds_position_of_unknown_shape_is_counted_and_loaded_as_null():
     assert invalid == Counter({"abc": 2})
 
 
+def test_hgvs_values_are_unescaped():
+    record = SimpleNamespace(
+        INFO={"CSQ": "synonymous_variant|ENSP00000000001.1:p.Ser81%3D|ENST00000000001.1:c.243C>T"}
+    )
+
+    _, consequences = process_consequence(record, {"consequence": 0, "hgvsp": 1, "hgvsc": 2}, common)
+
+    assert consequences[0]["hgvsp"] == "ENSP00000000001.1:p.Ser81="
+    assert consequences[0]["aa_change"] == "p.Ser81="
+    assert consequences[0]["dna_change"] == "c.243C>T"
+
+
 def test_cds_position_of_unknown_shape_does_not_need_a_counter():
     record = _csq_record("abc")
 

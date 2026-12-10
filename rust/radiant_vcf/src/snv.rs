@@ -664,10 +664,10 @@ impl VariantCols {
                 self.is_mane_plus.append_value(p.is_mane_plus);
                 self.is_canonical.append_value(p.is_canonical);
                 self.hgvsg.append_option(p.hgvsg);
-                self.hgvsc.append_option(p.hgvsc);
-                self.hgvsp.append_option(p.hgvsp);
-                self.dna_change.append_option(p.dna_change);
-                self.aa_change.append_option(p.aa_change);
+                self.hgvsc.append_option(p.hgvsc.as_deref());
+                self.hgvsp.append_option(p.hgvsp.as_deref());
+                self.dna_change.append_option(p.dna_change.as_deref());
+                self.aa_change.append_option(p.aa_change.as_deref());
                 self.transcript_id.append_option(p.transcript_id);
                 self.pick_source.append_option(p.source);
             }
@@ -787,8 +787,8 @@ impl ConsequenceCols {
         self.common.append(task_id, c);
         self.variant_class.append_option(q.variant_class);
         self.hgvsg.append_option(q.hgvsg);
-        self.hgvsp.append_option(q.hgvsp);
-        self.hgvsc.append_option(q.hgvsc);
+        self.hgvsp.append_option(q.hgvsp.as_deref());
+        self.hgvsc.append_option(q.hgvsc.as_deref());
         self.symbol.append_option(q.symbol);
         self.transcript_id.append_option(q.transcript_id);
         self.source.append_option(q.source);
@@ -816,8 +816,8 @@ impl ConsequenceCols {
         self.is_mane_plus.append_value(q.is_mane_plus);
         self.is_picked.append_value(q.is_picked);
         self.is_canonical.append_value(q.is_canonical);
-        self.aa_change.append_option(q.aa_change);
-        self.dna_change.append_option(q.dna_change);
+        self.aa_change.append_option(q.aa_change.as_deref());
+        self.dna_change.append_option(q.dna_change.as_deref());
         self.impact_score.append_value(q.impact_score);
         self.mane_pair_transcript_id.append_option(q.mane_pair_transcript_id);
         self.transcript_version.append_option(q.transcript_version);
