@@ -1,0 +1,18 @@
+actions:
+  - when: before
+    do: >-
+      Deploy the vep-rs JSON cache and the snv-post-processing 5f4bf80 config with this release. Convert the merged 114
+      GRCh38 VEP cache with scripts/build_vep_rs_cache.sh of snv-post-processing and put it in the reference bucket under
+      annotation/vep_rs/homo_sapiens_merged/114_GRCh38. In the nextflow-snv-params ConfigMap, set annotation_method to
+      vep_rs and vep_rs_cache to the folder that holds homo_sapiens_merged, and add the VEP_RS pod settings to
+      nextflow-snv-cfg. The launcher image of this release runs 5f4bf80, which annotates with vep-rs in place of Ensembl
+      VEP when annotation_method is vep_rs, under the same output names.
+    preconditions:
+      - No radiant-nextflow-snv-postprocessing or radiant-nextflow-somatic-snv-annotation run is in progress.
+    refs:
+      - Dockerfile.nextflow.launcher
+      - radiant/tasks/nextflow/batch.py
+      - snv-post-processing scripts/build_vep_rs_cache.sh
+    check: >-
+      The next germline SNV post-processing run has a VEP_RS task per family and no ENSEMBLVEP_VEP task, and its
+      annotation task is registered with pipeline_version 5f4bf80.
