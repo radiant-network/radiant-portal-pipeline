@@ -534,10 +534,10 @@ impl GermlineReader {
             let total = g.depth(idx);
             let freq = g.alt_freq(idx);
             let dp_v = dp.as_ref().map_or(0, |v| v[idx]);
-            let gq_v = gq.as_ref().map_or(0, |v| v[idx]);
+            let gq_v = gq.as_ref().map_or(-1, |v| v[idx]);
             occs.push(Occ {
                 dp: (dp_v > 0).then_some(dp_v),
-                gq: (gq_v > 0).then_some(gq_v),
+                gq: (gq_v >= 0).then_some(gq_v),
                 has_alt: calls.contains(&1),
                 calls,
                 zygosity,

@@ -181,7 +181,7 @@ def process_occurrence(
 
     for idx, exp in enumerate(ped.experiments):
         dp = dp_arr[idx][0] if dp_arr is not None else 0
-        gq = gq_arr[idx][0] if gq_arr is not None else 0
+        gq = gq_arr[idx][0] if gq_arr is not None else -1
         sample_ad_ref = gt_ref_depths[idx]
         sample_ad_alt = gt_alt_depths[idx]
         ad_ref = sample_ad_ref if sample_ad_ref > 0 else None
@@ -206,7 +206,7 @@ def process_occurrence(
             "alternate": common.alternate,
             "aliquot": exp.aliquot,
             "dp": dp if dp > 0 else None,
-            "gq": gq if gq > 0 else None,
+            "gq": gq if gq >= 0 else None,
             "calls": calls,
             "has_alt": has_alt,
             "quality": quality,

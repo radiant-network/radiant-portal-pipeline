@@ -107,6 +107,13 @@ def test_filter_defined():
     assert occ is not None
 
 
+@pytest.mark.parametrize("index, expected", [(1, 0), (2, None), (3, None), (4, 42)])
+def test_gq(index, expected):
+    v = variant("test_occurrence_gq.vcf", index)
+    occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common)[1]
+    assert occ["gq"] == expected
+
+
 def test_multi_sample():
     multi_sample_task = RadiantGermlineAnnotationTask(
         task_id=1,
