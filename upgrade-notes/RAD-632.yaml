@@ -1,0 +1,17 @@
+actions:
+  - when: before
+    do: >-
+      Deploy the snv-post-processing 3c8a4c8 config with this release. Add the BCFTOOLS_MERGE_GVCFS and
+      BCFTOOLS_ANNOTATE_RESTORE_PLOIDY sizing to the nextflow.config of the nextflow-snv-cfg ConfigMap, and set
+      genotyping_method to bcftools_merge in the params.json of nextflow-snv-params. The launcher image of this release
+      runs 3c8a4c8 (BIOINFO-265), which keeps the DRAGEN genotypes and filters instead of re-genotyping with GATK, and
+      keeps haploid genotypes on male non-PAR X and Y. Runs started on the previous revision cannot be resumed: restart
+      them.
+    preconditions:
+      - No radiant-nextflow-snv-postprocessing or radiant-nextflow-somatic-snv-annotation run is in progress.
+    refs:
+      - Dockerfile.nextflow.launcher
+      - radiant/tasks/nextflow/batch.py
+    check: >-
+      The next germline SNV post-processing run has one BCFTOOLS_MERGE_GVCFS task per family and no GATK task, and its
+      annotation task is registered with pipeline_version 3c8a4c8.
