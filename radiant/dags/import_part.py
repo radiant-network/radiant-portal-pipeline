@@ -27,10 +27,10 @@ from radiant.tasks.starrocks.operator import (
 )
 from radiant.tasks.vcf.experiment import (
     ALIGNMENT_GERMLINE_VARIANT_CALLING_TASK,
+    ALIGNMENT_SOMATIC_VARIANT_CALLING_TASK,
     RADIANT_GERMLINE_ANNOTATION_TASK,
     RADIANT_GERMLINE_CNV_ANNOTATION_TASK,
     RADIANT_SOMATIC_ANNOTATION_TASK,
-    TUMOR_ONLY_VARIANT_CALLING_TASK,
     build_task_from_rows,
 )
 
@@ -93,6 +93,14 @@ dag_params = {
     "part": Param(
         default=None,
         description="Integer that represents the part that need to be processed.",
+    ),
+    # Forwarded to radiant-import-snv-vcf with the rest of the run conf (prepare_config).
+    "snv_engine": Param(
+        default=None,
+        type=["null", "string"],
+        enum=[None, "python", "rust"],
+        description="SNV extraction engine of this run: python or rust. Empty: the RADIANT_SNV_ENGINE of the Airflow "
+        "environment, else python.",
     ),
 }
 
@@ -337,9 +345,8 @@ def import_part():
             trigger_rule=TriggerRule.NONE_FAILED,  # If we have germline only, we don't want to skip somatic
         )
         def sanity_check_somatic_cnvs(tasks: Any) -> Any:
-            # No `not deleted` clause, unlike the SNV checks: a part holding only deleted tumor-only tasks
-            # must still run the swap, because that is what purges their rows from the partition.
-            has_somatic_cnv = any(t.get("task_type") == TUMOR_ONLY_VARIANT_CALLING_TASK for t in tasks)
+            # Deleted tasks count, as in sanity_check_any_snv.
+            has_somatic_cnv = any(t.get("task_type") == ALIGNMENT_SOMATIC_VARIANT_CALLING_TASK for t in tasks)
             return has_somatic_cnv
 
         # max_active_tis_per_dagrun=1: process tenants one at a time within a dagrun
@@ -473,10 +480,10 @@ def import_part():
         trigger_rule=TriggerRule.NONE_FAILED,
     )
     def sanity_check_any_snv(tasks: Any) -> Any:
+        # Deleted tasks count: the swaps are what purge their rows, and their staging rows are deleted at the end
+        # of the run, so a skipped swap leaves the rows for ever.
         has_delta_snv = any(
-            t.get("task_type") in (RADIANT_GERMLINE_ANNOTATION_TASK, RADIANT_SOMATIC_ANNOTATION_TASK)
-            and not t.get("deleted")
-            for t in tasks
+            t.get("task_type") in (RADIANT_GERMLINE_ANNOTATION_TASK, RADIANT_SOMATIC_ANNOTATION_TASK) for t in tasks
         )
         return has_delta_snv
 
@@ -557,9 +564,8 @@ def import_part():
             ignore_downstream_trigger_rules=False,
         )
         def sanity_check_delta_germline_snv(tasks: Any) -> Any:
-            has_delta_snv = any(
-                t.get("task_type") == RADIANT_GERMLINE_ANNOTATION_TASK and not t.get("deleted") for t in tasks
-            )
+            # Deleted tasks count, as in sanity_check_any_snv.
+            has_delta_snv = any(t.get("task_type") == RADIANT_GERMLINE_ANNOTATION_TASK for t in tasks)
             return has_delta_snv
 
         insert_germline_snv_occurrences = RadiantStarRocksPartitionSwapOperator.partial(
@@ -615,9 +621,8 @@ def import_part():
             trigger_rule=TriggerRule.NONE_FAILED,  # If we have germline only, we don't want to skip somatic
         )
         def sanity_check_delta_somatic_snv(tasks: Any) -> Any:
-            has_delta_snv = any(
-                t.get("task_type") == RADIANT_SOMATIC_ANNOTATION_TASK and not t.get("deleted") for t in tasks
-            )
+            # Deleted tasks count, as in sanity_check_any_snv.
+            has_delta_snv = any(t.get("task_type") == RADIANT_SOMATIC_ANNOTATION_TASK for t in tasks)
             return has_delta_snv
 
         insert_somatic_snv_occurrences = RadiantStarRocksPartitionSwapOperator.partial(

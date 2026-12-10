@@ -2,9 +2,9 @@
 
 Runs the Ferlab [cnv-post-processing](https://github.com/Ferlab-Ste-Justine/cnv-post-processing)
 pipeline on qlin-eks over germline CNV VCFs: per-sample normalization and truvari
-collapse, family merge and cohort collapse, depth-based genotype refinement (mosdepth,
-when CRAMs are given), VEP annotation, Exomiser prioritization and slivar
-mode-of-inheritance classification.
+collapse, family merge and cohort collapse, genotype fill from each sample's own DRAGEN
+segments, VEP annotation, Exomiser prioritization and slivar mode-of-inheritance
+classification.
 
 One Airflow task launches a Nextflow **driver** pod in the `nextflow` namespace. The
 driver spawns one worker pod per pipeline process itself, through Nextflow's
@@ -28,7 +28,7 @@ auto-exported back.
 
 Everything else — `reference_fasta`, the VEP cache (`vep_cache`, `vep_cache_version`,
 `vep_genome`, `vep_annotation`), the Exomiser data (`exomiser_data_dir`,
-`exomiser_data_version`, `exomiser_genome`), `exomiser_start_from_vep` — is run-invariant
+`exomiser_data_version`, `exomiser_genome`) — is run-invariant
 and lives in the `nextflow-cnv-params` ConfigMap, alongside `nextflow-cnv-cfg` for the
 executor and per-process resources. Both are owned by the kustomization in
 `qlin-qa-infra/kubernetes-manifests/apps/nextflow/`.
@@ -137,7 +137,7 @@ Failure modes specific to this pipeline:
   `caller=DRAGEN`; use `DRAGEN_JOINT`, which strips `INFO/SVLEN`.
 - **An image cannot be pulled.** The pipeline pins `quay.io/biocontainers/*`,
   `docker.io/brentp/slivar`, `docker.io/ensemblorg/ensembl-vep` and
-  `registry.hub.docker.com/ferlabcrsj/exomiser`. Override the container in
+  `docker.io/exomiser/exomiser-cli`. Override the container in
   `nextflow-cnv-cfg` if a registry is not reachable from the cluster.
 - **Config parse dies on an unknown `params.*` attribute.** A `withName:` block in
   `nextflow-cnv-cfg` references a param that `nextflow-cnv-params` does not declare.

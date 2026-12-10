@@ -10,7 +10,8 @@ for variant filtering when the call returns.
 
 - A panel of the tenant with the same code (any case), for example a panel of the analysis catalog
   (prescriptions), keeps its name and settings and gets the genes of the file.
-- A new code creates an uploaded panel. Its name is its code.
+- A new code creates an uploaded panel, named by its code until its English and French names are entered in
+  the portal database.
 
 A panel of the tenant that is not in the file loses all its genes. If an earlier upload created
 it, it is removed. Sending the same file again gives the same result, so a re-run or a retry is
@@ -53,7 +54,7 @@ The portal owns the format; the DAG does not read the file.
 | **Rows** | One row per gene. Each row has the same number of columns as the header |
 | **symbol** | The gene symbol, or its Ensembl gene ID. Unique in the file (any case) |
 | **panels** | The comma-separated codes of the panels the gene is in. A code has 1 to 50 characters: letters, digits, \_ and -, and starts with a letter or a digit |
-| **Filter value** | The panel name: the code for a new panel, the existing name for a catalog panel |
+| **Filter value** | The panel code. The portal shows the panel's name: its code for a new panel, until a name is entered |
 
 A symbol is looked up as a gene name first, then as an Ensembl gene ID. A symbol with more than one
 Ensembl gene adds all of them.

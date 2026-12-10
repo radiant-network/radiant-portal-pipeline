@@ -138,7 +138,8 @@ def test_gnomad_reads_the_joint_callset_columns():
 
 def test_gnomad_constraint_reads_the_v4_columns_on_the_contract_and_the_v2_columns_held_back():
     """`gnomad_constraint_v1` is built from gnomAD v4.1.2 (`lof.pLI` -> `lof_pLI`, `lof.oe_ci.upper` ->
-    `lof_oe_ci_upper`). The pre-contract table is v2.1.1, which names the same values `pLI` and `oe_lof_upper`."""
+    `lof_oe_ci_upper`). The pre-contract table is v2.1.1, which names the same values `pLI` and `oe_lof_upper`,
+    and leaves `cds_length` and `mis_z` NULL."""
     path = _OPEN_DATA_SQL / "gnomad_constraint_insert.sql"
     sql = _statement(_render(path))
     assert "gnomad_constraint_v1" in sql
@@ -151,7 +152,9 @@ def test_gnomad_constraint_reads_the_v4_columns_on_the_contract_and_the_v2_colum
     assert "gnomad_constraint_v_2_1_1" in sql
     assert "t.pLI as pli" in sql
     assert "t.oe_lof_upper as loeuf" in sql
-    assert not re.search(r"\bt\.lof_", sql)
+    assert "CAST(NULL AS BIGINT) as cds_length" in sql
+    assert "CAST(NULL AS FLOAT) as mis_z" in sql
+    assert not re.search(r"\bt\.(lof_|cds_length|mis_z)", sql)
 
 
 def test_hpo_gene_panel_reads_the_upstream_column_names():
@@ -168,6 +171,15 @@ def test_hgnc_gene_lookup_reads_each_contract_table_once():
     sql = _statement(_render(_OPEN_DATA_SQL / "hgnc_gene_lookup_insert.sql"))
     for table in ("hgnc_v1", "hgnc_withdrawn_v1", "hgnc_xref_v1"):
         assert len(re.findall(rf"\.{table} VERSION AS OF", sql)) == 1, table
+
+
+def test_hpo_term_reads_parents_and_alt_ids_from_the_contract_only():
+    path = _OPEN_DATA_SQL / "hpo_term_insert.sql"
+    assert "coalesce(parents, []), coalesce(alt_ids, [])" in _statement(_render(path))
+
+    held_back = get_radiant_mapping({**_CONF, "RADIANT_OPEN_DATA_USE_LEGACY_TABLES": "hpo_term"})
+    sql = _statement(jinja2.Template(path.read_text()).render(mapping=held_back))
+    assert not re.search(r"\b(parents|alt_ids)\b", sql.split("SELECT", 1)[1])
 
 
 _EXON_LEGACY_ONLY_COLUMNS = ("phase", "alias", "description", "external_name", "logic_name")

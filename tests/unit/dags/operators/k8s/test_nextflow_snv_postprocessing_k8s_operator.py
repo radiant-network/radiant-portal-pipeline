@@ -103,6 +103,17 @@ def test_driver_script_is_jinja_safe():
     assert "-resume" in script
 
 
+def test_driver_runs_the_pipeline_from_the_shared_filesystem():
+    """`slivar_js` defaults to `${projectDir}/assets/slivar-functions.js`. Run from the image
+    path, the slivar container, which mounts only the workspace, cannot open it."""
+    (script,) = _build({}).arguments
+    assert 'PROJECT="${NXF_WORKSPACE}/pipelines/snv-post-processing-${REV}"' in script
+    assert 'nextflow run "$PROJECT"' in script
+    assert 'nextflow run "${NXF_HOME}' not in script
+    assert "cnv-post-processing" not in script
+    assert "quality-control-pipeline" not in script
+
+
 def _cleanup(env: dict):
     with patch.dict(os.environ, env, clear=True):
         return NextflowPostprocessing.get_cleanup_work(run_tag="manual__2026-08-20T14-30-00-00-00")

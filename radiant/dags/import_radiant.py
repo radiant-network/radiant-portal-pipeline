@@ -1,39 +1,48 @@
 import datetime
 import logging
-from collections.abc import Sequence
 from typing import Any
 
 from airflow.decorators import dag, task
+from airflow.models.param import Param
 from airflow.operators.empty import EmptyOperator
 from airflow.operators.trigger_dagrun import TriggerDagRunOperator
 from airflow.utils.state import DagRunState
 from airflow.utils.task_group import TaskGroup
 
-from radiant.dags import DEFAULT_ARGS, NAMESPACE
+from radiant.dags import DEFAULT_ARGS, EXCLUDED_TENANTS_ENV, NAMESPACE, excluded_tenants_from_env
+from radiant.dags.pipeline_decision import list_processing, set_processing
 from radiant.tasks.locking import STALE_LOCK_MAX_AGE
-from radiant.tasks.starrocks.operator import RadiantStarRocksOperator, SubmitTaskOptions
+from radiant.tasks.nextflow.paths import sanitize_run_tag
+from radiant.tasks.starrocks.operator import RadiantStarRocksOperator, SubmitTaskOptions, rows_output_processor
 
 logger = logging.getLogger(__name__)
 
 std_submit_task_opts = SubmitTaskOptions(max_query_timeout=3600, poll_interval=10)
 
+# The journal write is idempotent (an unchanged row is not written twice), so a retry is safe.
+JOURNAL_RETRIES = 2
+JOURNAL_RETRY_DELAY = datetime.timedelta(minutes=1)
 
-def experiment_delta_output_processor(results: list[Any], descriptions: list[Sequence[Sequence] | None]) -> list[Any]:
-    from radiant.tasks.starrocks.partition import SequencingDeltaInput
-
-    column_names = [desc[0] for desc in descriptions[0]]
-    dict_rows = [dict(zip(column_names, row, strict=False)) for row in results[0]]
-    delta = [vars(SequencingDeltaInput(**row)) for row in dict_rows]
-    return [delta]
-
-
-def experiment_output_processor(results: list[Any], descriptions: list[Sequence[Sequence] | None]) -> list[Any]:
-    from radiant.tasks.starrocks.partition import SequencingDeltaOutput
-
-    column_names = [desc[0] for desc in descriptions[0]]
-    dict_rows = [dict(zip(column_names, row, strict=False)) for row in results[0]]
-    delta = [vars(SequencingDeltaOutput(**row)) for row in dict_rows]
-    return [delta]
+# Handed on to `radiant-case-release`, which moves the statuses and emails: the import itself loads every tenant.
+dag_params = {
+    "excluded_tenants": Param(
+        excluded_tenants_from_env(),
+        type="array",
+        items={"type": "string"},
+        title="Excluded tenants",
+        description=(
+            "Tenants whose case statuses are left alone (`processing` here, `in_progress` in radiant-case-release)."
+            " The import still loads them. Defaults to "
+            f"${EXCLUDED_TENANTS_ENV}; empty excludes none. The case scheduler passes its own."
+        ),
+    ),
+    "notify": Param(
+        True,
+        type="boolean",
+        title="Notify the laboratories",
+        description="Passed to radiant-case-release: email the laboratories of the cases it moves or finds ready.",
+    ),
+}
 
 
 @dag(
@@ -44,33 +53,64 @@ def experiment_output_processor(results: list[Any], descriptions: list[Sequence[
     tags=["radiant", "scheduled"],
     dag_display_name="Radiant - Scheduled Import",
     dag_id=f"{NAMESPACE}-import",
+    params=dag_params,
     render_template_as_native_obj=True,
     template_searchpath=["/opt/airflow/dags/radiant/dags/sql"],
+    user_defined_macros={"sanitize_run_tag": sanitize_run_tag},
 )
 def import_radiant():
     start = EmptyOperator(task_id="start", task_display_name="[Start]")
 
-    with TaskGroup(group_id="partitioner_group") as tg_partition_group:
-        fetch_sequencing_experiment_delta = RadiantStarRocksOperator(
-            task_id="fetch_sequencing_experiment_delta",
-            sql="SELECT * FROM {{ mapping.starrocks_staging_sequencing_experiment_delta }}",
-            task_display_name="[StarRocks] Get Sequencing Experiment Delta",
-            output_processor=experiment_delta_output_processor,
-            do_xcom_push=True,
-        )
+    fetch_import_facts = RadiantStarRocksOperator(
+        task_id="fetch_import_facts",
+        sql="./sql/clinical/import_facts_select.sql",
+        task_display_name="[StarRocks] Facts of the import candidates",
+        output_processor=rows_output_processor,
+        do_xcom_push=True,
+    )
 
-        @task.short_circuit(
-            task_id="assign_partitions",
-            task_display_name="[PyOp] Assign Partitions",
-            ignore_downstream_trigger_rules=False,
-        )
-        def assign_partitions(delta: Any) -> Any:
+    @task(task_id="decide_import", task_display_name="[PyOp] Decide the import")
+    def decide_import(fact_rows: Any) -> dict:
+        from collections import Counter
+
+        from airflow.sdk import get_current_context
+
+        from radiant.tasks.importing.resolve import decide, processing_batches
+
+        decision = decide(fact_rows)
+        logger.info("%d item(s) %s", len(decision.entries), dict(Counter(str(e.decision) for e in decision.entries)))
+        excluded_tenants = get_current_context()["params"]["excluded_tenants"]
+        return decision.model_dump(mode="json") | {
+            "processing": processing_batches(decision, fact_rows, excluded_tenants)
+        }
+
+    @task(task_id="journal_import", task_display_name="[PyOp] Journal the import decisions")
+    def journal_import(decided: dict) -> int:
+        """Writes the journal only: nothing waits for it."""
+        from airflow.sdk import get_current_context
+
+        from radiant.tasks.journal import Entry, record
+
+        context = get_current_context()
+        written = record([Entry(**e) for e in decided["entries"]], context["run_id"], context["dag_run"].conf)
+        logger.info("%d row(s) written", len(written))
+        return len(written)
+
+    decided = decide_import(fetch_import_facts.output)
+    journal_import(decided)
+    # Beside the load, not before it: a failed status move must not hold the data back.
+    set_processing.expand(batch=list_processing(decided))
+
+    with TaskGroup(group_id="partitioner_group") as tg_partition_group:
+
+        @task(task_id="assign_partitions", task_display_name="[PyOp] Assign Partitions")
+        def assign_partitions(decided: dict) -> Any:
             from radiant.tasks.starrocks.partition import SequencingExperimentPartitionAssigner
 
             assigner = SequencingExperimentPartitionAssigner()
-            return [row.__dict__ for row in assigner.assign_partitions(delta)]
+            return [row.__dict__ for row in assigner.assign_partitions(decided["new_rows"])]
 
-        assigned_partitions = assign_partitions(fetch_sequencing_experiment_delta.output)
+        assigned_partitions = assign_partitions(decided)
 
         @task(
             task_id="insert_sequencing_experiment",
@@ -88,6 +128,10 @@ def import_radiant():
             from radiant.dags import DAGS_DIR
             from radiant.tasks.data.radiant_tables import get_radiant_mapping
 
+            if not sequencing_experiment:
+                logger.info("No new sequencing experiment to insert.")
+                return
+
             context = get_current_context()
             dag_conf = context["dag_run"].conf or {}
             _path = os.path.join(DAGS_DIR.resolve(), "sql/radiant/sequencing_experiment_insert.sql")
@@ -104,31 +148,23 @@ def import_radiant():
 
         insert_new_sequencing_experiment(assigned_partitions)
 
-    updated_deleted_sequencing_experiment = RadiantStarRocksOperator(
-        task_id="update_sequencing_experiment_deleted",
+    flag_deleted_sequencing_experiment = RadiantStarRocksOperator(
+        task_id="flag_deleted_sequencing_experiment",
         sql="./sql/radiant/sequencing_experiment_update_deleted.sql",
-        task_display_name="[StarRocks] Flag sequencing experiment to delete",
-        trigger_rule="none_failed",
-    )
-
-    fetch_sequencing_experiment = RadiantStarRocksOperator(
-        task_id="fetch_sequencing_experiment",
-        sql="./sql/radiant/sequencing_experiment_select.sql",
-        task_display_name="[StarRocks] Fetch Sequencing Experiments to process",
-        output_processor=experiment_output_processor,
-        do_xcom_push=True,
-        trigger_rule="none_failed",
+        task_display_name="[StarRocks] Flag the sequencing experiments of deleted tasks",
+        parameters={
+            "task_ids": "{{ (ti.xcom_pull(task_ids='decide_import') or {}).get('deleted_task_ids') or [-1] }}"
+        },
     )
 
     @task.short_circuit(task_id="assign_priority", task_display_name="[PyOp] Compute Priority")
-    def assign_priority(sequencing_experiment_to_process: Any) -> Any:
-        from radiant.tasks.starrocks.partition import SequencingExperimentPriorityAssigner
-
-        prioritized = SequencingExperimentPriorityAssigner.assign_priorities(sequencing_experiment_to_process)
+    def assign_priority(assigned: Any, decided: dict) -> Any:
         from airflow.sdk import get_current_context
 
-        context = get_current_context()
-        dag_conf = context["dag_run"].conf or {}
+        from radiant.tasks.starrocks.partition import SequencingExperimentPriorityAssigner
+
+        prioritized = SequencingExperimentPriorityAssigner.assign_priorities([*assigned, *decided["staged_rows"]])
+        dag_conf = get_current_context()["dag_run"].conf or {}
         return [{**dag_conf, **{"part": part}} for part in prioritized]
 
     @task.short_circuit(
@@ -137,7 +173,7 @@ def import_radiant():
         retries=2,
         retry_delay=datetime.timedelta(seconds=30),
     )
-    def prepare_tenants_tables(sequencing_experiment_to_process: Any) -> Any:
+    def prepare_tenants_tables(assigned: Any, decided: dict) -> Any:
         import os
 
         import jinja2
@@ -147,7 +183,7 @@ def import_radiant():
         from radiant.dags import DAGS_DIR
         from radiant.tasks.data.radiant_tables import STARROCKS_RADIANT_PER_TENANT_MAPPING, get_radiant_mapping
 
-        tenants = {s["tenant_code"] for s in sequencing_experiment_to_process}
+        tenants = {s["tenant_code"] for s in [*assigned, *decided["staged_rows"]]}
         if not tenants:
             logger.info("No tenants to prepare, stopping the execution.")
             return []
@@ -176,8 +212,8 @@ def import_radiant():
 
         return sorted(tenants)
 
-    priority = assign_priority(fetch_sequencing_experiment.output)
-    prepare_tenants = prepare_tenants_tables(fetch_sequencing_experiment.output)
+    priority = assign_priority(assigned_partitions, decided)
+    prepare_tenants = prepare_tenants_tables(assigned_partitions, decided)
 
     import_parts = TriggerDagRunOperator.partial(
         task_id="import_part",
@@ -207,15 +243,64 @@ def import_radiant():
         conf={"tenants": "{{ ti.xcom_pull(task_ids='prepare_tenants_tables') }}"},
     )
 
+    @task(
+        task_id="journal_import_outcomes",
+        task_display_name="[PyOp] Journal what the import did with its items",
+        retries=JOURNAL_RETRIES,
+        retry_delay=JOURNAL_RETRY_DELAY,
+        trigger_rule="all_done",
+    )
+    def journal_import_outcomes() -> list[int]:
+        """`failed` for each item decided `run` that the facts still hold, `succeeded` for the others. Returns the
+        cases that got new data, for the release."""
+        from airflow.sdk import get_current_context
+
+        from radiant.tasks.importing.resolve import cases_with_new_data, fetch_facts, outcome_entries
+        from radiant.tasks.journal import record
+
+        context = get_current_context()
+        conf = context["dag_run"].conf or {}
+        decided = context["ti"].xcom_pull(task_ids="decide_import") or {}
+        outcomes = outcome_entries(decided.get("entries", []), fetch_facts(conf))
+        written = record(outcomes, context["run_id"], conf)
+        case_ids = cases_with_new_data(decided.get("entries", []), outcomes)
+        logger.info("journaled %d outcome(s); %d case(s) with new data: %s", len(written), len(case_ids), case_ids)
+        return case_ids
+
+    outcomes = journal_import_outcomes()
+
+    # Not waiting: the statuses and the emails are that DAG's, a portal failure there does not fail the import.
+    trigger_case_release = TriggerDagRunOperator(
+        task_id="trigger_case_release",
+        task_display_name="[DAG] Case Release (in_progress, emails)",
+        trigger_dag_id=f"{NAMESPACE}-case-release",
+        trigger_run_id="{{ sanitize_run_tag(run_id) }}",
+        reset_dag_run=True,
+        wait_for_completion=False,
+        conf={
+            "case_ids": "{{ ti.xcom_pull(task_ids='journal_import_outcomes') }}",
+            "excluded_tenants": "{{ params.excluded_tenants }}",
+            "notify": "{{ params.notify }}",
+        },
+    )
+
+    @task.short_circuit(task_id="has_cases_to_release", task_display_name="[PyOp] Skip when no case got new data")
+    def has_cases_to_release(case_ids: Any) -> bool:
+        return bool(case_ids)
+
     (
         start
+        >> fetch_import_facts
+        >> decided
         >> tg_partition_group
-        >> updated_deleted_sequencing_experiment
-        >> fetch_sequencing_experiment
+        >> flag_deleted_sequencing_experiment
         >> prepare_tenants
         >> import_parts
         >> run_data_integrity_checks
     )
+    flag_deleted_sequencing_experiment >> priority
+    import_parts >> outcomes
+    has_cases_to_release(outcomes) >> trigger_case_release
 
 
 import_radiant()

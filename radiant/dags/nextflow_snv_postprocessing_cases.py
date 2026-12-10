@@ -1,4 +1,4 @@
-"""Run the post-processing pipeline over the named germline cases, register the result.
+"""Decide the germline cases to post-process, run the pipeline over them, register the result.
 
 `radiant-nextflow-snv-postprocessing` runs the Ferlab post-processing pipeline. This DAG closes
 the two manual ends around it: it builds the samplesheet, PED files and phenopackets of the
@@ -6,17 +6,18 @@ named cases from the clinical model, triggers that DAG, then registers what the 
 back onto the cases as a `radiant_germline_annotation` task, with the Exomiser reports among
 its outputs.
 
-    has_cases -> fetch_case_members -> select_cases -> fetch_phenotypes -> resolve_cases
-                                                                                  |
-                                                       generate_inputs -> run_pipeline
-                                                                                  |
-              register_tasks (one per tenant) <- collect_outputs <----------------+
+    fetch_facts -> decide -> journal, set_processing (one per tenant)
+                -> has_cases -> fetch_case_members -> select_cases -> fetch_phenotypes -> resolve_cases
+                                                                                                |
+                                                                     generate_inputs -> run_pipeline
+                                                                                                |
+                            register_tasks (one per tenant) <- collect_outputs <----------------+
 
-It decides nothing. `radiant-case-scheduler` decides which cases run (`decide_cases`, on
-`sql/clinical/germline_snv_facts_select.sql`) and passes them as `case_ids`; an operator can
-name cases to rerun. `select_cases` checks them again, leniently, since the data may have moved:
-a case that cannot be run is excluded with a reason and reported, never fatal, and a member other
-than the proband with no gVCF yet is left out of the family.
+It decides its own cases: every candidate of `sql/clinical/germline_snv_facts_select.sql`, decided by
+`decide_cases` and journaled in `pipeline_journal`. The cases decided `run` move to `processing`, then run.
+`case_ids` limits the run to the cases an operator names. `select_cases` checks them again, leniently: a case
+that cannot be run is excluded with a reason and reported, never fatal, and a member other than the proband
+with no gVCF yet is left out of the family.
 
 Paths are derived from the run, not parameterised: `{root}/{run_tag}` for both inputs and
 outputs, where `run_tag` comes from `run_id`. That gives each run its own output location --
@@ -27,6 +28,7 @@ Full analysis: `design/SJRA-1698-nextflow-postprocessing-automation.md`, which b
 `design/SJRA-1843-nextflow-postprocessing-from-cases.md`.
 """
 
+import datetime
 import logging
 import os
 from typing import Any
@@ -37,6 +39,8 @@ from airflow.models.param import Param
 from airflow.operators.trigger_dagrun import TriggerDagRunOperator
 
 from radiant.dags import DEFAULT_ARGS, EXCLUDED_TENANTS_ENV, NAMESPACE, excluded_tenants_from_env, load_docs_md
+from radiant.dags.pipeline_decision import decision_head
+from radiant.tasks.journal import Pipeline
 from radiant.tasks.starrocks.operator import RadiantStarRocksOperator, rows_output_processor
 
 LOGGER = logging.getLogger(__name__)
@@ -55,6 +59,13 @@ OUTPUT_POLL_ATTEMPTS = max(1, int(os.getenv("NEXTFLOW_OUTPUT_POLL_ATTEMPTS", "10
 OUTPUT_POLL_INTERVAL_SECONDS = int(os.getenv("NEXTFLOW_OUTPUT_POLL_INTERVAL", "30"))
 
 PORTAL_CONN_ID = "radiant_api_conn"
+
+# `select_cases` XCom: what it selected and left out, read back by `journal_outcomes`.
+SELECTION_KEY = "selection"
+
+# The journal write is idempotent (an unchanged marker is not written twice), so a retry is safe.
+JOURNAL_RETRIES = 2
+JOURNAL_RETRY_DELAY = datetime.timedelta(minutes=1)
 
 # Under the shared roots, apart from quality control (`qc-runs/`, `qc/`).
 INPUTS_SUBDIR = "snv-runs"
@@ -79,8 +90,8 @@ dag_params = {
         items={"type": "integer"},
         title="Case ids",
         description=(
-            "The cases to run: `radiant-case-scheduler` passes the ones it decided `run` for, and an operator can "
-            "name cases to rerun. Empty runs nothing."
+            "Limit the run to these cases, among the ones decided `run`. Every candidate is still decided and "
+            "journaled. Empty runs every case decided `run`."
         ),
     ),
     "dry_run": Param(
@@ -94,6 +105,14 @@ dag_params = {
         ),
     ),
 }
+
+
+def _selection_payload(selection) -> dict:
+    return {
+        "case_ids": selection.case_ids,
+        "members": [m.model_dump() for m in selection.members],
+        "excluded": [e.model_dump(mode="json") for e in selection.excluded],
+    }
 
 
 def _workspace_env() -> dict[str, str]:
@@ -114,8 +133,8 @@ def _workspace_env() -> dict[str, str]:
     dag_display_name="Radiant - Nextflow SNV Post-processing (from Cases)",
     default_args=DEFAULT_ARGS,
     start_date=pendulum.datetime(2021, 1, 1, tz="UTC"),
-    # Started by `radiant-case-scheduler`, which moves the case statuses around it. A
-    # schedule of its own would process cases without moving them, and race that DAG.
+    # Started by `radiant-case-scheduler`, after which it decides and moves its own cases. A
+    # schedule of its own would race that DAG.
     schedule=None,
     catchup=False,
     # This is the entire concurrency story, and it is why no lock or marker column is
@@ -134,17 +153,21 @@ def nextflow_snv_postprocessing_cases():
     # per tenant, and `cases.id` is a single-column primary key over all of it -- so the
     # tenant comes back with the rows rather than scoping the query. Nothing here needs
     # RADIANT_TENANT_CODE.
-    @task.short_circuit(task_id="has_cases", task_display_name="[PyOp] Skip when no case is named")
-    def has_cases() -> bool:
-        from airflow.sdk import get_current_context
+    decided, processing = decision_head(
+        Pipeline.GERMLINE_SNV, "./sql/clinical/germline_snv_facts_select.sql", "germline SNV"
+    )
 
-        return bool(get_current_context()["params"]["case_ids"])
+    @task.short_circuit(task_id="has_cases", task_display_name="[PyOp] Skip when no case is to run")
+    def has_cases(decided: dict) -> bool:
+        return bool(decided["run_case_ids"])
 
     fetch_case_members = RadiantStarRocksOperator(
         task_id="fetch_case_members",
         task_display_name="[StarRocks] Fetch the members of the named cases",
         sql="./sql/clinical/germline_snv_case_members_select.sql",
-        parameters={"case_ids": "{{ params.case_ids }}"},
+        parameters={"case_ids": "{{ ti.xcom_pull(task_ids='decide')['run_case_ids'] }}"},
+        # A failed status move must not hold the data back: the run still goes red on it.
+        trigger_rule="all_done",
         output_processor=rows_output_processor,
         do_xcom_push=True,
     )
@@ -157,7 +180,10 @@ def nextflow_snv_postprocessing_cases():
 
         from radiant.tasks.nextflow.resolve import select_run_cases
 
-        selection = select_run_cases(member_rows, get_current_context()["params"]["excluded_tenants"])
+        context = get_current_context()
+        selection = select_run_cases(member_rows, context["params"]["excluded_tenants"])
+        # Kept apart from the return value, so the outcomes are journaled even when nothing runs.
+        context["ti"].xcom_push(key=SELECTION_KEY, value=_selection_payload(selection))
         if not selection.case_ids:
             raise AirflowSkipException(f"nothing to run: {len(selection.excluded)} named case(s), all excluded")
 
@@ -167,13 +193,10 @@ def nextflow_snv_postprocessing_cases():
             ", ".join(selection.tenants),
             ", ".join(str(case_id) for case_id in selection.case_ids),
         )
-        return {
-            "case_ids": selection.case_ids,
-            "members": [m.model_dump() for m in selection.members],
-            "excluded": [e.model_dump() for e in selection.excluded],
-        }
+        return _selection_payload(selection)
 
-    has_cases() >> fetch_case_members
+    # The cases are `processing` before their run starts.
+    [has_cases(decided), *processing] >> fetch_case_members
     selection = select_cases(fetch_case_members.output)
 
     fetch_phenotypes = RadiantStarRocksOperator(
@@ -363,7 +386,38 @@ def nextflow_snv_postprocessing_cases():
         LOGGER.info("batch report:\n%s", json.dumps(report, indent=2, default=str)[:8000])
         if str(report.get("status", "")).lower() not in ("success", "succeeded", "completed", "done"):
             raise AirflowFailException(f"batch {batch_id} did not succeed: status={report.get('status')}")
-        return report
+        return {"tenant": tenant, "report": report}
+
+    # Retried: the run's state ignores this teardown, so a failed write is only seen on its own task.
+    @task(
+        task_id="journal_outcomes",
+        task_display_name="[PyOp] Journal what the run did with its cases",
+        retries=JOURNAL_RETRIES,
+        retry_delay=JOURNAL_RETRY_DELAY,
+    )
+    def journal_outcomes() -> int:
+        """`succeeded` for the cases of the tenants registered, `failed` for the others and the cases left out."""
+        from airflow.exceptions import AirflowSkipException
+        from airflow.sdk import get_current_context
+
+        from radiant.tasks.journal import Pipeline, record
+        from radiant.tasks.nextflow.lineage import with_output_tasks
+        from radiant.tasks.nextflow.model import family_id
+        from radiant.tasks.nextflow.resolve import outcome_entries, registered_tenants
+
+        context = get_current_context()
+        if context["params"]["dry_run"]:
+            raise AirflowSkipException("dry run: nothing registered, nothing to journal")
+        selection = context["ti"].xcom_pull(task_ids="select_cases", key=SELECTION_KEY) or {}
+        registered = registered_tenants(context["ti"].xcom_pull(task_ids="register_tasks"))
+        entries = with_output_tasks(
+            outcome_entries(selection, registered, Pipeline.GERMLINE_SNV),
+            context["ti"].xcom_pull(task_ids="collect_outputs"),
+            lambda e: family_id(e.case_id),
+        )
+        written = record(entries, context["run_id"])
+        LOGGER.info("journaled %d outcome(s); tenants registered: %s", len(written), sorted(registered))
+        return len(written)
 
     families = resolve_cases(selection, fetch_phenotypes.output)
     paths = generate_inputs(families)
@@ -389,7 +443,10 @@ def nextflow_snv_postprocessing_cases():
     collected = collect_outputs(families, paths)
     # The laboratories are emailed by `radiant-case-scheduler`, once the cases reach
     # `in_progress` with every pipeline's results registered, not by this DAG.
-    register_tasks.partial(families=families, collected=collected).expand(tenant=list_tenants(families))
+    registered = register_tasks.partial(families=families, collected=collected).expand(tenant=list_tenants(families))
+    # A teardown: it runs whatever happened before it, and the run's state ignores it, so a failed pipeline or
+    # registration still fails the run.
+    [selection, registered] >> journal_outcomes().as_teardown()
 
     selection >> fetch_phenotypes
     paths >> run_pipeline >> collected

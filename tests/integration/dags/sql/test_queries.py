@@ -51,6 +51,8 @@ _MOCK_PARAMS = {
     "run_id": "scheduled__2026-11-13",
     "decision": "run",
     "reasons": None,
+    "output_task_id": None,
+    "case_ids": [1],
 }
 
 # `open_data_release_insert.sql` builds its VALUES from a row list; with none it renders `VALUES ;`.
@@ -269,13 +271,12 @@ def test_queries_are_valid(
             "gene_coverage",
         ],
         views=[
-            # RAD-287: read by the staging view, so created before it.
+            # RAD-287: read by importable_task, so created before it.
             "pipeline_case",
             "current_experiment",
             "current_alignment",
             "case_member",
-            "staging_external_sequencing_experiment",
-            "staging_sequencing_experiment_delta",
+            "importable_task",
         ],
         udfs=["variant_id", "cnv_id"],
     )

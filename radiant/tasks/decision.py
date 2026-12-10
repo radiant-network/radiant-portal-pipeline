@@ -31,13 +31,32 @@ class ReasonCode(StrEnum):
         obj.label = label
         return obj
 
+    # Who a run is for: each member present not annotated yet, on the case's first run or on a later one. A somatic
+    # calling task names no member.
+    FIRST_RUN = (
+        "first_run",
+        Decision.RUN,
+        "never processed by this pipeline: the case, or this task for the case",
+    )
+    RETRY = "retry", Decision.RUN, "an earlier import staged it but did not finish loading it"
+    TASK_DELETED = "task_deleted", Decision.RUN, "the clinical model no longer has the task: its data is purged"
+    NEW_SEQUENCING = (
+        "new_sequencing",
+        Decision.RUN,
+        "the case was annotated before, but not this member's current sequencing experiment: the member arrived, "
+        "or was sequenced again",
+    )
     PENDING_SEQUENCING = "pending_sequencing", Decision.WAIT, "has no completed sequencing experiment yet"
     PENDING_ALIGNMENT = (
         "pending_alignment",
         Decision.WAIT,
         "its current sequencing experiment has no alignment task yet",
     )
-    MISSING_INPUT = "missing_input", Decision.BLOCKED, "its current alignment published no {detail} document"
+    MISSING_INPUT = (
+        "missing_input",
+        Decision.BLOCKED,
+        "has no {detail}: a document its current alignment did not publish, or a value the import requires",
+    )
     AMBIGUOUS_INPUT = (
         "ambiguous_input",
         Decision.BLOCKED,
@@ -76,6 +95,8 @@ class ReasonCode(StrEnum):
 # The codes about one member of the case: their reason names that member.
 MEMBER_CODES = frozenset(
     {
+        ReasonCode.FIRST_RUN,
+        ReasonCode.NEW_SEQUENCING,
         ReasonCode.PENDING_SEQUENCING,
         ReasonCode.PENDING_ALIGNMENT,
         ReasonCode.MISSING_INPUT,

@@ -37,6 +37,7 @@ def test_toolbox_dag_params(dag_bag):
     assert dag.params["env_vars"] == []
     assert "check-lock" in dag.params.get_param("command").schema["enum"]
     assert "update-user" in dag.params.get_param("command").schema["enum"]
+    assert "convert-panel-filters" in dag.params.get_param("command").schema["enum"]
 
 
 def test_toolbox_dag_branch_routes_check_lock_to_its_own_task(dag_bag):

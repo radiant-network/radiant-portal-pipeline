@@ -1,0 +1,31 @@
+actions:
+  - when: before
+    do: >-
+      Deploy the snv-post-processing v4.0.0 config with this release. Replace the nextflow.config and params.json of
+      the nextflow-snv-cfg ConfigMap with the v4.0.0 versions of the bioinfo team (pipeline-configurations, snv/). The
+      launcher image of this release runs v4.0.0, which the previous config does not support, and the previous
+      launcher cannot run the new config. Runs started on the previous revision cannot be resumed: restart them.
+    preconditions:
+      - No radiant-nextflow-snv-postprocessing or radiant-nextflow-somatic-snv-annotation run is in progress.
+    refs:
+      - Dockerfile.nextflow.launcher
+      - radiant/tasks/nextflow/batch.py
+    check: >-
+      The next germline SNV post-processing run passes parameter validation, and its annotation task is registered
+      with pipeline_version v4.0.0.
+  - when: before
+    do: >-
+      Add REMM to the WGS Exomiser analysis file in the reference bucket. Replace
+      s3://<reference_bucket>/exomiser/default_exomiser_WGS_analysis.yml with the file of the same name in
+      snv-post-processing (assets/exomiser/, BIOINFO-259): it only adds REMM to pathogenicitySources, so Exomiser also
+      scores the non-coding variants of WGS families. The WES file does not change. The bucket keeps the previous
+      version of the object for a rollback.
+    preconditions:
+      - The reference bucket holds exomiser/remm/ReMM.v0.3.1.post1.hg38.tsv.gz and its .tbi, and the snv/params.json
+        of the nextflow-snv-params ConfigMap sets exomiser_remm_version and exomiser_remm_filename. Without them,
+        Exomiser 14 starts on a WGS family and fails partway through its analysis.
+    refs:
+      - snv-post-processing assets/exomiser/default_exomiser_WGS_analysis.yml
+    check: >-
+      exomiser/default_exomiser_WGS_analysis.yml in the reference bucket lists pathogenicitySources [REVEL, MVP,
+      REMM], and the next Exomiser run on a WGS family succeeds.

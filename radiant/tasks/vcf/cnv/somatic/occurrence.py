@@ -184,7 +184,7 @@ def process_occurrence(
         "type": cnv_type,
         "length": end - start,
         "name": record.ID,
-        "quality": float(record.QUAL) if record.QUAL is not None else None,
+        "quality": record.QUAL,
         "filter": record.FILTER or "PASS",
         "reflen": rlen,
         "svlen": svlen,

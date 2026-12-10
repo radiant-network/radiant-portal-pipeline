@@ -1,7 +1,6 @@
 # Nextflow Somatic SNV Annotation (from Cases)
 
-Finds the somatic calling tasks whose raw SNV VCF was never annotated, annotates it with the same
-VEP as germline, and registers the result on the case as a **radiant_somatic_annotation** task.
+Decides the somatic calling tasks to annotate, annotates their raw SNV VCF with the same VEP as germline, and registers the result on the case as a **radiant_somatic_annotation** task.
 The scheduled import already loads that task: nothing changes there.
 
 The launcher is **radiant-nextflow-somatic-snv-annotation**: the germline pipeline, image and
@@ -13,16 +12,20 @@ without the split those variants would be lost.
 
 | Step | Does |
 |:--|:--|
-| **discover_scope** | Runs the pending query |
-| **select_tasks** | Keeps what can run, reports what cannot, skips the run if nothing can |
+| **fetch_facts** | The facts of every candidate calling task, per case not annotated yet (only the named tasks when **task_ids** names some) |
+| **decide**, **journal** | Decides each (case, calling task) and writes it to the pipeline journal |
+| **set_processing** | Moves the cases of the tasks to run from **submitted** to **processing**, one mapped instance per tenant |
+| **has_tasks** | Skips the rest when no calling task is to run |
+| **select_tasks** | Checks the tasks to run again, from the same facts: keeps what can run, reports what cannot |
 | **generate_inputs** | Checks the raw VCFs exist, writes the samplesheet |
 | **run_pipeline** | Triggers **radiant-nextflow-somatic-snv-annotation**, and waits |
 | **collect_outputs** | Finds the VEP VCF and its index of every calling task |
 | **list_tenants**, **register_tasks** | One batch PATCH per tenant |
+| **journal_outcomes** | Writes **succeeded** or **failed** per (case, calling task) to the pipeline journal (a teardown) |
 
-It has **no schedule of its own**: **radiant-case-scheduler** starts it daily with its own
-excluded tenants, moves the case statuses around it, and starts the scheduled import after it,
-success or not. Run it by hand only for a targeted rerun.
+It has **no schedule of its own**: **radiant-case-scheduler** starts it daily with its own excluded tenants, and
+starts the scheduled import after it, success or not. A status move that fails does not hold the data back
+(**select_tasks** runs **all_done**); the run still ends red.
 
 ---
 
@@ -30,7 +33,7 @@ success or not. Run it by hand only for a targeted rerun.
 
 | Param | Default | Meaning |
 |:--|:--|:--|
-| **task_ids** | empty | Calling task ids, for a targeted rerun, e.g. [70]. Empty means "find everything". |
+| **task_ids** | empty | Limits the run to these calling tasks, e.g. [70]: only they are read, decided and journaled. Each runs for its cases not annotated yet; an annotated task runs nothing. Empty decides every candidate and runs the ones decided **run**. |
 | **excluded_tenants** | $RADIANT\_ETL\_EXCLUDED\_TENANTS | Tenants left out, reported as **tenant_excluded**. Empty excludes none. |
 | **dry_run** | **false** | Passed to the batch PATCH. True validates and writes nothing. |
 
@@ -55,8 +58,9 @@ A calling task (**somatic_variant_calling**, **tumor_only_variant_calling** or
 - a somatic case, not draft or revoked, holds **every** sequencing experiment of the task. The
   portal refuses an input document from an experiment the case does not hold.
 
-The rule lives in **sql/clinical/pending_somatic_annotation_select.sql**. A calling task sent the
-old way (no **ssnv** VCF, annotation from QLIN) is not a candidate, and is left as it is.
+This DAG decides it, on the facts of **sql/clinical/somatic_snv_facts_select.sql** (journal pipeline
+**somatic_snv**, one item per case and calling task). A calling task sent the old way (no **ssnv** VCF, annotation from QLIN)
+is not a candidate, and is left as it is.
 
 ---
 
@@ -78,13 +82,15 @@ or missing. Nothing is run then.
 
 ## Nothing fails the run, it gets excluded
 
-A candidate that cannot be run is dropped with a reason, and the rest continues.
-**select_tasks** logs them: search the log for **excluded**.
+**journal** writes a candidate that cannot run with its decision (**wait**, **blocked**, **skip**) and its
+reasons, and it does not run. **select_tasks** checks the tasks to run again: what
+cannot run any more is dropped with a reason, journaled **failed**, and the rest continues. It logs
+them: search the log for **excluded**.
 
 | Reason | Meaning | Scope |
 |:--|:--|:--|
 | **pending_sequencing** | an experiment of the task is not **completed** yet (transient) | the task |
-| **missing_input:ssnv** | the task published no **ssnv** VCF. Only reported for a task named in **task_ids** | the task |
+| **missing_input:ssnv** | the task published no **ssnv** VCF. Not a candidate: only reported for a task named by hand | the task |
 | **ambiguous_input:ssnv** | more than one **ssnv** VCF on one task: a mistyped document | the task |
 | **missing_aliquot** | an experiment of the task has no aliquot | the task |
 | **unsupported_samples** | not one tumoral sample plus at most one normal one, or more than one aliquot on an **alignment_somatic_variant_calling** | the task |
@@ -93,9 +99,6 @@ A candidate that cannot be run is dropped with a reason, and the rest continues.
 | **tenant_excluded** | the case's tenant is in **excluded_tenants** | that case only |
 
 If everything is excluded, the run **skips**. A skipped run is not a failed one.
-
-**A targeted rerun behaves differently on purpose.** With **task_ids** set, a task that cannot be
-resolved fails the run instead of being excluded.
 
 ---
 
