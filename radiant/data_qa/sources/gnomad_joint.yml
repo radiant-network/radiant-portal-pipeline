@@ -15,7 +15,9 @@ sources:
               except:
                 # Already covered by gnomad_joint__should_not_contain_null__*
                 - locus_id
-                # NULL in every row when gnomAD is read from its pre-contract table
+                # NULL on every row until the forced open-data import fills them, and while gnomAD is read from its
+                # pre-contract table.
+                # TODO: remove once every environment reads gnomad_joint_v1 and is re-imported, so the test guards them.
                 - grpmax
                 - af_grpmax
                 - an_grpmax
@@ -28,7 +30,9 @@ sources:
               except:
                 # Already covered by gnomad_joint__should_be_unique__*
                 - locus_id
-                # NULL in every row when gnomAD is read from its pre-contract table
+                # NULL on every row until the forced open-data import fills them, and while gnomAD is read from its
+                # pre-contract table.
+                # TODO: remove once every environment reads gnomad_joint_v1 and is re-imported, so the test guards them.
                 - grpmax
                 - af_grpmax
                 - an_grpmax
