@@ -16,6 +16,8 @@ sources:
                 # Already covered by hpo_term__should_not_contain_null__*
                 - id
                 - name
+                - parents
+                - alt_ids
 
           # --- Should Not Contain Same Value ---------------------------------
           - should_not_contain_same_value:
@@ -37,3 +39,11 @@ sources:
               # --- Should Not Contain Null -----------------------------------
               - not_null:
                   name: hpo_term__should_not_contain_null__name
+          - name: parents
+            tests:
+              - not_null:
+                  name: hpo_term__should_not_contain_null__parents
+          - name: alt_ids
+            tests:
+              - not_null:
+                  name: hpo_term__should_not_contain_null__alt_ids
