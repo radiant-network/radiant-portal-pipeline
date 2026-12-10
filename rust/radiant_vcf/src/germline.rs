@@ -520,8 +520,8 @@ impl GermlineReader {
             let zyg = g.gt_type(idx);
             let mut calls = g.calls(idx);
             // `adjust_calls_and_zygosity`.
-            let zygosity: &'static str = if (ad_alt.is_some_and(|a| a < 3)
-                && (zyg == genotype::HET || zyg == genotype::HOM_ALT))
+            let weak_alt = (0..3).contains(&a) && !(a == 2 && r + a >= 6);
+            let zygosity: &'static str = if (weak_alt && (zyg == genotype::HET || zyg == genotype::HOM_ALT))
                 || (ad_ref.is_some_and(|r| r < 3) && zyg == genotype::HOM_REF)
             {
                 calls = vec![-1; calls.len()];
