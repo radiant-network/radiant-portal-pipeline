@@ -7,7 +7,7 @@ from dataclasses import dataclass
 SUPPORTED_MAJOR = "1"
 RAW_GROUPS = ("qc_metrics", "dragen_metrics", "picard_metrics")
 PEDIGREE = "pedigree"
-# The column sizes of `qc_metric_raw`: one longer value would fail the whole insert.
+# The column sizes of `raw_qc_metric`: one longer value would fail the whole insert.
 MAX_SECTION, MAX_METRIC, MAX_TEXT = 128, 512, 1024
 
 

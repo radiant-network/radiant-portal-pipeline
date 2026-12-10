@@ -1,37 +1,53 @@
 # Import QC Metrics
 
-Loads the per-sample **metrics.json** of every **quality_control_metrics** task (the **aggqc** / **json** output
-documents) into three tables of the case's tenant. Started by **radiant-case-scheduler** after quality control and
-the import, or by hand.
+Loads the per-sample **metrics.json** of each **quality_control_metrics** task (the **aggqc** / **json** output
+documents). Started by **radiant-case-scheduler** after quality control and the import, or by hand.
 
-| Table | One row per | Content |
+| Table | Database | One row per | Content |
+|---|---|---|---|
+| **raw_qc_metric** | shared, with **tenant_code** | task, experiment, section, metric | every value of the file, as it names it; a null stays null |
+| **qc_metric** | tenant | task, experiment, canonical key | the values the API reads, in display units (percentages on 0-100); a key with no value has no row |
+| **qc_relatedness** | tenant | task, sample pair | expected relationship and relatedness, measured relatedness, IBS0, IBS2, the pipeline's verdict |
+
+## Decisions
+
+Like the other pipelines, it reads its facts (**qc_metrics_facts_select.sql**), decides each (case, QC task) and
+journals it in **pipeline_journal** as **qc_metrics**, with the QC task as **item_key**. It moves no case status.
+
+| Decision | Reason | When |
 |---|---|---|
-| **qc_metric_raw** | task, experiment, section, metric | every value of the file, as it names it; a null stays null |
-| **qc_metric** | task, experiment, canonical key | the values the API reads, in display units (percentages on 0-100); a key with no value has no row |
-| **qc_relatedness** | task, sample pair | expected relationship and relatedness, measured relatedness, IBS0, IBS2, the pipeline's verdict |
+| **run** | **first_run** | a QC task with a member not in **raw_qc_metric** yet, one file per member |
+| **blocked** | **missing_input** (metrics_json) | fewer files than members |
+| **blocked** | **ambiguous_input** (aliquot) | two members with one aliquot: a file names its member by aliquot |
+| **blocked** | **invalid_input** (metrics_json) | its last outcome failed on a bad file, and the run does not name it |
+| **skip** | **tenant_excluded** | its tenant is in **excluded_tenants** |
 
-## What it loads
+The QC tasks of pipeline **2.1.0-beta.1** are never candidates: their files have no **schema_version**.
 
-Every file not loaded yet: the files of a QC task are read while one of its members has no row in
-**qc_metric_raw**. The first run loads every QC task registered so far. A QC re-run is a new task: its rows are added
-beside the old ones. The tasks of pipeline **2.1.0-beta.1** are left out: their files have no **schema_version**.
+## Load and outcome
 
-Each tenant with a QC task gets the three tables first, if it has none yet. The writes happen under the import mutex
-(**acquire_import_lock** / **release_import_lock**), so they never run beside **radiant-import-part** or
-**radiant-reannotate-open-data**: the run fails at **acquire_import_lock** while one of them holds it. Each QC task
-is written in one statement per table.
+The load runs under the import mutex (**acquire_import_lock** / **release_import_lock**), so it never writes beside
+**radiant-import-part** or **radiant-reannotate-open-data**: the run fails at **acquire_import_lock** while one of
+them holds it, as **radiant-import-part** does. Each task's files are read from S3 and matched to their member by
+**biosample.id**; the task is written in one statement per table, the raw rows last, so a write cut short leaves its
+members to the next run.
 
-A file goes to the member of its task whose aliquot is its **biosample.id**. A relatedness pair whose partner is not
-a member of the task is skipped and counted in the log.
+**journal_outcomes** then reads the facts again, as the import does: a task no longer among them is **succeeded**, one
+still among them is **failed**:
 
-## Bad files
+- with **invalid_input**, when a file cannot be loaded (S3 cannot read it, not JSON, a **schema_version** other than
+  **1.x** or none, a **biosample.id** that is no member, a value too long, two files for one member). Nothing of the
+  task is written. The next runs decide it **blocked**, journaled once. Fix the file, then run the DAG with the task
+  in **task_ids**.
+- with no reason otherwise (a transient S3 or StarRocks error): the next run retries it.
 
-A file that S3 cannot read, that is not JSON, whose **schema_version** is not **1.x** (or missing), whose
-**biosample.id** is not a member of the task, or with a name or value longer than its column is skipped. The other files load, then **check_qc_metrics_files** fails the run
-and lists each bad file with its error. A bad file is tried again at the next run.
+A loaded task is never loaded again, even when named, as a registered somatic task is never annotated again. Only the
+members not loaded yet get raw rows: **raw_qc_metric** has a duplicate key, since **section** and **metric** exceed the
+128 bytes a StarRocks primary key may hold.
 
 ## Parameters
 
 | Param | Default | Meaning |
 |---|---|---|
+| **task_ids** | empty | Limit the run to these QC tasks, if not loaded yet: a task blocked on a bad file runs again |
 | **excluded_tenants** | **$RADIANT_ETL_EXCLUDED_TENANTS** | Tenants whose QC metrics are not loaded |

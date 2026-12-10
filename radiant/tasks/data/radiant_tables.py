@@ -152,6 +152,8 @@ STARROCKS_RADIANT_BASE_MAPPING = {
     "starrocks_staging_exomiser_cnv": "raw_exomiser_cnv",
     # RAD-315: the DRAGEN coverage_by_gene CSV of each current alignment, as read from the file.
     "starrocks_staging_gene_coverage": "raw_gene_coverage",
+    # Every value of each QC metrics.json, as read from the file. Its rows mark a file as loaded.
+    "starrocks_staging_qc_metric": "raw_qc_metric",
     "starrocks_germline_snv_staging_variant_frequency": "germline__snv__staging_variant_frequency_part",
     "starrocks_somatic_snv_staging_variant_frequency": "somatic__snv__staging_variant_frequency_part",
 }
@@ -166,7 +168,6 @@ STARROCKS_RADIANT_PER_TENANT_MAPPING = {
     "starrocks_germline_snv_occurrence": "germline__snv__occurrence",
     "starrocks_germline_snv_variant_frequency": "germline__snv__variant_frequency",
     "starrocks_qc_metric": "qc_metric",
-    "starrocks_qc_metric_raw": "qc_metric_raw",
     "starrocks_qc_relatedness": "qc_relatedness",
     "starrocks_snv_variant": "snv__variant",
     "starrocks_snv_variant_partitioned": "snv__variant_partitioned",

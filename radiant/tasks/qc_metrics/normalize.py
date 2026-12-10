@@ -45,18 +45,10 @@ NA_STRINGS = frozenset({"", "na", "n/a", "nan", "none", "null"})
 
 
 @dataclass(frozen=True)
-class QcMetric:
-    key: str
-    number: float | None
-    text: str | None
-    source: str | None
-
-
-@dataclass(frozen=True)
 class Value:
     number: float | None
     text: str | None
-    source: str
+    source: str | None
 
 
 Values = dict[tuple[str, str], RawMetric]
@@ -295,17 +287,17 @@ def resolve(metric: Metric, strategy: str, v: Values) -> Value | None:
     return metric.derive(v) if metric.derive is not None else None
 
 
-def normalize(metrics: list[RawMetric], experimental_strategy: str | None) -> list[QcMetric]:
-    """The canonical metrics of one sample; none without raw metrics."""
+def normalize(metrics: list[RawMetric], experimental_strategy: str | None) -> list[tuple[str, Value]]:
+    """The canonical metrics of one sample, `(key, value)`; none without raw metrics."""
     if not metrics:
         return []
     v: Values = {(r.section, r.metric): r for r in metrics}
     strategy = qc_strategy(experimental_strategy, {s for s, _ in v})
-    out = [QcMetric(STRATEGY_KEY, None, strategy, None)]
+    out = [(STRATEGY_KEY, Value(None, strategy, None))]
     for metric in METRICS:
         if metric.wxs_only and strategy != STRATEGY_WXS:
             continue
         value = resolve(metric, strategy, v)
         if value is not None:
-            out.append(QcMetric(metric.key, value.number, value.text, value.source))
+            out.append((metric.key, value))
     return out

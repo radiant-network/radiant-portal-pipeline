@@ -25,6 +25,7 @@ class Pipeline(StrEnum):
     GERMLINE_CNV = "germline_cnv"
     QUALITY_CONTROL = "quality_control"
     QUALITY_CONTROL_SOMATIC = "quality_control_somatic"
+    QC_METRICS = "qc_metrics"
     SOMATIC_SNV = "somatic_snv"
     IMPORT = "import"
     CASE_STATUS = "case_status"
@@ -91,7 +92,7 @@ def read_state(cursor, mapping: dict, pipeline: Pipeline) -> dict[ItemKey, Entry
             pipeline=row["pipeline"],
             item_key=row["item_key"],
             decision=row["decision"],
-            reasons=_load_reasons(row["reasons"]),
+            reasons=load_reasons(row["reasons"]),
         )
         state[entry.key] = entry
     return state
@@ -124,7 +125,7 @@ def _dump_reasons(reasons: tuple[Reason, ...]) -> str | None:
     return json.dumps([r.model_dump(mode="json", exclude_none=True) for r in reasons]) if reasons else None
 
 
-def _load_reasons(text: str | None) -> tuple[Reason, ...]:
+def load_reasons(text: str | None) -> tuple[Reason, ...]:
     return tuple(Reason(**r) for r in json.loads(text)) if text else ()
 
 

@@ -1,16 +1,31 @@
 actions:
+  - when: before
+    do: >-
+      Create the raw QC metrics table. Run the migration file in the base database. Without raw_qc_metric, the facts
+      of radiant-import-qc-metrics fail at each case scheduler run. The per-tenant qc_metric and qc_relatedness need
+      no action: the DAG creates them in each tenant it loads.
+    refs:
+      - radiant/dags/sql/radiant/migrations/RAD-530_raw_qc_metric_create_table.sql
+    check: SHOW TABLES LIKE 'raw_qc_metric' gives one row in the base database.
+  - when: after
+    do: >-
+      Unpause radiant-import-qc-metrics. The case scheduler starts it after quality control and the import, and waits
+      for it: paused, its run stays queued and holds back every later case scheduler run.
+    refs:
+      - radiant-import-qc-metrics
+      - radiant/dags/case_scheduler.py
+    check: radiant-import-qc-metrics shows as unpaused.
   - when: after
     do: >-
       Load the QC metrics registered so far. Trigger radiant-import-qc-metrics, or wait for the next case scheduler
-      run: it creates the qc_metric, qc_metric_raw and qc_relatedness tables in each tenant with a QC task, then loads
-      every metrics.json not loaded yet. The files of the quality-control-pipeline 2.1.0-beta.1 tasks have no
-      schema_version and are never loaded.
+      run: it loads every metrics.json not loaded yet. The quality-control-pipeline 2.1.0-beta.1 tasks are left out:
+      their files have no schema_version.
     preconditions:
       - >-
         The Airflow workers can read the buckets of the QC outputs with s3:GetObject on their own AWS identity: they
-        read each metrics.json. Without it, each file is a bad file and the run fails naming it.
+        read each metrics.json. Without it, each file is reported as invalid_input and its QC task is blocked.
     refs:
       - radiant-import-qc-metrics
     check: >-
-      The run is green, and SELECT COUNT(DISTINCT task_id) FROM qc_metric_raw in each <tenant>_tenant database gives
-      the number of its QC tasks with metrics.json documents, those of 2.1.0-beta.1 excepted.
+      The run is green, and the qc_metrics rows of pipeline_state are succeeded, or blocked with their reason, for
+      every QC task with metrics.json documents.

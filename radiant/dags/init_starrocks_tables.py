@@ -29,6 +29,7 @@ _BASE_TABLES = [
     "staging_exomiser",
     "staging_exomiser_cnv",
     "staging_gene_coverage",
+    "staging_qc_metric",
     "germline_snv_staging_variant_frequency",
     "somatic_snv_staging_variant_frequency",
     "open_data_release",

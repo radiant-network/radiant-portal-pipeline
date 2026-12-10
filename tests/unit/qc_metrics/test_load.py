@@ -5,16 +5,18 @@ from unittest.mock import MagicMock
 import pytest
 from botocore.exceptions import ClientError
 
-from radiant.tasks.qc_metrics.load import (
-    QcMetricsLoadError,
-    build_rows,
-    raise_qc_metrics_errors,
-    read_file,
-)
+from radiant.tasks.qc_metrics.load import build_rows, read_file, read_task
 from radiant.tasks.qc_metrics.parse import QcMetricsFileError
 
 MEMBERS = {
-    aliquot: {"task_id": 501, "case_id": 1, "seq_id": seq_id, "aliquot": aliquot, "strategy": "wgs"}
+    aliquot: {
+        "task_id": 501,
+        "case_id": 1,
+        "tenant_code": "radiant",
+        "seq_id": seq_id,
+        "aliquot": aliquot,
+        "strategy": "wgs",
+    }
     for aliquot, seq_id in (("S11", 11), ("S12", 12), ("S13", 13))
 }
 
@@ -42,27 +44,32 @@ def _file(aliquot: str, partners: list[str]) -> bytes:
     ).encode()
 
 
+def _s3(files: dict[str, bytes]):
+    s3 = MagicMock()
+    s3.get_object.side_effect = lambda Bucket, Key: {"Body": io.BytesIO(files[f"s3://{Bucket}/{Key}"])}
+    return s3
+
+
 def test_a_file_goes_to_the_member_named_by_its_biosample_id():
-    member, raw, canonical, pairs, outside = build_rows(_file("S12", []), MEMBERS)
-    assert member["seq_id"] == 12
-    assert raw == [
-        (501, 12, "qc_metrics.aln_metrics", "cross_contamination_rate", 1, None, None),
-        (501, 12, "pedigree", "sex_check", 1, None, "pass"),
+    rows = build_rows(_file("S12", []), MEMBERS)
+    assert rows.member["seq_id"] == 12
+    assert rows.raw == [
+        (501, 12, "qc_metrics.aln_metrics", "cross_contamination_rate", "radiant", 1, None, None),
+        (501, 12, "pedigree", "sex_check", "radiant", 1, None, "pass"),
     ]
-    assert canonical == [
+    assert rows.canonical == [
         (501, 12, "strategy", 1, None, "wgs", None),
         (501, 12, "sex_check", 1, None, "pass", "qc_pipeline"),
     ]
-    assert (pairs, outside) == ({}, 0)
+    assert rows.pairs == {}
 
 
 def test_a_pair_has_one_row_whichever_file_lists_it_and_a_partner_outside_the_task_is_skipped():
-    _, _, _, from_mother, outside = build_rows(_file("S12", ["S11", "OTHER"]), MEMBERS)
-    _, _, _, from_proband, _ = build_rows(_file("S11", ["S12"]), MEMBERS)
+    from_mother = build_rows(_file("S12", ["S11", "OTHER"]), MEMBERS).pairs
+    from_proband = build_rows(_file("S11", ["S12"]), MEMBERS).pairs
     assert (
         from_mother == from_proband == {(501, 11, 12): (501, 11, 12, 1, "Parent-child", 0.5, 0.49, 12, 5310, "pass")}
     )
-    assert outside == 1
 
 
 def test_a_pair_value_that_is_not_a_finite_number_or_a_text_is_no_value():
@@ -71,14 +78,26 @@ def test_a_pair_value_that_is_not_a_finite_number_or_a_text_is_no_value():
         b'{"sample_b": "S12", "relatedness": NaN, "ibs0": Infinity, "ibs2": "12", "verdict": 1},'
         b'{"sample_b": ["S13"]}]}}'
     )
-    _, _, _, pairs, outside = build_rows(content, MEMBERS)
-    assert pairs == {(501, 11, 12): (501, 11, 12, 1, None, None, None, None, None, None)}
-    assert outside == 1
+    assert build_rows(content, MEMBERS).pairs == {(501, 11, 12): (501, 11, 12, 1, None, None, None, None, None, None)}
 
 
 def test_a_file_of_no_member_is_a_bad_file():
     with pytest.raises(QcMetricsFileError, match="'S99' is not a member"):
         build_rows(_file("S99", []), MEMBERS)
+
+
+def test_a_task_reports_each_bad_file_and_a_second_file_for_one_member():
+    files = {
+        "s3://b/11.json": _file("S11", []),
+        "s3://b/again.json": _file("S11", []),
+        "s3://b/v2.json": b'{"schema_version": "2.0"}',
+        "s3://b/12.json": _file("S12", []),
+    }
+    rows, errors = read_task(_s3(files), list(files), MEMBERS)
+    assert [r.member["seq_id"] for r in rows] == [11, 12]
+    assert len(errors) == 2
+    assert errors[0].startswith("s3://b/again.json: ") and "a second file" in errors[0]
+    assert errors[1].startswith("s3://b/v2.json: ") and "schema_version '2.0'" in errors[1]
 
 
 @pytest.mark.parametrize("code", ["NoSuchKey", "AccessDenied", "403"])
@@ -103,9 +122,3 @@ def test_read_file():
     s3.get_object.assert_called_once_with(Bucket="bucket", Key="qc/a.metrics.json")
     with pytest.raises(QcMetricsFileError, match="not an S3 object path"):
         read_file(s3, "/local/a.metrics.json")
-
-
-def test_the_run_fails_naming_each_bad_file():
-    raise_qc_metrics_errors([])
-    with pytest.raises(QcMetricsLoadError, match=r"1 QC metrics file\(s\)[\s\S]*s3://b/x.json \(task 7\): broken"):
-        raise_qc_metrics_errors([{"url": "s3://b/x.json", "task_id": 7, "error": "broken"}])

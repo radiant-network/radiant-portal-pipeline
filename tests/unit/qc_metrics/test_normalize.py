@@ -40,7 +40,7 @@ def _norm(sections: dict[str, dict], strategy: str | None = None) -> dict:
             doc.setdefault(group, {})[name] = values
         else:
             doc[group] = values
-    return {m.key: m for m in normalize(parse_metrics_json(json.dumps(doc).encode()).metrics, strategy)}
+    return dict(normalize(parse_metrics_json(json.dumps(doc).encode()).metrics, strategy))
 
 
 def _num(rows, key):
