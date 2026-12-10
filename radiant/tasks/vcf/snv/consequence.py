@@ -22,6 +22,7 @@ import logging
 import re
 from collections import Counter
 from typing import NamedTuple
+from urllib.parse import unquote
 
 from cyvcf2 import Variant
 from pyiceberg.schema import NestedField, Schema
@@ -355,8 +356,9 @@ def process_consequence(
             exon = exon_field.split("/") if exon_field else []
             vep_impact = fields[i_impact] if i_impact is not None else None
             hgvsg = fields[i_hgvsg] if i_hgvsg is not None else None
-            hgvsp = fields[i_hgvsp] if i_hgvsp is not None else None
-            hgvsc = fields[i_hgvsc] if i_hgvsc is not None else None
+            # VEP URL-escapes CSQ values: a synonymous change comes as `p.Ser81%3D`.
+            hgvsp = unquote(fields[i_hgvsp]) if i_hgvsp is not None else None
+            hgvsc = unquote(fields[i_hgvsc]) if i_hgvsc is not None else None
             picked = (fields[i_pick] if i_pick is not None else None) == "1"
             # Split rather than stored raw: `transcript_id` is a primary-key column and must
             # mean the same thing on both catalogues. See `strip_transcript_version`.

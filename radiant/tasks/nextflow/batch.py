@@ -27,7 +27,7 @@ ANNOTATION_TASK_TYPE = "radiant_germline_annotation"
 # The Ferlab pipeline that produced the slivar VCF -- deliberately not the variant caller
 # upstream of this run. The revision the launcher image pins (`PIPELINE_REV` in
 # Dockerfile.nextflow.launcher). Bump both together.
-ANNOTATION_PIPELINE = ("snv-post-processing", "v4.0.0")
+ANNOTATION_PIPELINE = ("snv-post-processing", "3c8a4c8")
 
 # The spelling already stored in the tenant databases. The casing is odd on purpose:
 # matching what is there matters more than being right about it here.

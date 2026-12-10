@@ -53,6 +53,12 @@ def test_one_sample():
     assert occ is not None
 
 
+def test_quality_keeps_its_decimals():
+    v = variant("test_occurrence_one_sample.vcf")
+    occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common)[1]
+    assert occ["quality"] == pytest.approx(44.64)
+
+
 def test_homozygous():
     v = variant("test_occurrence_zygosity.vcf")
     occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common).get(1, None)
@@ -170,8 +176,15 @@ def test_multi_sample():
 def test_adjust_zygosity_and_calls():
     assert adjust_calls_and_zygosity([0, 0], ZYGOSITY_WT, 2, 7) == ([-1, -1], "UNK")
     assert adjust_calls_and_zygosity([0], ZYGOSITY_WT, 2, 7) == ([-1], "UNK")
-    assert adjust_calls_and_zygosity([0, 1], ZYGOSITY_HET, 7, 2) == ([-1, -1], "UNK")
-    assert adjust_calls_and_zygosity([1, 1], ZYGOSITY_HOM, 7, 2) == ([-1, -1], "UNK")
+    assert adjust_calls_and_zygosity([0, 1], ZYGOSITY_HET, 4, 2) == ([0, 1], "HET")
+    assert adjust_calls_and_zygosity([0, 1], ZYGOSITY_HET, 3, 2) == ([-1, -1], "UNK")
+    assert adjust_calls_and_zygosity([0, 1], ZYGOSITY_HET, 20, 1) == ([-1, -1], "UNK")
+    assert adjust_calls_and_zygosity([0, 1], ZYGOSITY_HET, 20, 0) == ([-1, -1], "UNK")
+    assert adjust_calls_and_zygosity([1, 1], ZYGOSITY_HOM, 20, 0) == ([-1, -1], "UNK")
+    assert adjust_calls_and_zygosity([1, 1], ZYGOSITY_HOM, 3, 2) == ([-1, -1], "UNK")
+    assert adjust_calls_and_zygosity([0, 1], ZYGOSITY_HET, 1, 3) == ([0, 1], "HET")
+    assert adjust_calls_and_zygosity([0, 1], ZYGOSITY_HET, -1, -1) == ([0, 1], "HET")
+    assert adjust_calls_and_zygosity([0, 0], ZYGOSITY_WT, 0, 0) == ([0, 0], "WT")
     assert adjust_calls_and_zygosity([-1, -1], ZYGOSITY_UNK, 7, 2) == ([-1, -1], "UNK")
     assert adjust_calls_and_zygosity([0, 0], ZYGOSITY_WT, 7, 2) == ([0, 0], "WT")
     assert adjust_calls_and_zygosity([0], ZYGOSITY_WT, 7, 2) == ([0], "WT")
