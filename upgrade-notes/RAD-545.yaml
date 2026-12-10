@@ -1,21 +1,19 @@
 actions:
-  - when: before
+  - when: after
     do: >-
-      Pause radiant-reannotate-open-data. Keep it paused until the deploy is done: the gnomAD insert of the old DAGs
-      fails against the migrated table.
+      Pause radiant-reannotate-open-data. Keep it paused until the new columns are filled: until the ALTER below,
+      the gnomAD insert of radiant-import-open-data, which it triggers, fails against the unmigrated table.
     preconditions:
-      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+      - No import is running (radiant-import-open-data, radiant-reannotate-open-data).
     refs:
       - radiant-reannotate-open-data
     check: radiant-reannotate-open-data shows as paused.
-  - when: before
+  - when: after
     do: >-
       Add the gnomAD grpmax and FAF95 max columns to gnomad_joint. Run the ALTER of the migration file in the base
-      database, until FINISHED, right before the deploy. It needs the RAD-618 rename of gnomad_genomes_v3 to
-      gnomad_joint. Against an unmigrated table, the gnomAD import of radiant-import-open-data fails. New deployments
-      must not run it.
+      database, until FINISHED. New deployments must not run it.
     preconditions:
-      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+      - The RAD-618 migration has run, so the table is named gnomad_joint.
     refs:
       - radiant/dags/sql/radiant/migrations/RAD-545_gnomad_joint_add_grpmax_faf95.sql
     check: >-
@@ -26,6 +24,10 @@ actions:
       Fill the new columns, then unpause radiant-reannotate-open-data. Trigger radiant-import-open-data with
       force_import true. It re-imports every open-data source, not only gnomAD, so it takes as long as a full
       open-data import. Without force_import, gnomad_joint waits for the next OpenDataLake publish of gnomAD.
+    preconditions:
+      - >-
+        RADIANT_OPEN_DATA_REF reads a gnomad_joint_v1 release of contract 1.1 or later (latest does), or the gnomAD
+        insert fails on the missing source columns.
     refs:
       - radiant-import-open-data
       - radiant-reannotate-open-data
