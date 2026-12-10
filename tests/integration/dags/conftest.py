@@ -73,6 +73,8 @@ _OPEN_DATA_CONTRACT_TABLES = {
     # Only the columns the gene_reference_transcript build reads, not the whole contracts.
     "ensembl_transcript_v1": None,
     "mane_v1": None,
+    # RAD-605: only the columns ensembl_cds_insert.sql reads.
+    "ensembl_cds_v1": None,
     "hpo_genes_v1": None,
     "hpo_terms_v1": None,
     "mondo_v1": None,

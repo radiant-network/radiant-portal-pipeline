@@ -212,6 +212,21 @@ with DAG(
             )
         )
 
+    # RAD-605: a contract source with no pre-contract table, like `mane`: nothing to read when it is held back.
+    data_tasks.append(
+        RadiantStarRocksOperator(
+            task_id="insert_ensembl_cds",
+            task_display_name="ensembl_cds Insert Data",
+            sql="./sql/open_data/ensembl_cds_insert.sql",
+            submit_task_options=SubmitTaskOptions(max_query_timeout=3600, poll_interval=30),
+            trigger_rule="none_failed",
+            skip_if=(
+                "{{ (not mapping.get('iceberg_ensembl_cds_is_contract'))"
+                f" or ({skip_unchanged('ensembl_cds')}) }}}}"
+            ),
+        )
+    )
+
     # Built from two contract sources with no pre-contract table: nothing to read when either is held back,
     # and rebuilt when either has a new snapshot.
     data_tasks.append(

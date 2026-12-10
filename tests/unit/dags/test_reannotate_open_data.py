@@ -87,6 +87,7 @@ def test_the_ui_lists_the_phases_in_order(dag):
         "snv_variant",
         "snv_consequence",
         "cnv_occurrence",
+        "snv_cnv_comphet",
         "rebuilds_complete",
         "record_open_data_release",
         "release_import_lock",
@@ -139,6 +140,7 @@ def test_release_is_recorded_only_after_every_rebuild(dag):
         "snv_variant.insert_snv_variant_part",
         "snv_consequence.insert_snv_consequence_filter_part",
         "cnv_occurrence.reannotate_somatic_cnv_occurrence",
+        "snv_cnv_comphet.insert_germline_snv_cnv_comphet",
     ):
         assert _reaches(dag, dag.get_task(task_id), rebuilds_complete), task_id
 
@@ -342,6 +344,7 @@ _MAPPED_TASK_IDS = {
     "snv_consequence.insert_snv_consequence_filter_part",
     "cnv_occurrence.reannotate_germline_cnv_occurrence",
     "cnv_occurrence.reannotate_somatic_cnv_occurrence",
+    "snv_cnv_comphet.insert_germline_snv_cnv_comphet",
 }
 
 # One tenant with several parts, one with a single part -- enough for a repeated label to collide.
@@ -403,6 +406,7 @@ def test_map_index_labels_are_unique_across_the_fan_out(dag):
         ],
         "cnv_occurrence.reannotate_germline_cnv_occurrence": cnv_params,
         "cnv_occurrence.reannotate_somatic_cnv_occurrence": cnv_params,
+        "snv_cnv_comphet.insert_germline_snv_cnv_comphet": tenants,
     }
 
     for task_id, expand_kwargs in expansions.items():
@@ -457,6 +461,7 @@ _GATED_STATEMENTS = {
     "snv_consequence.insert_snv_consequence_filter_part": "snv_consequence",
     "cnv_occurrence.reannotate_germline_cnv_occurrence": "cnv_occurrence",
     "cnv_occurrence.reannotate_somatic_cnv_occurrence": "cnv_occurrence",
+    "snv_cnv_comphet.insert_germline_snv_cnv_comphet": "snv_cnv_comphet",
 }
 
 # RAD-46: the statements recompute_frequencies opens on top of their gate -- the variant rebuild that
@@ -467,6 +472,8 @@ _OPENED_BY_RECOMPUTE = {
     "snv_variant.insert_snv_variant_part",
     "cnv_occurrence.reannotate_germline_cnv_occurrence",
     "cnv_occurrence.reannotate_somatic_cnv_occurrence",
+    # RAD-605: the pairs read the recomputed cohort frequencies.
+    "snv_cnv_comphet.insert_germline_snv_cnv_comphet",
 }
 
 # RAD-46: the frequency recompute, off unless the param is set. No gate can open it: the frequencies
@@ -589,7 +596,7 @@ def test_the_gate_renders_to_a_real_bool(dag, gates, force, skipped):
 
 # --- Frequency recompute (RAD-46) ----------------------------------------------------------------
 
-_CLOSED_GATES = {"snv_variant": False, "snv_consequence": False, "cnv_occurrence": False}
+_CLOSED_GATES = {"snv_variant": False, "snv_consequence": False, "cnv_occurrence": False, "snv_cnv_comphet": False}
 
 
 def test_recompute_frequencies_defaults_to_off(dag):

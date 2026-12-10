@@ -125,6 +125,11 @@ REANNOTATION_SOURCES = {
         "iceberg_ensembl_gene",
         "iceberg_gnomad_sv",
     },
+    # germline_snv_cnv_comphet_insert.sql reads these two directly, and the three tables above.
+    "snv_cnv_comphet": {
+        "iceberg_ensembl_cds",
+        "iceberg_ensembl_gene",
+    },
 }
 
 
@@ -248,6 +253,10 @@ def branches_to_reannotate(conf: dict | None = None, changed: set[str] | None = 
         changed = changed_sources(conf)
     gates = {branch: bool(changed & sources) for branch, sources in REANNOTATION_SOURCES.items()}
     gates["cnv_occurrence"] = gates["cnv_occurrence"] or gates["snv_variant"]
+    # The pairs read the gnomAD, SpliceAI and cohort frequencies the three other branches rebuild.
+    gates["snv_cnv_comphet"] = (
+        gates["snv_cnv_comphet"] or gates["snv_variant"] or gates["snv_consequence"] or gates["cnv_occurrence"]
+    )
     return gates
 
 

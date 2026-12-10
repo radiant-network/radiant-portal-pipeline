@@ -68,6 +68,7 @@ def test_nothing_moved_means_nothing_to_reannotate(state):
         "snv_variant": False,
         "snv_consequence": False,
         "cnv_occurrence": False,
+        "snv_cnv_comphet": False,
     }
 
 
@@ -117,6 +118,7 @@ def test_an_empty_ledger_reannotates_everything(state):
         "snv_variant": True,
         "snv_consequence": True,
         "cnv_occurrence": True,
+        "snv_cnv_comphet": True,
     }
 
 
@@ -221,6 +223,7 @@ def test_nothing_readable_at_all_gates_nothing_out():
             "snv_variant": True,
             "snv_consequence": True,
             "cnv_occurrence": True,
+            "snv_cnv_comphet": True,
         }
 
 
@@ -388,3 +391,12 @@ def test_snapshots_projects_the_refs_it_is_handed():
     refs = {_VARIANT_SOURCE: {"snapshot": 9104, "dataset_version": "2026-09-22"}}
     with patch.object(open_data, "_query", side_effect=AssertionError("must not query")):
         assert open_data.resolve_current_snapshots(_CONF, refs=refs) == {_VARIANT_SOURCE: 9104}
+
+
+@pytest.mark.parametrize("moved", [_VARIANT_SOURCE, _CONSEQUENCE_SOURCE, _CNV_SOURCE, "iceberg_ensembl_cds"])
+def test_every_rebuilt_input_of_the_snv_cnv_pairs_rebuilds_them(state, moved):
+    """RAD-605: the pairs read the variants, consequences and CNV occurrences the other branches rebuild, and the
+    CDS segments directly."""
+    state(_all_contract() | {moved: 101}, _recorded_at())
+
+    assert branches_to_reannotate(_CONF)["snv_cnv_comphet"] is True

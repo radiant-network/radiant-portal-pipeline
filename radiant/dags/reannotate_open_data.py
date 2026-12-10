@@ -406,6 +406,20 @@ def reannotate_open_data():
 
         reannotate_germline_cnv >> reannotate_somatic_cnv
 
+    # RAD-605: the SNV x CNV pairs of each tenant, last: they read the variants, consequences and CNV occurrences.
+    with TaskGroup(group_id="snv_cnv_comphet") as tg_snv_cnv_comphet:
+        RadiantStarRocksOperator.partial(
+            task_id="insert_germline_snv_cnv_comphet",
+            task_display_name="[StarRocks] Rebuild all Germline SNV x CNV Compound Hets",
+            sql="./sql/radiant/germline_snv_cnv_comphet_insert.sql",
+            skip_if=gated("snv_cnv_comphet", opened_by=RECOMPUTE_FREQUENCIES),
+            map_index_template="{{ task.tenant_code }}",
+            parameters={"tenant_code": "{{ tenant_code }}"},
+            submit_task_options=std_submit_task_opts,
+            trigger_rule=TriggerRule.NONE_FAILED,
+            pool=STARROCKS_INSERT_POOL,
+        ).expand(tenant_code=all_tenants)
+
     # Checkpoints
 
     accumulators_reannotated = EmptyOperator(
@@ -455,7 +469,7 @@ def reannotate_open_data():
     accumulators_reannotated >> tg_frequencies >> frequencies_recomputed
     frequencies_recomputed >> tg_variants >> snv_variants_rebuilt
     snv_variants_rebuilt >> tg_consequences >> snv_consequences_rebuilt
-    snv_consequences_rebuilt >> tg_cnv >> rebuilds_complete
+    snv_consequences_rebuilt >> tg_cnv >> tg_snv_cnv_comphet >> rebuilds_complete
 
     rebuilds_complete >> record_release >> _release_import_lock
 
