@@ -24,9 +24,14 @@ def local_mapping(starrocks_session, open_data_iceberg_tables, radiant_mapping):
         "starrocks_dbnsfp": f"{database_name}.test_dbnsfp_{suffix}",
         "starrocks_gnomad_constraint": f"{database_name}.test_gnomad_constraint_{suffix}",
         "starrocks_gnomad_joint": f"{database_name}.test_gnomad_joint_{suffix}",
+        "local_variant_lookup": f"{database_name}.test_variant_lookup_{suffix}",
     }
     _create_table(starrocks_session, "radiant", "variant_lookup", mapping, truncate=False)
+    with open(os.path.join(_SQL_DIR, "radiant", "init", "variant_id_udf.sql")) as f_in:
+        udf_sql = jinja2.Template(f_in.read()).render({"params": {"udf_release_version": "v2.0.0"}})
     with starrocks_session.cursor() as cursor:
+        # The inserts call GET_VARIANT_ID; without this, the file passes only after a test that creates it.
+        cursor.execute(udf_sql)
         for table in ("iceberg_dbnsfp", "iceberg_gnomad_constraint", "iceberg_gnomad_joint"):
             # The mapping value carries the ref clause, which REFRESH does not take.
             cursor.execute(f"REFRESH EXTERNAL TABLE {mapping[table].split(' VERSION AS OF ')[0]}")
@@ -34,16 +39,25 @@ def local_mapping(starrocks_session, open_data_iceberg_tables, radiant_mapping):
     yield mapping
 
     with starrocks_session.cursor() as cursor:
-        for table in ("starrocks_dbnsfp", "starrocks_gnomad_constraint", "starrocks_gnomad_joint"):
+        for table in (
+            "starrocks_dbnsfp",
+            "starrocks_gnomad_constraint",
+            "starrocks_gnomad_joint",
+            "local_variant_lookup",
+        ):
             cursor.execute(f"DROP TABLE IF EXISTS {mapping[table]} FORCE")
+
+
+def _run(starrocks_session, mapping, sql_name):
+    with open(os.path.join(_SQL_DIR, "open_data", f"{sql_name}.sql")) as f_in:
+        sql = jinja2.Template(f_in.read()).render({"mapping": mapping})
+    with starrocks_session.cursor() as cursor:
+        cursor.execute(sql)
 
 
 def _insert(starrocks_session, mapping, table_name):
     _create_table(starrocks_session, "open_data", table_name, mapping, truncate=False)
-    with open(os.path.join(_SQL_DIR, "open_data", f"{table_name}_insert.sql")) as f_in:
-        sql = jinja2.Template(f_in.read()).render({"mapping": mapping})
-    with starrocks_session.cursor() as cursor:
-        cursor.execute(sql)
+    _run(starrocks_session, mapping, f"{table_name}_insert")
 
 
 def _fetch(starrocks_session, sql):
@@ -96,7 +110,12 @@ def _nulls_first(row):
 
 
 def test_gnomad_joint_copies_grpmax_and_faf95(starrocks_session, local_mapping):
-    _insert(starrocks_session, local_mapping, "gnomad")
+    # As the import does: first the hashes of the variants GET_VARIANT_ID cannot encode (long indels), or their
+    # locus_id is NULL and the insert filters them. A local lookup keeps those rows out of the shared one.
+    mapping = {**local_mapping, "starrocks_variant_lookup": local_mapping["local_variant_lookup"]}
+    _create_table(starrocks_session, "radiant", "variant_lookup", mapping, truncate=False)
+    _run(starrocks_session, mapping, "gnomad_insert_hashes")
+    _insert(starrocks_session, mapping, "gnomad")
 
     source = _fetch(
         starrocks_session,
