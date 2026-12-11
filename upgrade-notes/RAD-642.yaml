@@ -1,0 +1,15 @@
+actions:
+  - when: after
+    do: >-
+      Re-import the germline SNV tasks annotated by snv-post-processing 99f5b26. Their occurrences took filter from
+      the row FILTER, which is PASS when any family member passes; this release reads each sample's FORMAT/FT. Pause
+      radiant-case-scheduler, then run section 1 of the migration file in the base database. Trigger radiant-import
+      manually with notify false, so that radiant-case-release emails no laboratory for these cases. Wait until it and
+      every radiant-import-part run it triggers succeed, then unpause radiant-case-scheduler.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+      - radiant-case-scheduler is paused, so that no scheduled import loads the marked tasks with notify true.
+    refs:
+      - radiant/dags/sql/radiant/migrations/RAD-642_germline_snv_sample_filter_reimport.sql
+      - radiant-import
+    check: The pending query of the RAD-642 migration file returns 0.
