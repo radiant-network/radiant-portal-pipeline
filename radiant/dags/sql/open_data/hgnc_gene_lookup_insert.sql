@@ -22,14 +22,16 @@ current_ids AS (
     UNION ALL
     SELECT 'entrez' AS id_type, entrez_id AS id, hgnc_id FROM genes WHERE entrez_id IS NOT NULL
 ),
--- An id that no gene of the release carries: the gene its historical pairs name, when they name only one.
+-- An id that no gene of the release carries: the gene its historical pairs lead to, merges followed, when
+-- they lead to only one. A gene that cannot be followed still counts as a candidate of its own.
 historical_ids AS (
     SELECT x.id_type, x.id, MIN(x.hgnc_id) AS hgnc_id
     FROM {{ mapping.iceberg_hgnc_xref }} x
+    LEFT JOIN resolved r ON r.hgnc_id = x.hgnc_id
     LEFT ANTI JOIN current_ids c ON c.id_type = x.id_type AND c.id = x.id
     WHERE x.id_type IN ('ensembl', 'entrez')
     GROUP BY x.id_type, x.id
-    HAVING COUNT(DISTINCT x.hgnc_id) = 1
+    HAVING COUNT(DISTINCT COALESCE(r.target_id, x.hgnc_id)) = 1
 ),
 current_symbols AS (
     SELECT symbol AS id, MIN(hgnc_id) AS hgnc_id

@@ -72,6 +72,8 @@ def matched_by(lookup, lookup_table, starrocks_session):
         ("ENSG00000215695", _DDI2),
         # The symbol is the current one, whatever the gene was called when the id was read.
         ("ENSG00000204104", _IFT54),
+        # History names RSC1A1 and DDI2, the gene RSC1A1 was merged into: one gene once the merge is followed.
+        ("ENSG00000900018", _DDI2),
     ],
 )
 def test_an_ensembl_id_resolves_to_the_current_gene(lookup, ensembl_id, expected):
@@ -91,6 +93,11 @@ def test_a_current_ensembl_id_wins_over_its_history(lookup):
 
 def test_an_ensembl_id_with_two_historical_genes_gets_no_row(lookup):
     assert ("ensembl", "ENSG00000900014") not in lookup
+
+
+def test_a_historical_gene_that_cannot_be_followed_still_makes_the_id_ambiguous(lookup):
+    """History names MYH16 and ABALON, withdrawn without successor: the id may have meant either."""
+    assert ("ensembl", "ENSG00000900019") not in lookup
 
 
 @pytest.mark.parametrize(
@@ -251,6 +258,7 @@ def test_a_gene_still_in_the_release_resolves_to_itself_though_withdrawn_elsewhe
         (("ensembl", "ENSG00000293560"), "current"),
         # Only a past release had it.
         (("ensembl", "ENSG00000002079"), "previous"),
+        (("ensembl", "ENSG00000900018"), "previous"),
         (("entrez", "84176"), "current"),
         (("entrez", "6248"), "previous"),
         (("hgnc", "HGNC:8957"), "current"),
