@@ -1,4 +1,4 @@
-INSERT OVERWRITE {{ mapping.starrocks_gnomad_genomes_v3 }}
+INSERT OVERWRITE {{ mapping.starrocks_gnomad_joint }}
 SELECT
     COALESCE(GET_VARIANT_ID(t.chromosome, t.start, t.reference, t.alternate), v.locus_id) as locus_id,
 {% if mapping.iceberg_gnomad_joint_is_contract %}

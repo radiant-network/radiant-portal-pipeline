@@ -1,0 +1,36 @@
+actions:
+  - when: before
+    do: >-
+      Pause radiant-import, radiant-import-open-data and radiant-reannotate-open-data. Keep them paused until the
+      deploy is done: the old DAGs fail against the renamed schema.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant-import
+      - radiant-import-open-data
+      - radiant-reannotate-open-data
+    check: radiant-import, radiant-import-open-data and radiant-reannotate-open-data show as paused.
+  - when: before
+    do: >-
+      Rename gnomad_genomes_v3 to gnomad_joint and gnomad_v3_af to gnomad_af. Run the base database block of the
+      migration file, then the tenant block in every tenant database, right before the deploy. The portal backend and
+      the MCP read the column, so deploy their versions with gnomad_af in the same window: the old ones fail after the
+      migration. New deployments must not run it.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+      - >-
+        The portal's refresh-tenants has run from a release with RAD-619, so that the Ranger policy
+        sr_access_shared_gnomad_legacy_view lets non-admin users read the legacy view gnomad_genomes_v3.
+    refs:
+      - radiant/dags/sql/radiant/migrations/RAD-618_gnomad_unversioned_names.sql
+    check: >-
+      DESC of gnomad_joint, snv__staging_variant, snv__variant and snv__variant_partitioned match their
+      init/*_create_table.sql, and the view gnomad_genomes_v3 returns as many rows as gnomad_joint.
+  - when: after
+    do: >-
+      Unpause radiant-import, radiant-import-open-data and radiant-reannotate-open-data.
+    refs:
+      - radiant-import
+      - radiant-import-open-data
+      - radiant-reannotate-open-data
+    check: radiant-import, radiant-import-open-data and radiant-reannotate-open-data are unpaused.
