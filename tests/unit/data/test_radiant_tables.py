@@ -36,6 +36,7 @@ def test_tenant_routes_per_tenant_tables_to_tenant_database():
     # ... while base tables stay in RADIANT_DATABASE.
     assert mapping["starrocks_snv_staging_variant"] == "radiant.snv__staging_variant"
     assert mapping["starrocks_staging_sequencing_experiment"] == "radiant.staging_sequencing_experiment"
+    assert mapping["starrocks_gnomad_joint"] == "radiant.gnomad_joint"
 
 
 def test_tenant_database_name_uses_template():

@@ -23,6 +23,7 @@ def test_each_code_leads_to_one_scheduler_decision():
         ReasonCode.PENDING_ALIGNMENT: Decision.WAIT,
         ReasonCode.MISSING_INPUT: Decision.BLOCKED,
         ReasonCode.AMBIGUOUS_INPUT: Decision.BLOCKED,
+        ReasonCode.INVALID_INPUT: Decision.BLOCKED,
         ReasonCode.MISSING_ALIQUOT: Decision.BLOCKED,
         ReasonCode.PROBAND_COUNT: Decision.BLOCKED,
         ReasonCode.UNSUPPORTED_SAMPLES: Decision.BLOCKED,

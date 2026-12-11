@@ -263,6 +263,29 @@ def test_named_cases_limit_what_runs_not_what_is_decided():
     assert decided["run_case_ids"] == [3]
 
 
+def test_qc_metrics_items_are_tasks_named_by_task_id():
+    from radiant.tasks.journal import Pipeline
+
+    def member(task_id, case_id, seq_id):
+        return {
+            "task_id": task_id,
+            "case_id": case_id,
+            "tenant_code": "radiant",
+            "seq_id": seq_id,
+            "aliquot": f"A{seq_id}",
+            "strategy": "wgs",
+            "file_count": 1,
+            "loaded": False,
+            "named": True,
+            "last_decision": None,
+            "last_reasons": None,
+        }
+
+    decided = case_status.decide_run(Pipeline.QC_METRICS, [member(71, 1, 1), member(72, 2, 2)], [], named=[72])
+    assert [(e["case_id"], e["item_key"]) for e in decided["entries"]] == [(2, "72")]
+    assert decided["run_task_ids"] == [72]
+
+
 def test_an_excluded_tenant_is_not_moved():
     from radiant.tasks.journal import Pipeline
 

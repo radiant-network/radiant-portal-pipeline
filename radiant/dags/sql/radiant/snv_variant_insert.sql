@@ -28,7 +28,7 @@ SELECT
     COALESCE(COALESCE(sf.pc_tn_wxs, 0) / NULLIF((SELECT pn_tn_wxs FROM somatic_pn), 0), 0)  AS somatic_pf_tn_wxs,
     COALESCE(COALESCE(sf.pc_to_wgs, 0) / NULLIF((SELECT pn_to_wgs FROM somatic_pn), 0), 0)  AS somatic_pf_to_wgs,
     COALESCE(COALESCE(sf.pc_to_wxs, 0) / NULLIF((SELECT pn_to_wxs FROM somatic_pn), 0), 0)  AS somatic_pf_to_wxs,
-    v.gnomad_v3_af,
+    v.gnomad_af,
     v.topmed_af,
     v.tg_af,
     COALESCE(gf.pc_wgs, 0)                                                                  AS germline_pc_wgs,
