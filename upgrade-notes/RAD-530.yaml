@@ -23,7 +23,7 @@ actions:
     preconditions:
       - >-
         The Airflow workers can read the buckets of the QC outputs with s3:GetObject on their own AWS identity: they
-        read each metrics.json. Without it, each file is reported as invalid_input and its QC task is blocked.
+        read each metrics.json. Without it, the run fails, and the next run retries once the permission is granted.
     refs:
       - radiant-import-qc-metrics
     check: >-

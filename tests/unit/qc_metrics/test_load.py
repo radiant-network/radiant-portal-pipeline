@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 from botocore.exceptions import ClientError
 
-from radiant.tasks.qc_metrics.load import build_rows, read_file, read_task
+from radiant.tasks.qc_metrics.load import build_rows, load_tasks, raise_unread_tasks, read_file, read_task
 from radiant.tasks.qc_metrics.parse import QcMetricsFileError
 
 MEMBERS = {
@@ -100,19 +100,42 @@ def test_a_task_reports_each_bad_file_and_a_second_file_for_one_member():
     assert errors[1].startswith("s3://b/v2.json: ") and "schema_version '2.0'" in errors[1]
 
 
-@pytest.mark.parametrize("code", ["NoSuchKey", "AccessDenied", "403"])
-def test_a_file_s3_cannot_read_for_good_is_a_bad_file(code):
+@pytest.mark.parametrize("code", ["NoSuchKey", "404"])
+def test_a_missing_file_is_a_bad_file(code):
     s3 = MagicMock()
     s3.get_object.side_effect = ClientError({"Error": {"Code": code}}, "GetObject")
     with pytest.raises(QcMetricsFileError, match=code):
         read_file(s3, "s3://bucket/a.metrics.json")
 
 
-def test_another_s3_error_fails_the_task():
+@pytest.mark.parametrize("code", ["AccessDenied", "403", "NoSuchBucket", "SlowDown"])
+def test_another_s3_error_fails_the_task(code):
     s3 = MagicMock()
-    s3.get_object.side_effect = ClientError({"Error": {"Code": "SlowDown"}}, "GetObject")
+    s3.get_object.side_effect = ClientError({"Error": {"Code": code}}, "GetObject")
     with pytest.raises(ClientError):
         read_file(s3, "s3://bucket/a.metrics.json")
+
+
+def test_a_task_s3_cannot_read_is_left_to_the_next_run_and_the_tasks_after_it_load():
+    members = [{**MEMBERS[a], "task_id": t, "loaded": False} for a, t in (("S11", 501), ("S12", 502))]
+    files = [{"task_id": 501, "url": "s3://denied/11.json"}, {"task_id": 502, "url": "s3://b/12.json"}]
+
+    def get_object(Bucket, Key):
+        if Bucket == "denied":
+            raise ClientError({"Error": {"Code": "AccessDenied"}}, "GetObject")
+        return {"Body": io.BytesIO(_file("S12", []))}
+
+    s3 = MagicMock()
+    s3.get_object.side_effect = get_object
+    conn = MagicMock()
+    mapping = {k: k for k in ("starrocks_qc_metric", "starrocks_qc_relatedness", "starrocks_staging_qc_metric")}
+    loaded = load_tasks(conn, s3, members, files, lambda _tenant: mapping)
+    assert loaded["errors"] == {"502": []}
+    assert list(loaded["unread"]) == ["501"] and "AccessDenied" in loaded["unread"]["501"]
+    conn.commit.assert_called_once()
+    with pytest.raises(RuntimeError, match="task 501: .*AccessDenied"):
+        raise_unread_tasks(loaded["unread"])
+    raise_unread_tasks({})
 
 
 def test_read_file():

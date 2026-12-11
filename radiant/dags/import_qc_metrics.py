@@ -4,6 +4,7 @@
     fetch_facts -> decide -> journal
                       +-> has_tasks -> acquire_import_lock -> load_qc_metrics -> release_import_lock (teardown)
                                                                              -> journal_outcomes (teardown)
+                                                                             -> check_qc_metrics_files
 
 It decides its own items (`radiant.dags.pipeline_decision`): one per (case, QC task), on
 `sql/clinical/qc_metrics_facts_select.sql`, journaled as `qc_metrics`. It moves no status. `task_ids` limits the run
@@ -104,7 +105,7 @@ def import_qc_metrics():
         release_lock(bucket=RADIANT_LOCK_S3_BUCKET, name=IMPORT_MUTEX_LOCK_NAME, holder=_holder())
 
     @task(task_id="load_qc_metrics", task_display_name="[PyOp/StarRocks] Load the QC metrics files")
-    def load_qc_metrics(decided: dict) -> dict[str, list[str]]:
+    def load_qc_metrics(decided: dict) -> dict[str, dict[str, Any]]:
         import boto3
         from airflow.hooks.base import BaseHook
         from airflow.sdk import get_current_context
@@ -125,6 +126,13 @@ def import_qc_metrics():
             lambda tenant: get_radiant_mapping(dag_conf, tenant_code=tenant),
         )
 
+    # A leaf no task waits on, like `check_gene_coverage_files`: the run goes red, the other tasks still loaded.
+    @task(task_id="check_qc_metrics_files", task_display_name="[PyOp] Fail on the QC tasks S3 could not read")
+    def check_qc_metrics_files(loaded: dict) -> None:
+        from radiant.tasks.qc_metrics.load import raise_unread_tasks
+
+        raise_unread_tasks(loaded["unread"])
+
     # Retried: the run's state ignores this teardown, so a failed write is only seen on its own task.
     @task(
         task_id="journal_outcomes",
@@ -142,7 +150,8 @@ def import_qc_metrics():
         from radiant.tasks.qc_metrics.resolve import fetch_facts, outcome_entries
 
         context = get_current_context()
-        errors: Any = context["ti"].xcom_pull(task_ids="load_qc_metrics")
+        loaded: Any = context["ti"].xcom_pull(task_ids="load_qc_metrics")
+        errors = loaded["errors"] if loaded else None
         # No task named reads every candidate: an empty run has nothing to check.
         run = decided["run_task_ids"]
         after = fetch_facts(run, context["dag_run"].conf or {}) if run else []
@@ -155,6 +164,7 @@ def import_qc_metrics():
     release = release_import_lock()
     has_tasks(decided) >> acquire >> load >> release
     release.as_teardown(setups=acquire)
+    check_qc_metrics_files(load)
     # A teardown: it runs whatever happened before it, so a load that failed still journals its items `failed`.
     load >> journal_outcomes(decided).as_teardown()
 

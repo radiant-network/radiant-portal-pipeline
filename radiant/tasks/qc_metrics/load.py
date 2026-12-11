@@ -9,6 +9,7 @@ so writing a member again upserts; `raw_qc_metric` has a duplicate key: only the
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 from urllib.parse import urlparse
 
 import jinja2
@@ -19,8 +20,9 @@ from radiant.tasks.qc_metrics.parse import QcMetricsFileError, finite_number, pa
 
 LOGGER = logging.getLogger(__name__)
 
-# The S3 error codes of a file that cannot be read for good. Any other error (throttling, network, 5xx) fails the task.
-_FILE_ERROR_CODES = frozenset({"NoSuchKey", "NoSuchBucket", "AccessDenied", "404", "403"})
+# The S3 error codes of a missing file. Any other S3 error (permission, bucket, throttling, 5xx) is the environment's,
+# not the file's: `load_tasks` leaves its task to the next run.
+_FILE_ERROR_CODES = frozenset({"NoSuchKey", "404"})
 
 MAX_STATEMENT_BYTES = 8 * 1024 * 1024
 # The per-tenant tables, created in each tenant the load writes to. `raw_qc_metric` is shared: the init DAG creates it.
@@ -158,9 +160,12 @@ def _write_task(conn, mapping: dict, files: list[FileRows]) -> None:
 
 def load_tasks(
     conn, s3_client, members: list[dict], files: list[dict], mapping_for: Callable[[str], dict]
-) -> dict[str, list[str]]:
+) -> dict[str, dict[str, Any]]:
     """Load the QC tasks decided `run`. `members` are their rows of `qc_metrics_facts_select.sql`, `files` their rows
-    of `qc_metrics_file_select.sql`. Returns, by task id, the errors of its bad files: empty when it loaded."""
+    of `qc_metrics_file_select.sql`. Returns `errors`, by task id the errors of its bad files (empty when it loaded),
+    and `unread`, by task id the S3 error that kept its files from being read: such a task is left to the next run."""
+    from botocore.exceptions import ClientError
+
     members_by_task: dict[int, dict[str, dict]] = {}
     for m in members:
         members_by_task.setdefault(m["task_id"], {})[m["aliquot"]] = m
@@ -169,11 +174,18 @@ def load_tasks(
         urls_by_task.setdefault(f["task_id"], []).append(f["url"])
 
     errors: dict[str, list[str]] = {}
+    unread: dict[str, str] = {}
     prepared: set[str] = set()
     for task_id, task_members in sorted(members_by_task.items()):
         tenant = next(iter(task_members.values()))["tenant_code"]
         mapping = mapping_for(tenant)
-        task_files, task_errors = read_task(s3_client, urls_by_task.get(task_id, []), task_members)
+        # Per task: one unreadable bucket must not hold back the tasks after it.
+        try:
+            task_files, task_errors = read_task(s3_client, urls_by_task.get(task_id, []), task_members)
+        except ClientError as e:
+            unread[str(task_id)] = str(e)
+            LOGGER.warning("QC task %d not read, left to the next run: %s", task_id, e)
+            continue
         errors[str(task_id)] = task_errors
         if task_errors:
             LOGGER.warning("QC task %d not loaded:\n%s", task_id, "\n".join(task_errors))
@@ -184,4 +196,11 @@ def load_tasks(
             prepared.add(tenant)
         _write_task(conn, mapping, task_files)
         LOGGER.info("QC task %d loaded: %d file(s)", task_id, len(task_files))
-    return errors
+    return {"errors": errors, "unread": unread}
+
+
+def raise_unread_tasks(unread: dict[str, str] | None) -> None:
+    """Fail with the S3 error of each QC task whose files could not be read."""
+    if unread:
+        lines = "\n".join(f"- task {task_id}: {error}" for task_id, error in sorted(unread.items()))
+        raise RuntimeError(f"{len(unread)} QC task(s) could not be read from S3:\n{lines}")

@@ -20,6 +20,11 @@ def test_the_load_runs_under_the_import_mutex_released_whatever_happens(dag_bag)
 
 
 def test_the_outcomes_are_journaled_whatever_the_load_did(dag_bag):
-    journal = dag_bag.get_dag(DAG_ID).get_task("journal_outcomes")
+    dag = dag_bag.get_dag(DAG_ID)
+    journal = dag.get_task("journal_outcomes")
     assert journal.upstream_task_ids == {"load_qc_metrics", "decide"}
     assert journal.is_teardown
+    # A leaf that is no teardown: an S3 error turns the run red.
+    check = dag.get_task("check_qc_metrics_files")
+    assert check.upstream_task_ids == {"load_qc_metrics"}
+    assert not check.is_teardown and not check.downstream_task_ids

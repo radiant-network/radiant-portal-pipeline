@@ -177,7 +177,7 @@ def _run(session, mapping, minio_instance, task_ids=(), excluded_tenants=()):
         region_name="us-east-1",
     )
     members = [r for r in facts if r["task_id"] in run]
-    errors = load_tasks(session, s3, members, files, lambda _tenant: mapping) if run else {}
+    errors = load_tasks(session, s3, members, files, lambda _tenant: mapping)["errors"] if run else {}
     with session.cursor() as cursor:
         after = _select(cursor, "clinical/qc_metrics_facts_select.sql", mapping, run) if run else []
         _journal(cursor, mapping, outcome_entries(decided["entries"], after, errors))

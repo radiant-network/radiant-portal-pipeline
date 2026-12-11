@@ -35,11 +35,13 @@ members to the next run.
 **journal_outcomes** then reads the facts again, as the import does: a task no longer among them is **succeeded**, one
 still among them is **failed**:
 
-- with **invalid_input**, when a file cannot be loaded (S3 cannot read it, not JSON, a **schema_version** other than
+- with **invalid_input**, when a file cannot be loaded (missing from S3, not JSON, a **schema_version** other than
   **1.x** or none, a **biosample.id** that is no member, a value too long, two files for one member). Nothing of the
   task is written. The next runs decide it **blocked**, journaled once. Fix the file, then run the DAG with the task
   in **task_ids**.
-- with no reason otherwise (a transient S3 or StarRocks error): the next run retries it.
+- with no reason otherwise: the next run retries it. An S3 error that is not a missing file (permission, bucket,
+  throttling) skips its task only, and **check_qc_metrics_files** then fails the run naming it. A StarRocks error
+  stops the load.
 
 A loaded task is never loaded again, even when named, as a registered somatic task is never annotated again. Only the
 members not loaded yet get raw rows: **raw_qc_metric** has a duplicate key, since **section** and **metric** exceed the
