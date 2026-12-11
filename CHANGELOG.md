@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.0.0](https://github.com/radiant-network/radiant-portal-pipeline/compare/v1.4.0...v2.0.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* **etl:** RAD-618 remove the gnomad version from the starrocks names ([#398](https://github.com/radiant-network/radiant-portal-pipeline/issues/398))
+
+### Features
+
+* **etl:** RAD-618 remove the gnomad version from the starrocks names ([#398](https://github.com/radiant-network/radiant-portal-pipeline/issues/398)) ([da3f19f](https://github.com/radiant-network/radiant-portal-pipeline/commit/da3f19f5c40acb5b870ea9317c7315788ab743d1))
+* **open-data:** RAD-545 load the gnomad grpmax and faf95 max into starrocks ([#403](https://github.com/radiant-network/radiant-portal-pipeline/issues/403)) ([d160ec2](https://github.com/radiant-network/radiant-portal-pipeline/commit/d160ec2a5741d534d70b936035f483c337e6b5f2))
+* **qc:** RAD-530 load the per-sample qc metrics json into starrocks ([#400](https://github.com/radiant-network/radiant-portal-pipeline/issues/400)) ([3dcebaf](https://github.com/radiant-network/radiant-portal-pipeline/commit/3dcebaf019019ef8a272b9df3619f7cab052a89c))
+
+
+### Bug Fixes
+
+* **data_qa:** RAD-654 skip boundary-spanning indels in the cds position test ([#412](https://github.com/radiant-network/radiant-portal-pipeline/issues/412)) ([9c1be15](https://github.com/radiant-network/radiant-portal-pipeline/commit/9c1be1539452943e61e23e96ebd702a410f6d686))
+* **etl:** RAD-642 take the germline snv filter from each sample ft ([#411](https://github.com/radiant-network/radiant-portal-pipeline/issues/411)) ([f5eec62](https://github.com/radiant-network/radiant-portal-pipeline/commit/f5eec62f7fe932c7845a697f4aa4bedabd5559e8))
+
 ## [1.4.0](https://github.com/radiant-network/radiant-portal-pipeline/compare/v1.3.0...v1.4.0) (2026-12-10)
 
 
