@@ -229,6 +229,25 @@ with DAG(
         )
     )
 
+    # Built from three contract sources with no pre-contract table: nothing to read when any is held back,
+    # and rebuilt when any has a new snapshot.
+    data_tasks.append(
+        RadiantStarRocksOperator(
+            task_id="insert_hgnc_gene_lookup",
+            task_display_name="hgnc_gene_lookup Insert Data",
+            sql="./sql/open_data/hgnc_gene_lookup_insert.sql",
+            submit_task_options=SubmitTaskOptions(max_query_timeout=3600, poll_interval=30),
+            trigger_rule="none_failed",
+            skip_if=(
+                "{{ (not mapping.get('iceberg_hgnc_is_contract'))"
+                " or (not mapping.get('iceberg_hgnc_withdrawn_is_contract'))"
+                " or (not mapping.get('iceberg_hgnc_xref_is_contract'))"
+                f" or (({skip_unchanged('hgnc')}) and ({skip_unchanged('hgnc_withdrawn')})"
+                f" and ({skip_unchanged('hgnc_xref')})) }}}}"
+            ),
+        )
+    )
+
     @task.short_circuit(
         task_id="has_cytoband_filepath",
         task_display_name="[PyOp] Cytoband Filepath Provided?",

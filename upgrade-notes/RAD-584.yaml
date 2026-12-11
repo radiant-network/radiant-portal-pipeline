@@ -1,0 +1,45 @@
+actions:
+  - when: before
+    do: >-
+      Publish the HGNC tables in OpenDataLake, or hold them back. Deploy the OpenDataLake release that adds the hgnc
+      source, then run its HGNC download DAG once with no version and wait for the import it triggers. That run
+      also lands every past release since the one of the VEP cache, which the lookup needs to resolve the Ensembl
+      ids of the VEP cache. Where it cannot be published yet, add hgnc, hgnc_withdrawn and hgnc_xref to
+      RADIANT_OPEN_DATA_USE_LEGACY_TABLES (nothing to do while it is the default *). Otherwise the preflight of
+      radiant-reannotate-open-data fails on the missing contract tables.
+    refs:
+      - radiant-hub docs/features/RAD-584-hgnc.md
+      - radiant/tasks/data/open_data.py
+    check: >-
+      SHOW TABLES in the OpenDataLake database lists hgnc_v1, hgnc_withdrawn_v1 and hgnc_xref_v1, or
+      RADIANT_OPEN_DATA_USE_LEGACY_TABLES is * or names the three.
+  - when: after
+    do: >-
+      Run radiant-init-starrocks-base-tables. It creates the hgnc_gene_lookup table in the base database, with
+      IF NOT EXISTS, so no migration is needed. Run it in every environment, including the ones that hold every
+      source back: the preflight of radiant-reannotate-open-data requires the table whatever the sources. Run it
+      with the udf_release_version in use, before the next radiant-reannotate-open-data run.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant-init-starrocks-base-tables
+      - radiant/dags/sql/open_data/init/hgnc_gene_lookup_create_table.sql
+    check: >-
+      radiant-init-starrocks-base-tables succeeds, and SHOW TABLES in the base database lists hgnc_gene_lookup.
+  - when: after
+    do: >-
+      Run radiant-import-open-data once to build the HGNC lookup. Leave force_import off: the three HGNC sources have
+      no row in open_data_release yet, so the gate rebuilds the lookup and skips every source that did not move. Set
+      skip_legacy_tables to leave the held-back sources alone, as radiant-reannotate-open-data does. Skip this step to
+      let the next radiant-reannotate-open-data run build it. Where any of the three sources is held back, the lookup
+      is not built and the table stays empty.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+      - The OpenDataLake contract tables hgnc_v1, hgnc_withdrawn_v1 and hgnc_xref_v1 are published and not held back.
+    refs:
+      - radiant-import-open-data
+      - radiant/dags/sql/open_data/hgnc_gene_lookup_insert.sql
+    check: >-
+      SELECT id_type, count(*) FROM hgnc_gene_lookup GROUP BY id_type returns the four types ensembl, entrez, symbol
+      and hgnc, SELECT matched_by, count(*) FROM hgnc_gene_lookup GROUP BY matched_by returns current, previous and
+      alias, and the data_qa tests of hgnc_gene_lookup pass (radiant-data-integrity-starrocks).
