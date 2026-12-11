@@ -89,22 +89,27 @@ def test_hemizygous():
     assert occ is not None
 
 
-def test_filter_pass():
-    v = variant("test_occurrence_filter.vcf", 1)
-    occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common).get(1, None)
-    assert occ is not None
+@pytest.mark.parametrize("index, expected", [(1, "PASS"), (2, "PASS"), (3, "CustomFilter")])
+def test_filter_without_ft_header(index, expected):
+    v = variant("test_occurrence_filter.vcf", index)
+    occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common)[1]
+    assert occ["filter"] == expected
 
 
-def test_filter_empty():
-    v = variant("test_occurrence_filter.vcf", 2)
-    occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common).get(1, None)
-    assert occ is not None
-
-
-def test_filter_defined():
-    v = variant("test_occurrence_filter.vcf", 3)
-    occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common).get(1, None)
-    assert occ is not None
+@pytest.mark.parametrize(
+    "index, expected",
+    [
+        (1, "DRAGENSnpHardQUAL;LowDepth"),  # FT set: wins over a PASS row
+        (2, "PASS"),  # FT set: wins over a filtered row
+        (3, "LowQual"),  # FT missing for the sample: the row FILTER
+        (4, "LowQual"),  # FT left out of the record: the row FILTER
+        (5, "PASS"),  # neither
+    ],
+)
+def test_filter_from_sample_ft(index, expected):
+    v = variant("test_occurrence_sample_filter.vcf", index)
+    occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common)[1]
+    assert occ["filter"] == expected
 
 
 @pytest.mark.parametrize("index, expected", [(1, 0), (2, None), (3, None), (4, 42)])

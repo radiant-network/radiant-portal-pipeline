@@ -12,7 +12,15 @@ from radiant.tasks.vcf.snv.germline.inheritance import (
     slivar_parental_origin,
     slivar_transmission_mode,
 )
-from radiant.tasks.vcf.vcf_utils import ZYGOSITY, ZYGOSITY_HET, ZYGOSITY_HOM, ZYGOSITY_WT, InfoKeys, sample_phased
+from radiant.tasks.vcf.vcf_utils import (
+    ZYGOSITY,
+    ZYGOSITY_HET,
+    ZYGOSITY_HOM,
+    ZYGOSITY_WT,
+    InfoKeys,
+    format_array,
+    sample_phased,
+)
 
 SCHEMA = merge_schemas(
     COMMON_SCHEMA,
@@ -178,6 +186,8 @@ def process_occurrence(
     gt_depths = record.gt_depths
     gt_alt_freqs = record.gt_alt_freqs
     genotypes = record.genotypes
+    # Each sample's own caller filter: in a family merge, the row FILTER is PASS when any member passes.
+    sample_filters = format_array(record, "FT")
 
     for idx, exp in enumerate(ped.experiments):
         dp = dp_arr[idx][0] if dp_arr is not None else 0
@@ -192,6 +202,7 @@ def process_occurrence(
         has_alt = 1 in calls
         ad_total = gt_depths[idx]
         ad_ratio = gt_alt_freqs[idx]
+        sample_filter = str(sample_filters[idx]) if sample_filters is not None else ""
         occurrences[exp.seq_id] = {
             "task_id": common.task_id,
             "part": common.part,
@@ -210,7 +221,7 @@ def process_occurrence(
             "calls": calls,
             "has_alt": has_alt,
             "quality": quality,
-            "filter": filter,
+            "filter": filter if sample_filter in ("", ".") else sample_filter,
             "info_old_record": old_record,
             "info_baseq_rank_sum": baseq_ranksum,
             "info_excess_het": excess_het,

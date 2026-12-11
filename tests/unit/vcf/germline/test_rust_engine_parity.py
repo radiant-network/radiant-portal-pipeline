@@ -304,6 +304,7 @@ def write_synthetic_trio(path: Path, n_records: int, seed: int, slivar: bool = F
         '##FORMAT=<ID=AD,Number=R,Type=Integer,Description="x">',
         '##FORMAT=<ID=DP,Number=1,Type=Integer,Description="x">',
         '##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="x">',
+        '##FORMAT=<ID=FT,Number=1,Type=String,Description="x">',
         '##INFO=<ID=MQ,Number=1,Type=Float,Description="x">',
         '##INFO=<ID=DP,Number=1,Type=Integer,Description="x">',
         '##INFO=<ID=DS,Number=0,Type=Flag,Description="x">',
@@ -348,6 +349,7 @@ def write_synthetic_trio(path: Path, n_records: int, seed: int, slivar: bool = F
                 info.append(f"{tag}=" + ",".join(rng.sample(["P", "M", "F", "fam1"], rng.randint(1, 3))))
         if rng.random() < 0.9:
             info.append("CSQ=" + ",".join(rng.sample(csq_blocks, rng.randint(1, len(csq_blocks)))))
+        with_ft = rng.random() < 0.7
         samples = []
         for _ in range(3):
             gt = rng.choice(gts)
@@ -356,13 +358,25 @@ def write_synthetic_trio(path: Path, n_records: int, seed: int, slivar: bool = F
             )
             dp = rng.choice([str(rng.randint(0, 80)), "."])
             gq = rng.choice([str(rng.randint(0, 99)), "."])
-            samples.append(f"{gt}:{ad}:{dp}:{gq}")
+            ft = f":{rng.choice(['PASS', '.', 'LowQual', 'LowGQ;LowDepth'])}" if with_ft else ""
+            samples.append(f"{gt}:{ad}:{dp}:{gq}{ft}")
         qual = rng.choice([".", f"{rng.uniform(0, 5000):.2f}"])
         flt = rng.choice(["PASS", ".", "LowQual", "LowQual;VQSRTrancheSNP"])
         rid = rng.choice([".", f"rs{rng.randint(1, 10**8)}"])
         lines.append(
             "\t".join(
-                [chrom, str(pos[chrom]), rid, ref, alt, qual, flt, ";".join(info) or ".", "GT:AD:DP:GQ", *samples]
+                [
+                    chrom,
+                    str(pos[chrom]),
+                    rid,
+                    ref,
+                    alt,
+                    qual,
+                    flt,
+                    ";".join(info) or ".",
+                    "GT:AD:DP:GQ:FT" if with_ft else "GT:AD:DP:GQ",
+                    *samples,
+                ]
             )
         )
     path.write_text("\n".join(header + lines) + "\n")
