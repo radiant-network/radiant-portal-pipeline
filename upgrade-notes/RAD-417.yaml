@@ -1,0 +1,30 @@
+actions:
+  - when: after
+    do: >-
+      Pause radiant-import and radiant-reannotate-open-data. Keep them paused until the migration has run.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant-import
+      - radiant-reannotate-open-data
+    check: radiant-import and radiant-reannotate-open-data show as paused.
+  - when: after
+    do: >-
+      Decode the %3D escape in the protein and DNA changes already loaded. Run the migration file once, in the base
+      database only. It corrects snv__consequence and snv__staging_variant; re-running it is harmless. The Iceberg
+      tables keep the escape, but no import reads it again: an import re-extracts its tasks from their VCFs first.
+    refs:
+      - radiant/dags/sql/radiant/migrations/RAD-417_unescape_hgvs.sql
+    check: The base database post-checks of the migration file return 0.
+  - when: after
+    do: >-
+      Rebuild the tenant variant tables. Unpause radiant-reannotate-open-data and trigger it with
+      force_reannotation true: it copies the corrected rows into snv__variant and snv__variant_partitioned of every
+      tenant. It re-annotates every branch, so it takes as long as a full re-annotation. Unpause radiant-import:
+      the import mutex keeps it from writing while the re-annotation runs.
+    refs:
+      - radiant-reannotate-open-data
+      - radiant-import
+    check: >-
+      The tenant post-checks of the migration file return 0 in every tenant database, and radiant-import and
+      radiant-reannotate-open-data are unpaused.

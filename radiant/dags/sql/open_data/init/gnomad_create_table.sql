@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS {{ mapping.starrocks_gnomad_genomes_v3 }} (
+CREATE TABLE IF NOT EXISTS {{ mapping.starrocks_gnomad_joint }} (
   `locus_id` bigint(20) NOT NULL COMMENT "",
   `af` double NULL COMMENT "",
   `ac` INT(11) COMMENT "",

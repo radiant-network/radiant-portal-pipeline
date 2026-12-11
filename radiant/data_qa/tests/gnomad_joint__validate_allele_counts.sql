@@ -11,7 +11,7 @@ select
     ac,
     an,
     hom
-from {{ source('radiant', 'gnomad_genomes_v3') }}
+from {{ source('radiant', 'gnomad_joint') }}
 where ac < 0
    or an < 0
    or hom < 0

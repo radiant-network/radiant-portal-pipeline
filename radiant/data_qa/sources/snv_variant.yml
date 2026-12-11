@@ -83,7 +83,7 @@ sources:
               name: snv_variant__should_be_within_range_cmc_sample_ratio
               like: cmc_sample_ratio
           # Approximate allele frequencies (pc + hom) / (2 * pn). `_af_` matches only the
-          # germline_af_* / somatic_af_* columns, not gnomad_v3_af, topmed_af or tg_af.
+          # germline_af_* / somatic_af_* columns, not gnomad_af, topmed_af or tg_af.
           - should_be_within_range:
               name: snv_variant__should_be_within_range_af
               like: _af_
