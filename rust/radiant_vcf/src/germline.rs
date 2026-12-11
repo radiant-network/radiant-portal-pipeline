@@ -14,7 +14,7 @@ use rust_htslib::htslib;
 
 use crate::consequence::CsqIndexes;
 use crate::genotype;
-use crate::hts::{InfoValue, cstring};
+use crate::hts::{self, InfoValue, cstring};
 use crate::inheritance::{self, SlivarTags};
 use crate::parquet_sink::{self, ParquetSink, WrittenFile};
 use crate::snv::{
@@ -379,6 +379,7 @@ pub struct GermlineReader {
     dec: RecordDecoder,
     tag_dp: CString,
     tag_gq: CString,
+    tag_ft: CString,
     occ: OccurrenceCols,
     tables: VariantTables,
     comphet: ComphetCols,
@@ -451,6 +452,7 @@ impl GermlineReader {
             dec: RecordDecoder::new(),
             tag_dp: cstring("DP"),
             tag_gq: cstring("GQ"),
+            tag_ft: cstring("FT"),
             tables: VariantTables::new(&header),
             comphet: ComphetCols::new(),
             stats: Stats::default(),
@@ -558,6 +560,8 @@ impl GermlineReader {
         let family = self.family_columns(rec_ptr, &common, &occs);
         let info = unsafe { self.occ_info.read(hdr, rec_ptr) }?;
         let (quality, filter) = unsafe { snv::quality_and_filter(hdr, rec) };
+        // Each sample's own caller filter: in a family merge, the row FILTER is PASS when any member passes.
+        let sample_filters = unsafe { hts::format_strings(hdr, rec_ptr, &self.tag_ft, n) };
         let position = |s: Option<i32>| s.and_then(|s| self.ped.experiments.iter().position(|e| e.seq_id == s));
         let father_idx = position(self.ped.father_seq_id);
         let mother_idx = position(self.ped.mother_seq_id);
@@ -575,7 +579,12 @@ impl GermlineReader {
             o.calls.append(true);
             o.has_alt.append_value(occ.has_alt);
             o.quality.append_option(quality);
-            o.filter.append_value(&filter);
+            let sample_filter = sample_filters.as_ref().map_or("", |f| f[idx]);
+            o.filter.append_value(if matches!(sample_filter, "" | ".") {
+                filter.as_str()
+            } else {
+                sample_filter
+            });
             for (b, v) in o.info.iter_mut().zip(info.iter()) {
                 b.append(v);
             }
