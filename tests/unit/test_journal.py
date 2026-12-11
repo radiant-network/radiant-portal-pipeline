@@ -1,7 +1,7 @@
 import datetime
 
 from radiant.tasks.decision import Decision, Reason, ReasonCode
-from radiant.tasks.journal import Entry, Pipeline, _dump_reasons, _load_reasons, record, to_write, write
+from radiant.tasks.journal import Entry, Pipeline, _dump_reasons, load_reasons, record, to_write, write
 
 ALIGNMENT = Reason(code=ReasonCode.PENDING_ALIGNMENT)
 NO_GVCF = Reason(code=ReasonCode.MISSING_INPUT, detail="gvcf")
@@ -67,9 +67,9 @@ def test_items_are_independent():
 
 def test_reasons_round_trip_through_json():
     reasons = (NO_GVCF, Reason(code=ReasonCode.UNSUPPORTED_CALLER, detail="it's GATK", patient_id=101))
-    assert _load_reasons(_dump_reasons(reasons)) == reasons
+    assert load_reasons(_dump_reasons(reasons)) == reasons
     assert _dump_reasons(()) is None
-    assert _load_reasons(None) == ()
+    assert load_reasons(None) == ()
 
 
 class _Cursor:

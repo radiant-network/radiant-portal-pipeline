@@ -24,6 +24,7 @@ from radiant.tasks.nextflow.qc.resolve import decide_cases as decide_qc_cases
 from radiant.tasks.nextflow.qc.resolve import decide_somatic_cases as decide_qc_somatic_cases
 from radiant.tasks.nextflow.resolve import decide_cases as decide_snv_cases
 from radiant.tasks.nextflow.somatic.resolve import decide_tasks as decide_somatic_snv_tasks
+from radiant.tasks.qc_metrics.resolve import decide_tasks as decide_qc_metrics_tasks
 
 LOGGER = logging.getLogger(__name__)
 
@@ -34,7 +35,11 @@ DECIDE: dict[Pipeline, Callable[[list[dict], list[str]], list[Entry]]] = {
     Pipeline.QUALITY_CONTROL: decide_qc_cases,
     Pipeline.QUALITY_CONTROL_SOMATIC: decide_qc_somatic_cases,
     Pipeline.SOMATIC_SNV: decide_somatic_snv_tasks,
+    Pipeline.QC_METRICS: decide_qc_metrics_tasks,
 }
+
+# The pipelines whose item is a task (`item_key`), named by `task_ids` rather than `case_ids`.
+BY_TASK_PIPELINES = (Pipeline.SOMATIC_SNV, Pipeline.QC_METRICS)
 
 # The pipelines whose items hold a case back from `in_progress`. Not QC: it does not count for the statuses yet.
 READINESS_PIPELINES = (Pipeline.GERMLINE_SNV, Pipeline.GERMLINE_CNV, Pipeline.SOMATIC_SNV)
@@ -175,11 +180,11 @@ def not_ready_cases(state_rows: list[dict]) -> set[int]:
 def decide_run(pipeline: Pipeline, fact_rows: list[dict], excluded_tenants: list[str], named: list[int] = ()) -> dict:
     """What a pipeline DAG decides at its start, from its facts: every candidate's decision, and the items to run.
 
-    `named` (cases, or calling tasks for somatic SNV) limits what runs, not what is decided: an item decided `run`
+    `named` (cases, or tasks for `BY_TASK_PIPELINES`) limits what runs, not what is decided: an item decided `run`
     but not named is left out of the journal, so it does not wait for an outcome this run never writes; the next run
     decides it again. `processing` lists, per tenant, the cases to move to `processing`.
     """
-    by_task = pipeline == Pipeline.SOMATIC_SNV
+    by_task = pipeline in BY_TASK_PIPELINES
     entries = DECIDE[pipeline](fact_rows, list(excluded_tenants))
     named = set(named)
 
