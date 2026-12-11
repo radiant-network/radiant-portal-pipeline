@@ -7,8 +7,9 @@ laboratories.
 
 The pipelines run `all_done`: a failed pipeline must not hold the others back, and the import follows germline SNV,
 somatic SNV and germline CNV post-processing (the slivar VCF, RAD-206) whatever their outcome, since it loads what
-they registered. `watcher` turns the run red when anything failed, since the `all_done` steps would otherwise let it
-end green.
+they registered. The QC metrics load follows quality control and the import whatever their outcome: after the
+import, so that its inserts never run beside the import's. `watcher` turns the run red when anything failed, since
+the `all_done` steps would otherwise let it end green.
 """
 
 import pendulum
@@ -26,6 +27,7 @@ GERMLINE_CNV_CASES_DAG_ID = f"{NAMESPACE}-nextflow-cnv-postprocessing-cases"
 SOMATIC_SNV_CASES_DAG_ID = f"{NAMESPACE}-nextflow-somatic-snv-annotation-cases"
 QC_CASES_DAG_ID = f"{NAMESPACE}-nextflow-quality-control-cases"
 IMPORT_DAG_ID = f"{NAMESPACE}-import"
+QC_METRICS_DAG_ID = f"{NAMESPACE}-import-qc-metrics"
 
 # The run's block list, passed to every DAG it starts, so they all leave out the same tenants.
 EXCLUDED_TENANTS_CONF = {"excluded_tenants": "{{ params.excluded_tenants }}"}
@@ -116,6 +118,13 @@ def case_scheduler():
         EXCLUDED_TENANTS_CONF | {"notify": "{{ params.notify }}"},
     )
 
+    trigger_qc_metrics = _trigger(
+        "trigger_import_qc_metrics",
+        "[DAG] Import QC Metrics",
+        QC_METRICS_DAG_ID,
+        EXCLUDED_TENANTS_CONF,
+    )
+
     @task(
         task_id="watcher",
         task_display_name="[PyOp] Fail the run if a step failed",
@@ -125,7 +134,15 @@ def case_scheduler():
         raise AirflowFailException("a step of this run failed, see the failed task(s) and the child runs")
 
     [trigger_germline_snv, trigger_germline_cnv, trigger_somatic_snv] >> trigger_import
-    [trigger_germline_snv, trigger_germline_cnv, trigger_somatic_snv, trigger_qc, trigger_import] >> watcher()
+    [trigger_qc, trigger_import] >> trigger_qc_metrics
+    [
+        trigger_germline_snv,
+        trigger_germline_cnv,
+        trigger_somatic_snv,
+        trigger_qc,
+        trigger_import,
+        trigger_qc_metrics,
+    ] >> watcher()
 
 
 case_scheduler()

@@ -6,8 +6,8 @@ the import. It **decides nothing and moves no status**.
 ```
 trigger_germline_snv_postprocessing ---+
 trigger_somatic_snv_annotation --------+-> trigger_import
-trigger_germline_cnv_postprocessing ---+
-trigger_quality_control
+trigger_germline_cnv_postprocessing ---+        |
+trigger_quality_control -----------------------+-> trigger_import_qc_metrics
 watcher (fails the run when any step failed)
 ```
 
@@ -27,7 +27,8 @@ each.
 The four pipelines run in parallel, **all_done**: a failed one never holds the others back. The import waits for
 germline SNV post-processing, somatic SNV annotation and germline CNV post-processing (the slivar VCF, RAD-206),
 whatever their outcome, since it loads the annotation tasks they register. Quality control is not upstream of it
-yet.
+yet. **radiant-import-qc-metrics** follows quality control and the import, whatever their outcome: it loads the
+metrics of the QC tasks registered so far, and runs after the import so that their StarRocks inserts never overlap.
 
 A failure holds back only the cases it concerns: **radiant-case-release** leaves a case **processing** while one
 of its germline SNV, germline CNV or somatic SNV items is still running or failed, and a later run that finishes it
@@ -38,7 +39,8 @@ green. Look at the failed task and at the child runs.
 
 **excluded_tenants** (default **$RADIANT_ETL_EXCLUDED_TENANTS**, comma separated, empty excludes none) is passed to
 every DAG it starts: the pipelines journal their cases as **tenant_excluded** and do not run them, and no status of
-theirs moves. The import loads every tenant's data, but leaves the excluded tenants' statuses alone.
+theirs moves. The import loads every tenant's data, but leaves the excluded tenants' statuses alone. The QC metrics load
+skips them.
 
 A tenant that the portal refuses with a 403 (the service account is not granted **can_ingest_data** at every lab,
 **'*'**, of that tenant) has its status moves **skipped**, not failed.
@@ -52,6 +54,6 @@ A tenant that the portal refuses with a 403 (the service account is not granted 
 
 ## Child runs
 
-The five child run ids are pinned to this run (**sanitize_run_tag(run_id)**), so a retry resets the same child run
+The six child run ids are pinned to this run (**sanitize_run_tag(run_id)**), so a retry resets the same child run
 and Nextflow's **-resume** still finds its launch directory, and every journal row of the run shares one run tag. The
 tag drops the **\_\_** after the run type: Airflow 3.2 refuses a triggered run whose id starts with **scheduled\_\_**.
