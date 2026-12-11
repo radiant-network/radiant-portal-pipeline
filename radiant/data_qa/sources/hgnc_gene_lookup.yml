@@ -43,3 +43,14 @@ sources:
               # --- Should Not Contain Null -----------------------------------
               - not_null:
                   name: hgnc_gene_lookup__should_not_contain_null__symbol
+          - name: matched_by
+            description: "How the id names the gene: its current id or symbol, a previous one, or an alias."
+            tests:
+              # --- Should Not Contain Null -----------------------------------
+              - not_null:
+                  name: hgnc_gene_lookup__should_not_contain_null__matched_by
+              # --- Accepted Values -------------------------------------------
+              # values: dict_hgnc_gene_lookup_matched_by(), see macros/dictionaries.sql
+              - accepted_values:
+                  name: hgnc_gene_lookup__accepted_values_matched_by
+                  values: "{{ dict_hgnc_gene_lookup_matched_by() }}"

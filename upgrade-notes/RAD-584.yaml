@@ -41,4 +41,5 @@ actions:
       - radiant/dags/sql/open_data/hgnc_gene_lookup_insert.sql
     check: >-
       SELECT id_type, count(*) FROM hgnc_gene_lookup GROUP BY id_type returns the four types ensembl, entrez, symbol
-      and hgnc, and the data_qa tests of hgnc_gene_lookup pass (radiant-data-integrity-starrocks).
+      and hgnc, SELECT matched_by, count(*) FROM hgnc_gene_lookup GROUP BY matched_by returns current, previous and
+      alias, and the data_qa tests of hgnc_gene_lookup pass (radiant-data-integrity-starrocks).

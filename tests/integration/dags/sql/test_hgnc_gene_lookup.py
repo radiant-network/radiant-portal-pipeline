@@ -1,8 +1,7 @@
 """The HGNC gene lookup, built from `hgnc_v1`, `hgnc_withdrawn_v1` and `hgnc_xref_v1`.
 
 Fixtures `tests/resources/integration/open_data/hgnc_{v1,withdrawn_v1,xref_v1}.tsv`: real HGNC genes, plus invented
-ones (`HGNC:99xxx`, `ENSG000009xxxxx`) for the cases HGNC data does not hold. `alias_symbol` is in `hgnc_v1` only
-to show that the build never reads it.
+ones (`HGNC:99xxx`, `ENSG000009xxxxx`) for the cases HGNC data does not hold.
 """
 
 import os
@@ -50,6 +49,13 @@ def lookup_table(starrocks_session, open_data_iceberg_tables, radiant_mapping):
 @pytest.fixture
 def lookup(lookup_table, starrocks_session, radiant_mapping):
     return _build(starrocks_session, radiant_mapping)
+
+
+@pytest.fixture
+def matched_by(lookup, lookup_table, starrocks_session):
+    with starrocks_session.cursor() as cursor:
+        cursor.execute(f"SELECT id_type, id, matched_by FROM {lookup_table}")
+        return {(id_type, id_): kind for id_type, id_, kind in cursor.fetchall()}
 
 
 # --- ensembl ---------------------------------------------------------------------------------------------
@@ -163,13 +169,29 @@ def test_a_previous_symbol_shared_by_two_genes_gets_no_row(lookup, symbol):
     assert ("symbol", symbol) not in lookup
 
 
-def test_an_alias_never_resolves(lookup):
-    assert ("symbol", "BRCC2") not in lookup
+def test_an_alias_of_one_gene_resolves(lookup):
+    assert lookup[("symbol", "BRCC2")] == ("HGNC:1101", "BRCA2")
+
+
+@pytest.mark.parametrize("symbol", ["FAD", "60B8AG"])
+def test_an_alias_shared_by_two_genes_gets_no_row(lookup, symbol):
+    """BRCA2 and FANCD2 both have the alias FAD, S100A8 and S100A9 the alias 60B8AG."""
+    assert ("symbol", symbol) not in lookup
 
 
 def test_an_alias_that_is_the_current_symbol_of_another_gene_gives_that_gene(lookup):
     """AMN is an alias of ABCD1 and the symbol of AMN."""
     assert lookup[("symbol", "AMN")] == ("HGNC:14604", "AMN")
+
+
+def test_a_previous_symbol_wins_over_an_alias_of_another_gene(lookup):
+    """MYH5 is the previous symbol of MYH16 and an alias of WDPRESENT."""
+    assert lookup[("symbol", "MYH5")] == _MYH16
+
+
+def test_an_alias_does_not_settle_an_ambiguous_previous_symbol(lookup):
+    """FACD is a previous symbol of two genes and an alias of WDPRESENT alone: still no row."""
+    assert ("symbol", "FACD") not in lookup
 
 
 def test_a_current_symbol_wins_over_a_previous_symbol_of_another_gene(lookup):
@@ -216,6 +238,37 @@ def test_a_gene_still_in_the_release_resolves_to_itself_though_withdrawn_elsewhe
     assert lookup[("hgnc", "HGNC:99001")] == ("HGNC:99001", "WDPRESENT")
 
 
+# --- matched_by ------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("key", "expected"),
+    [
+        (("symbol", "IFT54"), "current"),
+        (("symbol", "TRAF3IP1"), "previous"),
+        (("symbol", "BRCC2"), "alias"),
+        (("symbol", "MYH5"), "previous"),
+        (("ensembl", "ENSG00000293560"), "current"),
+        # Only a past release had it.
+        (("ensembl", "ENSG00000002079"), "previous"),
+        (("entrez", "84176"), "current"),
+        (("entrez", "6248"), "previous"),
+        (("hgnc", "HGNC:8957"), "current"),
+        (("hgnc", "8957"), "current"),
+        # Merged into DDI2.
+        (("hgnc", "HGNC:10458"), "previous"),
+        (("hgnc", "10458"), "previous"),
+    ],
+)
+def test_each_row_says_how_its_id_names_the_gene(matched_by, key, expected):
+    assert matched_by[key] == expected
+
+
+def test_only_a_symbol_is_matched_by_alias(matched_by):
+    assert {kind for (id_type, _), kind in matched_by.items() if id_type != "symbol"} == {"current", "previous"}
+    assert {kind for (id_type, _), kind in matched_by.items() if id_type == "symbol"} == {"current", "previous", "alias"}
+
+
 # --- the table -------------------------------------------------------------------------------------------
 
 
@@ -237,8 +290,9 @@ def test_a_second_run_replaces_the_table(lookup_table, lookup, starrocks_session
     """A row of a previous content must not survive, whether it has a key the build produces or not."""
     with starrocks_session.cursor() as cursor:
         cursor.execute(
-            f"INSERT INTO {lookup_table} (id_type, id, hgnc_id, symbol) VALUES "
-            "('symbol', 'STALE', 'HGNC:1', 'STALE'), ('ensembl', 'ENSG00000293560', 'HGNC:1', 'STALE')"
+            f"INSERT INTO {lookup_table} (id_type, id, hgnc_id, symbol, matched_by) VALUES "
+            "('symbol', 'STALE', 'HGNC:1', 'STALE', 'current'), "
+            "('ensembl', 'ENSG00000293560', 'HGNC:1', 'STALE', 'current')"
         )
 
     again = _build(starrocks_session, radiant_mapping)

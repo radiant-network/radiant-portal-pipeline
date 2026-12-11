@@ -201,3 +201,8 @@
   {# Not a portal facet: the id types hgnc_gene_lookup_insert.sql writes. #}
   {{ return(['ensembl', 'entrez', 'symbol', 'hgnc']) }}
 {% endmacro %}
+
+{% macro dict_hgnc_gene_lookup_matched_by() %}
+  {# Not a portal facet: the match kinds hgnc_gene_lookup_insert.sql writes. #}
+  {{ return(['current', 'previous', 'alias']) }}
+{% endmacro %}
