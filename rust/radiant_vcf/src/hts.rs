@@ -241,17 +241,18 @@ pub unsafe fn has_format(hdr: *mut htslib::bcf_hdr_t, rec: *mut htslib::bcf1_t, 
     !unsafe { htslib::bcf_get_fmt(hdr, rec, tag.as_ptr()) }.is_null()
 }
 
-/// `record.format(tag)` for a String FORMAT field: one value per sample, NUL padding removed. None when the header
-/// does not declare the field or the record leaves it out.
+/// `record.format(tag)` for a String FORMAT field: one value per sample, NUL padding removed, borrowed from the
+/// record. None when the header does not declare the field or the record leaves it out.
 ///
 /// # Safety
-/// `hdr` and `rec` must be valid, and `rec` must have at least `n_samples` samples.
-pub unsafe fn format_strings(
+/// `hdr` and `rec` must be valid, and `rec` must have at least `n_samples` samples. The values live until `rec` is
+/// read again.
+pub unsafe fn format_strings<'a>(
     hdr: *mut htslib::bcf_hdr_t,
     rec: *mut htslib::bcf1_t,
     tag: &CStr,
     n_samples: usize,
-) -> Option<Vec<String>> {
+) -> Option<Vec<&'a str>> {
     let fmt = unsafe { htslib::bcf_get_fmt(hdr, rec, tag.as_ptr()) };
     if fmt.is_null() {
         return None;
@@ -267,7 +268,7 @@ pub unsafe fn format_strings(
             .chunks(size)
             .map(|v| {
                 let end = v.iter().position(|&b| b == 0).unwrap_or(v.len());
-                String::from_utf8_lossy(&v[..end]).into_owned()
+                std::str::from_utf8(&v[..end]).unwrap_or("")
             })
             .collect(),
     )

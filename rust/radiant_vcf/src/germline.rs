@@ -579,7 +579,7 @@ impl GermlineReader {
             o.calls.append(true);
             o.has_alt.append_value(occ.has_alt);
             o.quality.append_option(quality);
-            let sample_filter = sample_filters.as_ref().map_or("", |f| f[idx].as_str());
+            let sample_filter = sample_filters.as_ref().map_or("", |f| f[idx]);
             o.filter.append_value(if matches!(sample_filter, "" | ".") {
                 filter.as_str()
             } else {
