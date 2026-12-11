@@ -125,15 +125,29 @@ def test_variant_sources_read_the_published_locus_hash(source):
         assert ".locus_hash" in held_back
 
 
+_GNOMAD_GRPMAX_FAF95 = ("grpmax", "af_grpmax", "an_grpmax", "faf95_max", "faf95_max_gen_anc")
+
+
 def test_gnomad_reads_the_joint_callset_columns():
     sql = _render(_OPEN_DATA_SQL / "gnomad_insert.sql")
     assert "gnomad_joint_v1" in sql
     for column in ("af_joint", "ac_joint", "an_joint", "hom_joint"):
         assert f"t.{column}" in sql
+    for column in _GNOMAD_GRPMAX_FAF95:
+        assert f"t.{column}_joint AS {column}" in sql
     # The v3-era unsuffixed names exist nowhere upstream, so reading one would resolve to nothing.
     # `\b` after the name keeps `t.af_joint` from matching, since `_` is a word character.
     for column in ("af", "ac", "an", "nhomalt"):
         assert not re.search(rf"\bt\.{column}\b", sql), f"gnomad_insert.sql still reads the v3 column t.{column}"
+
+
+def test_gnomad_held_back_writes_no_grpmax_and_faf95():
+    """The pre-contract table `gnomad_genomes_v3` has neither, so the held-back insert writes them NULL."""
+    held_back = get_radiant_mapping({**_CONF, "RADIANT_OPEN_DATA_USE_LEGACY_TABLES": "gnomad_joint"})
+    sql = _statement(jinja2.Template((_OPEN_DATA_SQL / "gnomad_insert.sql").read_text()).render(mapping=held_back))
+    for column in _GNOMAD_GRPMAX_FAF95:
+        assert re.search(rf"CAST\(NULL AS \w+(\(\d+\))?\) AS {column}\b", sql), f"{column} is not NULL"
+    assert not re.search(r"\bt\.(grpmax|af_grpmax|an_grpmax|faf95)", sql)
 
 
 def test_gnomad_constraint_reads_the_v4_columns_on_the_contract_and_the_v2_columns_held_back():

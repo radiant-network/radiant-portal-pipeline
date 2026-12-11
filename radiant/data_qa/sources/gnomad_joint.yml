@@ -15,6 +15,14 @@ sources:
               except:
                 # Already covered by gnomad_joint__should_not_contain_null__*
                 - locus_id
+                # NULL on every row until the forced open-data import fills them, and while gnomAD is read from its
+                # pre-contract table.
+                # TODO: remove once every environment reads gnomad_joint_v1 and is re-imported, so the test guards them.
+                - grpmax
+                - af_grpmax
+                - an_grpmax
+                - faf95_max
+                - faf95_max_gen_anc
 
           # --- Should Not Contain Same Value ---------------------------------
           - should_not_contain_same_value:
@@ -22,6 +30,14 @@ sources:
               except:
                 # Already covered by gnomad_joint__should_be_unique__*
                 - locus_id
+                # NULL on every row until the forced open-data import fills them, and while gnomAD is read from its
+                # pre-contract table.
+                # TODO: remove once every environment reads gnomad_joint_v1 and is re-imported, so the test guards them.
+                - grpmax
+                - af_grpmax
+                - an_grpmax
+                - faf95_max
+                - faf95_max_gen_anc
 
           # --- Should Be Within Range ----------------------------------------
           # allele frequency must be in [0,1]
