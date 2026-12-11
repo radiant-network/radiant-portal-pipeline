@@ -25,7 +25,7 @@ ARG PIPELINE_REPO=Ferlab-Ste-Justine/snv-post-processing
 # The `nextflow-snv-cfg` ConfigMap targets this revision only: deploy both together.
 # `radiant/tasks/nextflow/batch.py::ANNOTATION_PIPELINE` records the same revision
 # on every task it registers -- bump both together.
-ARG PIPELINE_REV=3c8a4c8aaab5aa3c751f2f06c932c9e7cf0e4dac
+ARG PIPELINE_REV=99f5b26c57ecf1f6baee8541631b8b7a183d6686
 
 # `-r` is load-bearing on this one: its manifest declares
 # `defaultBranch = 'master'` while the repo's actual default branch is `main`,

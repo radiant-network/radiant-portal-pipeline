@@ -74,7 +74,7 @@ _OPEN_DATA_CONTRACT_TABLES = {
     "ensembl_transcript_v1": None,
     "mane_v1": None,
     "hpo_genes_v1": None,
-    "hpo_terms_v1": None,
+    "hpo_terms_v1": ["parents", "alt_ids"],
     "mondo_v1": None,
     "orphanet_v1": ["type_of_inheritance"],
 }
