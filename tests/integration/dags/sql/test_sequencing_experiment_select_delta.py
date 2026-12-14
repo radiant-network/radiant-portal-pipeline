@@ -340,11 +340,14 @@ def cnv_trio(request, postgres_clinical_seeds, postgres_instance):
     execute_clinical(
         postgres_instance,
         f"""
-        INSERT INTO patient (id, submitter_patient_id, organization_code, sex_code, date_of_birth, life_status_code,
-                             tenant_code)
-        VALUES (9620, 'PT-9620', 'CQGC', 'female', '2015-01-01', 'alive', 'radiant'),
-               (9621, 'PT-9621', 'CQGC', 'male',   '1985-01-01', 'alive', 'radiant'),
-               (9622, 'PT-9622', 'CQGC', 'female', '1986-01-01', 'alive', 'radiant');
+        INSERT INTO person (id, tenant_code, sex_code, date_of_birth)
+        VALUES (9670, 'radiant', 'female', '2015-01-01'),
+               (9671, 'radiant', 'male',   '1985-01-01'),
+               (9672, 'radiant', 'female', '1986-01-01');
+        INSERT INTO patient (id, submitter_patient_id, organization_code, life_status_code, person_id, tenant_code)
+        VALUES (9620, 'PT-9620', 'CQGC', 'alive', 9670, 'radiant'),
+               (9621, 'PT-9621', 'CQGC', 'alive', 9671, 'radiant'),
+               (9622, 'PT-9622', 'CQGC', 'alive', 9672, 'radiant');
         INSERT INTO cases (id, proband_id, project_id, status_code, primary_condition, created_on, updated_on,
                            case_type_code, submitter_case_id, tenant_code)
         VALUES (9620, 9620, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'germline', 'CNV-TRIO', 'radiant');
@@ -407,6 +410,7 @@ def cnv_trio(request, postgres_clinical_seeds, postgres_instance):
         DELETE FROM family WHERE case_id = 9620;
         DELETE FROM cases WHERE id = 9620;
         DELETE FROM patient WHERE id IN (9620, 9621, 9622);
+        DELETE FROM person WHERE id IN (9670, 9671, 9672);
         """,
     )
 
@@ -417,15 +421,15 @@ def test_sequencing_experiment_delta_takes_the_probands_cnvs_from_the_slivar_vcf
 ):
     """Proband source rule: with a slivar VCF on the case, the proband's alignment tasks stay out of the view,
     the first delivery (9620) and the new one (9624) alike. The parents keep theirs. The annotation task gives every
-    member a row, each with the slivar VCF."""
+    member a row, each with the slivar VCF. Each row has the sex of its member's person."""
     delta = _delta(starrocks_session, sequencing_delta_columns).query("case_id == 9620")
 
-    assert sorted((int(r.seq_id), int(r.task_id), r.family_role) for r in delta.itertuples()) == [
-        (9620, 9623, "proband"),
-        (9621, 9621, "father"),
-        (9621, 9623, "father"),
-        (9622, 9622, "mother"),
-        (9622, 9623, "mother"),
+    assert sorted((int(r.seq_id), int(r.task_id), r.family_role, r.sex) for r in delta.itertuples()) == [
+        (9620, 9623, "proband", "female"),
+        (9621, 9621, "father", "male"),
+        (9621, 9623, "father", "male"),
+        (9622, 9622, "mother", "female"),
+        (9622, 9623, "mother", "female"),
     ]
     annotation = delta.query("task_id == 9623")
     assert set(annotation["task_type"]) == {"radiant_germline_cnv_annotation"}
@@ -594,11 +598,14 @@ def shared_sequencing(postgres_clinical_seeds, postgres_instance):
     execute_clinical(
         postgres_instance,
         """
-        INSERT INTO patient (id, submitter_patient_id, organization_code, sex_code, date_of_birth, life_status_code,
-                             tenant_code)
-        VALUES (9610, 'PT-9610', 'CQGC', 'female', '2015-01-01', 'alive', 'radiant'),
-               (9611, 'PT-9611', 'CQGC', 'male',   '1985-01-01', 'alive', 'radiant'),
-               (9612, 'PT-9612', 'CQGC', 'female', '1986-01-01', 'alive', 'radiant');
+        INSERT INTO person (id, tenant_code, sex_code, date_of_birth)
+        VALUES (9660, 'radiant', 'female', '2015-01-01'),
+               (9661, 'radiant', 'male',   '1985-01-01'),
+               (9662, 'radiant', 'female', '1986-01-01');
+        INSERT INTO patient (id, submitter_patient_id, organization_code, life_status_code, person_id, tenant_code)
+        VALUES (9610, 'PT-9610', 'CQGC', 'alive', 9660, 'radiant'),
+               (9611, 'PT-9611', 'CQGC', 'alive', 9661, 'radiant'),
+               (9612, 'PT-9612', 'CQGC', 'alive', 9662, 'radiant');
         INSERT INTO cases (id, proband_id, project_id, status_code, primary_condition, created_on, updated_on,
                            case_type_code, submitter_case_id, tenant_code)
         VALUES (9610, 9610, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'germline', 'SHARED-TRIO', 'radiant'),
@@ -654,6 +661,7 @@ def shared_sequencing(postgres_clinical_seeds, postgres_instance):
         DELETE FROM family WHERE case_id IN (9610, 9611);
         DELETE FROM cases WHERE id IN (9610, 9611);
         DELETE FROM patient WHERE id IN (9610, 9611, 9612);
+        DELETE FROM person WHERE id IN (9660, 9661, 9662);
         """,
     )
 
@@ -878,9 +886,9 @@ def normal_shared_with_somatic_case(postgres_clinical_seeds, postgres_instance):
     execute_clinical(
         postgres_instance,
         """
-        INSERT INTO patient (id, submitter_patient_id, organization_code, sex_code, date_of_birth, life_status_code,
-                             tenant_code)
-        VALUES (9630, 'PT-9630', 'CQGC', 'female', '2015-01-01', 'alive', 'radiant');
+        INSERT INTO person (id, tenant_code, sex_code, date_of_birth) VALUES (9680, 'radiant', 'female', '2015-01-01');
+        INSERT INTO patient (id, submitter_patient_id, organization_code, life_status_code, person_id, tenant_code)
+        VALUES (9630, 'PT-9630', 'CQGC', 'alive', 9680, 'radiant');
         INSERT INTO cases (id, proband_id, project_id, status_code, primary_condition, created_on, updated_on,
                            case_type_code, submitter_case_id, tenant_code)
         VALUES (9630, 9630, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'germline', 'RAD266-G', 'radiant'),
@@ -929,6 +937,7 @@ def normal_shared_with_somatic_case(postgres_clinical_seeds, postgres_instance):
         DELETE FROM family WHERE case_id IN (9630, 9631);
         DELETE FROM cases WHERE id IN (9630, 9631);
         DELETE FROM patient WHERE id = 9630;
+        DELETE FROM person WHERE id = 9680;
         """,
     )
 
@@ -963,9 +972,9 @@ def somatic_case_in_the_revised_contract(postgres_clinical_seeds, postgres_insta
     execute_clinical(
         postgres_instance,
         """
-        INSERT INTO patient (id, submitter_patient_id, organization_code, sex_code, date_of_birth, life_status_code,
-                             tenant_code)
-        VALUES (9640, 'PT-9640', 'CQGC', 'female', '2015-01-01', 'alive', 'radiant');
+        INSERT INTO person (id, tenant_code, sex_code, date_of_birth) VALUES (9690, 'radiant', 'female', '2015-01-01');
+        INSERT INTO patient (id, submitter_patient_id, organization_code, life_status_code, person_id, tenant_code)
+        VALUES (9640, 'PT-9640', 'CQGC', 'alive', 9690, 'radiant');
         INSERT INTO cases (id, proband_id, project_id, status_code, primary_condition, created_on, updated_on,
                            case_type_code, submitter_case_id, tenant_code)
         VALUES (9640, 9640, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'somatic', 'RAD272-S', 'radiant');
@@ -1023,6 +1032,7 @@ def somatic_case_in_the_revised_contract(postgres_clinical_seeds, postgres_insta
         DELETE FROM sample WHERE id IN (9640, 9641);
         DELETE FROM cases WHERE id = 9640;
         DELETE FROM patient WHERE id = 9640;
+        DELETE FROM person WHERE id = 9690;
         """,
     )
 

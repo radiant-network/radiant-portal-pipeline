@@ -1,0 +1,39 @@
+actions:
+  - when: before
+    do: >-
+      Pause radiant-case-scheduler. Keep it paused until the last step re-creates the views. A pause does not stop a
+      run already started: let it finish.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant-case-scheduler
+    check: radiant-case-scheduler is paused, with no run in progress.
+  - when: before
+    do: >-
+      Wait for the portal API, worker and toolbox of radiant-portal#2149. That portal release (migration 000052) moves
+      sex_code from patient to person. Deploy this release only once those three images are at that commit or later:
+      deployed earlier, its somatic QC queries fail on the missing person table. From that portal deploy until the
+      last step, radiant-import, the germline SNV and CNV post-processing and the QC fail on the missing column. Run
+      no refresh-tenants with radiant-toolbox: the portal API startup rebuilds the tenant views, and a toolbox image
+      older than that commit would rebuild them without person.
+    refs:
+      - radiant-portal backend/scripts/init-sql/migrations/000052_add_person.up.sql
+    check: >-
+      SELECT count(*) FROM <clinical_catalog>.<clinical_database>.person (default radiant_jdbc.public.person)
+      succeeds in StarRocks.
+  - when: after
+    do: >-
+      Re-create the case_member and importable_task views. In the base database, run section 1 of the migration file
+      (drop importable_task, then case_member), then run radiant-init-starrocks-base-tables with the
+      udf_release_version in use. The views then read the sex from person, through patient.person_id. Then unpause
+      radiant-case-scheduler. Never roll the ETL back before this release: older images read sex_code from patient,
+      which no longer has it.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+      - radiant-case-scheduler is paused, so that no run reads the views between the drop and the DAG run.
+    refs:
+      - radiant/dags/sql/radiant/migrations/RAD-637_person_sex.sql
+      - radiant-init-starrocks-base-tables
+    check: >-
+      SHOW CREATE VIEW case_member and SHOW CREATE VIEW importable_task, in the base database, both join person on
+      patient.person_id, and SELECT count(*) FROM importable_task succeeds.

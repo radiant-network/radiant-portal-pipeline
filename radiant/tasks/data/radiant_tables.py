@@ -43,6 +43,7 @@ CLINICAL_MAPPING = {
     "clinical_task": "task",
     "clinical_sample": "sample",
     "clinical_patient": "patient",
+    "clinical_person": "person",
     "clinical_family": "family",
     "clinical_document": "document",
     "clinical_task_has_document": "task_has_document",
