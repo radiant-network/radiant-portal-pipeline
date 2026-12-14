@@ -3,7 +3,8 @@ apache-airflow==3.3.1
 # constraints file can't be applied here: it conflicts with requirements.txt's pyarrow/pydantic pins).
 sqlalchemy==2.0.51
 apache-airflow-providers-cncf-kubernetes==10.21.0
-apache-airflow-providers-amazon==9.34.0
+apache-airflow-providers-amazon==9.42.0
+apache-airflow-providers-common-compat==1.23.1
 apache-airflow-providers-common-sql==2.1.0
 apache-airflow-providers-standard==1.17.0
 apache-airflow-providers-mysql==6.6.1
