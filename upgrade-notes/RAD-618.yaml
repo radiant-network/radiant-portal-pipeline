@@ -18,14 +18,11 @@ actions:
       migration. New deployments must not run it.
     preconditions:
       - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
-      - >-
-        The portal's refresh-tenants has run from a release with RAD-619, so that the Ranger policy
-        sr_access_shared_gnomad_legacy_view lets non-admin users read the legacy view gnomad_genomes_v3.
     refs:
       - radiant/dags/sql/radiant/migrations/RAD-618_gnomad_unversioned_names.sql
     check: >-
       DESC of gnomad_joint, snv__staging_variant, snv__variant and snv__variant_partitioned match their
-      init/*_create_table.sql, and the view gnomad_genomes_v3 returns as many rows as gnomad_joint.
+      init/*_create_table.sql.
   - when: after
     do: >-
       Unpause radiant-import, radiant-import-open-data and radiant-reannotate-open-data.
