@@ -73,6 +73,10 @@ _OPEN_DATA_CONTRACT_TABLES = {
     # Only the columns the gene_reference_transcript build reads, not the whole contracts.
     "ensembl_transcript_v1": None,
     "mane_v1": None,
+    # The columns the hgnc_gene_lookup build reads.
+    "hgnc_v1": ["prev_symbol", "alias_symbol"],
+    "hgnc_withdrawn_v1": ["merged_into_hgnc_ids", "merged_into_symbols"],
+    "hgnc_xref_v1": None,
     "hpo_genes_v1": None,
     "hpo_terms_v1": ["parents", "alt_ids"],
     "mondo_v1": None,
