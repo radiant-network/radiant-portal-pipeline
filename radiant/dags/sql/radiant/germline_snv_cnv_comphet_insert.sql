@@ -79,9 +79,12 @@ cnv_genes AS (
        OR (x.`start` >= 155701383 AND x.`end` <= 156030895)
     GROUP BY c.seq_id, c.task_id, c.cnv_id, x.gene_id
 ),
--- C1 for a gain: at least one breakpoint inside G. A gain that contains all of G has none, so it fails (C2).
+-- C1 for a gain: at least one breakpoint inside G. A gain that contains all of G has none, so it fails (C2). A gain
+-- with only one breakpoint inside G usually leaves a whole copy of G: T5a, not T5, below.
 eligible_cnv_genes AS (
-    SELECT c.*
+    SELECT c.*,
+           COALESCE(c.`start` > g.`start` AND c.`start` <= g.`end` AND c.`end` >= g.`start` AND c.`end` < g.`end`,
+                    false) AS both_breakpoints_in_gene
     FROM cnv_genes c
     LEFT JOIN {{ mapping.starrocks_ensembl_gene }} g ON g.gene_id = c.gene_id
     WHERE c.cn = 1
@@ -147,9 +150,12 @@ pairs AS (
                         THEN 'T1' ELSE 'T2' END
                -- T3: no trio. Only the slivar set has a CNV parental origin, so a DRAGEN-only CNV set lands here.
                WHEN s.parental_origin IS NULL OR c.parental_origin IS NULL THEN 'T3'
-               -- T5, T6: both inherited, from different parents (trans) or from the same one (cis).
+               -- T5a, T5, T6: both inherited, from different parents (trans) or from the same one (cis). In trans, a
+               -- gain with one breakpoint only inside G may leave G whole: HC_CANDIDATE (T5a).
                WHEN s.parental_origin IN ('MOTHER', 'FATHER') AND c.parental_origin IN ('MOTHER', 'FATHER') THEN
-                   CASE WHEN s.parental_origin <> c.parental_origin THEN 'T5' ELSE 'T6' END
+                   CASE WHEN s.parental_origin = c.parental_origin THEN 'T6'
+                        WHEN c.cn >= 3 AND NOT c.both_breakpoints_in_gene THEN 'T5a'
+                        ELSE 'T5' END
                -- T4: one side de novo, or an uncertain origin (AMBIGUOUS, POSSIBLE_*, UNKNOWN, BOTH).
                ELSE 'T4'
            END AS status_rule

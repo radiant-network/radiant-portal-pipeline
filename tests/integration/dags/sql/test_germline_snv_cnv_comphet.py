@@ -200,10 +200,16 @@ _trio_pair(1, 8, 1, "HC_CANDIDATE", "T2")
 _add_snv(1, _TRIO, _TRIO_SNV, 9, origin="FATHER")
 _trio_pair(1, 9, 1, "HC", "T5")
 
-# Gene 2, T5: a gain with one breakpoint inside the gene. The SNV is inside it, but CN = 3 is not a deletion.
+# Gene 2, T5a: a gain in trans with one breakpoint inside the gene. The SNV is inside it, but CN = 3 is not a
+# deletion.
 _CNVS.append(_cnv(2, _TRIO, _TRIO_SLIVAR, cn=3, origin="FATHER", end=500_000))
 _add_snv(2, _TRIO, _TRIO_SNV, origin="MOTHER", position=_INSIDE_DEL)
-_trio_pair(2, 1, 1, "HC", "T5")
+_trio_pair(2, 1, 1, "HC_CANDIDATE", "T5a")
+
+# Gene 20, T5: a gain in trans with both breakpoints inside the gene.
+_CNVS.append(_cnv(20, _TRIO, _TRIO_SLIVAR, cn=3, origin="FATHER"))
+_add_snv(20, _TRIO, _TRIO_SNV, origin="MOTHER")
+_trio_pair(20, 1, 1, "HC", "T5")
 
 # Gene 3, T6: both inherited from the mother (cis), not reported.
 _CNVS.append(_cnv(3, _TRIO, _TRIO_SLIVAR, origin="MOTHER"))
@@ -331,7 +337,7 @@ _add_snv(18, _MOTHER, _TRIO_SNV)
 _CNVS.append(_cnv(19, _OTHER, _OTHER_DRAGEN))
 _add_snv(19, _OTHER, _OTHER_SNV)
 
-_GENES = range(1, 20)
+_GENES = range(1, 21)
 
 
 # --- Fixture -------------------------------------------------------------------------------------------------------
