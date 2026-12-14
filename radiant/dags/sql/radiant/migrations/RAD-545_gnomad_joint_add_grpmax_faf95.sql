@@ -13,8 +13,6 @@
 --
 -- The new columns start NULL. They are filled by the next radiant-import-open-data run with force_import true (it
 -- re-imports every source): its gate skips a contract source OpenDataLake did not publish again.
---
--- The legacy view gnomad_genomes_v3 lists its columns, so it does not show the new ones.
 
 ALTER TABLE gnomad_joint ADD COLUMN (
     grpmax VARCHAR(32) NULL COMMENT "",
