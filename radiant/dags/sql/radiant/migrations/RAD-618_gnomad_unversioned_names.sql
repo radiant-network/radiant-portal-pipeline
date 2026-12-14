@@ -30,13 +30,6 @@ ALTER TABLE gnomad_genomes_v3 RENAME gnomad_joint;
 
 ALTER TABLE snv__staging_variant RENAME COLUMN gnomad_v3_af TO gnomad_af;
 
--- Keeps the old table name readable for ad hoc queries and readers not yet moved to gnomad_joint. Not in the init
--- DDL. Non-admin users read it only once the portal's refresh-tenants has created the Ranger policy
--- sr_access_shared_gnomad_legacy_view. Drop it once nothing reads the old name: DROP VIEW IF EXISTS gnomad_genomes_v3;
-CREATE VIEW IF NOT EXISTS gnomad_genomes_v3 AS
-SELECT locus_id, af, ac, an, hom
-FROM gnomad_joint;
-
 
 -- ---------------------------------------------------------------------------------------------------
 -- Every {tenant}_tenant database.
@@ -57,8 +50,7 @@ ALTER TABLE snv__variant_partitioned RENAME COLUMN gnomad_v3_af TO gnomad_af;
 --   DESC snv__variant_partitioned;
 --       -- each matches its init/*_create_table.sql: gnomad_af sits where gnomad_v3_af was, before topmed_af.
 --
---   SELECT count(*) FROM gnomad_genomes_v3;
 --   SELECT count(*) FROM gnomad_joint;
---       -- the same count, not zero.
+--       -- the count gnomad_genomes_v3 had before the rename, not zero.
 --
--- Rollback, the data being unchanged: DROP VIEW gnomad_genomes_v3, then the same statements with the names swapped.
+-- Rollback, the data being unchanged: the same statements with the names swapped.
