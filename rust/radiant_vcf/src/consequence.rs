@@ -90,6 +90,7 @@ pub struct Consequence<'a> {
     pub impact_score: i32,
     pub cds_start: Option<i32>,
     pub cds_end: Option<i32>,
+    pub gene_id: Option<&'a str>,
 }
 
 /// Per-file counters `log_source_counts` and `log_invalid_cds` report, plus the unknown SOURCE values to warn on once.
@@ -334,6 +335,7 @@ pub fn process_consequence<'a>(
             impact_score: impact_score(vep_impact),
             cds_start,
             cds_end,
+            gene_id,
         };
         if picked {
             picked_idx = Some(out.len());
