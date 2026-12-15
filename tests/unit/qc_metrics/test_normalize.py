@@ -4,6 +4,7 @@ import pytest
 
 from radiant.tasks.qc_metrics.normalize import (
     CAPTURE_COVERAGE,
+    GVCF,
     MAPPING,
     METRICS,
     PICARD_HS,
@@ -11,6 +12,7 @@ from radiant.tasks.qc_metrics.normalize import (
     SOURCE_DRAGEN,
     SOURCE_PICARD,
     SOURCE_QC_PIPELINE,
+    VC,
     WGS_COVERAGE,
     normalize,
     qc_strategy,
@@ -112,6 +114,46 @@ def test_wgs():
     assert "autosome_callability" not in rows
     assert not set(ENRICHMENT_KEYS) & set(rows)
     assert {r.source for k, r in rows.items() if k != "strategy"} == {SOURCE_DRAGEN}
+
+
+def test_older_dragen_names():
+    """Older DRAGEN: no indel totals, other ploidy ratio names, depths right-aligned on 3 characters."""
+    rows = _norm(
+        {
+            WGS_COVERAGE: {
+                "PCT of genome with coverage [ 15x: inf)": 91.24,
+                "PCT of genome with coverage [100x: inf)": 0.52,
+            },
+            PLOIDY: {"X median / Autosomal median": 0.49, "Y median / Autosomal median": 0.48},
+            VC: {
+                "Insertions (Hom)": 158087,
+                "Insertions (Het)": 368397,
+                "Deletions (Hom)": 155213,
+                "Deletions (Het)": 381723,
+            },
+        },
+        "wgs",
+    )
+    assert (_num(rows, "coverage_15x"), _num(rows, "coverage_100x")) == (91.24, 0.52)
+    assert (_num(rows, "x_autosomal_ratio"), _num(rows, "y_autosomal_ratio")) == (0.49, 0.48)
+    assert (_num(rows, "insertions"), _num(rows, "deletions")) == (158087 + 368397, 155213 + 381723)
+    wxs = _norm({CAPTURE_COVERAGE: {"PCT of QC coverage region with coverage [  1x: inf)": 98.92}}, "wxs")
+    assert _num(wxs, "zero_cvg_targets_pct") == pytest.approx(1.08, abs=1e-9)
+
+
+def test_indel_counts():
+    # the total first, then (Hom) + (Het) of one section, the gVCF first; one count alone gives no row
+    rows = _norm({VC: {"Insertions": 600000, "Insertions (Hom)": 1, "Insertions (Het)": 2}}, "wgs")
+    assert _num(rows, "insertions") == 600000
+    rows = _norm(
+        {
+            GVCF: {"Insertions (Hom)": 10, "Insertions (Het)": 20, "Deletions (Hom)": 5},
+            VC: {"Insertions (Hom)": 1, "Insertions (Het)": 2, "Deletions (Het)": 7},
+        },
+        "wgs",
+    )
+    assert _num(rows, "insertions") == 30
+    assert "deletions" not in rows
 
 
 def test_a_null_metric_has_no_row():
