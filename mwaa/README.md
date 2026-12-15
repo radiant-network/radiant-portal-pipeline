@@ -27,7 +27,7 @@ The airflow3 folder contains the files used to build the artifacts required by t
 - `Dockerfile-mwaa-deps-builder`: Builds a Docker image that compiles and packages Radiant dependencies for MWAA.
 - `requirements-deps.txt`: Lists the dependencies required for building the MWAA dependencies package (used at build time by the Dockerfile). Pins `apache-airflow` to the environment's version.
 - `requirements-mwaa.txt`: Used at runtime by MWAA to install dependencies (contains options to reuse pre-built wheels in the plugins zip).
-- `constraints-3.12.txt`: Constraints file from the Airflow project (`constraints-3.3.1`); pins all transitive dependencies to versions compatible with the MWAA Airflow image.
+- `constraints-3.12.txt`: Constraints file from the Airflow project (`constraints-3.3.1`); pins all transitive dependencies to versions compatible with the MWAA Airflow image. Two pins are bumped over the official file: `apache-airflow-providers-amazon==9.42.0` and `apache-airflow-providers-common-compat==1.23.1` (RAD-658). Keep them when you replace the file for a new Airflow version, unless that version's file already pins these versions or later ones.
 
 To change the Airflow version, update together: `constraints-3.12.txt` (from `https://raw.githubusercontent.com/apache/airflow/constraints-<version>/constraints-3.12.txt`), the `apache-airflow` pin in `requirements-deps.txt`, the provider pins in both requirements files, and `airflow_v3_version` in `radiant-portal-deployment`.
 
