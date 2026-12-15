@@ -35,8 +35,8 @@ def test_dag_is_importable(dag_bag):
 
 def test_dag_has_correct_number_of_tasks(dag_bag):
     dag = dag_bag.get_dag(_BASE_DAG_ID)
-    # 23 base radiant tables and views + 2 clinical tables + 26 open data tables + 2 UDFs
-    assert len(dag.tasks) == 53
+    # 23 base radiant tables and views + 2 clinical tables + 28 open data tables + 2 UDFs
+    assert len(dag.tasks) == 55
 
 
 def test_dag_has_all_base_tasks(dag_bag):
@@ -61,6 +61,8 @@ def test_dag_has_all_base_tasks(dag_bag):
         "orphanet_gene_panel",
         "ddd_gene_panel",
         "hgnc_gene_lookup",
+        "clingen_dosage_gene",
+        "clingen_dosage_region",
         "cosmic_gene_set",
         "cosmic_gene_panel",
         "raw_cosmic_mutation_set",

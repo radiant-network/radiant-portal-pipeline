@@ -206,3 +206,8 @@
   {# Not a portal facet: the match kinds hgnc_gene_lookup_insert.sql writes. #}
   {{ return(['current', 'previous', 'alias']) }}
 {% endmacro %}
+
+{% macro dict_clingen_dosage_score() %}
+  {# Not a portal facet yet: the ClinGen dosage scores. Null (not evaluated) passes accepted_values. #}
+  {{ return([-1, 0, 1, 2, 3, 30, 40]) }}
+{% endmacro %}
