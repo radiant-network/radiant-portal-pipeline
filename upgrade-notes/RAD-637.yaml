@@ -10,14 +10,14 @@ actions:
     check: radiant-case-scheduler is paused, with no run in progress.
   - when: before
     do: >-
-      Wait for the portal API, worker and toolbox of radiant-portal#2149. That portal release (migration 000052) moves
+      Wait for the portal API, worker and toolbox of radiant-portal#2149. That portal release (migration add_person) moves
       sex_code from patient to person. Deploy this release only once those three images are at that commit or later:
       deployed earlier, its somatic QC queries fail on the missing person table. From that portal deploy until the
       last step, radiant-import, the germline SNV and CNV post-processing and the QC fail on the missing column. Run
       no refresh-tenants with radiant-toolbox: the portal API startup rebuilds the tenant views, and a toolbox image
       older than that commit would rebuild them without person.
     refs:
-      - radiant-portal backend/scripts/init-sql/migrations/000052_add_person.up.sql
+      - radiant-portal backend/scripts/init-sql/migrations/*_add_person.up.sql
     check: >-
       SELECT count(*) FROM <clinical_catalog>.<clinical_database>.person (default radiant_jdbc.public.person)
       succeeds in StarRocks.

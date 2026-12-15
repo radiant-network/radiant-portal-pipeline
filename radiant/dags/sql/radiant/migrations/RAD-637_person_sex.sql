@@ -1,6 +1,6 @@
 -- RAD-637 — the patient's sex moves to the person table of the portal database.
 --
--- The radiant-portal migration 000052 moves jhn, date_of_birth, first_name, last_name and sex_code from
+-- The radiant-portal migration add_person moves jhn, date_of_birth, first_name, last_name and sex_code from
 -- patient to person, and gives patient a person_id. The case_member and importable_task views read p.sex_code: from
 -- that portal release until they are re-created, every query on them fails on the missing column (radiant-import,
 -- the germline SNV and CNV post-processing, the QC). The two somatic QC queries need nothing here: they are not views,
