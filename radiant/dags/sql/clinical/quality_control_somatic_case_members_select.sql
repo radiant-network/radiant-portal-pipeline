@@ -35,7 +35,7 @@ SELECT pc.case_id                              AS case_id,
        'proband'                               AS role,
        COALESCE(cm.affected_status, 'unknown') AS affected_status,
        p.id                                    AS patient_id,
-       p.sex_code                              AS sex,
+       pe.sex_code                             AS sex,
        p.submitter_patient_id                  AS submitter_patient_id,
        ce.sample_id                            AS sample_id,
        ce.seq_id                               AS seq_id,
@@ -51,6 +51,7 @@ SELECT pc.case_id                              AS case_id,
 FROM {{ mapping.starrocks_pipeline_case }} pc
 -- The patient directly, not through `case_member`: a somatic case can have no family row.
 JOIN {{ mapping.clinical_patient }} p            ON p.id = pc.proband_id
+JOIN {{ mapping.clinical_person }} pe            ON pe.id = p.person_id
 JOIN current_tumor ce                            ON ce.case_id = pc.case_id
 JOIN current_alignment ca                        ON ca.seq_id = ce.seq_id
 LEFT JOIN dragen_metrics dm                      ON dm.seq_id = ce.seq_id
