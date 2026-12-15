@@ -10,6 +10,27 @@ jobs:
   run-tests:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      - name: Install dependencies
+        run: make install-dev
+      # bgzip and tabix: the IGV tracks tests that sort, compress and index skip without them
+      - name: Install htslib tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tabix
+      - name: Run static tests
+        run: make test-static
+      - name: Run unit tests
+        run: make test-unit
+      - name: Run integration tests
+        run: make test-integration
+
+  # Its own job, so that the image builds (3 min of Rust release build alone) run beside the integration tests.
+  docker-tests:
+    runs-on: ubuntu-latest
+    steps:
       # Depth 2: a pull_request run checks out the merge commit, whose first parent is the base branch.
       - uses: actions/checkout@v4
         with:
@@ -29,20 +50,13 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-python@v5
+        if: steps.docker-inputs.outputs.changed == 'true'
         with:
           python-version: '3.12'
           cache: 'pip'
       - name: Install dependencies
+        if: steps.docker-inputs.outputs.changed == 'true'
         run: make install-dev
-      # bgzip and tabix: the IGV tracks tests that sort, compress and index skip without them
-      - name: Install htslib tools
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tabix
-      - name: Run static tests
-        run: make test-static
-      - name: Run unit tests
-        run: make test-unit
-      - name: Run integration tests
-        run: make test-integration
       - name: Run docker tests
         if: steps.docker-inputs.outputs.changed == 'true'
         run: make test-docker
