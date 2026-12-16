@@ -60,6 +60,10 @@ ALTER TABLE snv__consequence
 -- `<opendatalake_catalog>.<opendatalake_db>` with the Iceberg catalog and database of the environment
 -- (the ones `iceberg_ensembl_transcript` resolves to in the DAG mapping).
 --
+-- `VERSION AS OF` is required: OpenDataLake publishes on refs and leaves `main` empty, so without it the
+-- statement reads no row and updates nothing, with no error. Replace `<open_data_ref>` with the ref the
+-- imports read (RADIANT_OPEN_DATA_REF, `latest` by default).
+--
 -- RefSeq rows are left NULL on purpose: the only way to an NCBI gene id for them is the symbol, which is the
 -- rule the HGNC derivation already falls back on. A re-import fills them.
 --
@@ -71,7 +75,7 @@ UPDATE snv__consequence
    SET gene_id = t.gene_id
   FROM (
         SELECT transcript_id, MIN(gene_id) AS gene_id
-        FROM <opendatalake_catalog>.<opendatalake_db>.ensembl_transcript_v1
+        FROM <opendatalake_catalog>.<opendatalake_db>.ensembl_transcript_v1 VERSION AS OF '<open_data_ref>'
         WHERE gene_id IS NOT NULL
         GROUP BY transcript_id
         HAVING COUNT(DISTINCT gene_id) = 1
@@ -90,6 +94,10 @@ UPDATE snv__consequence
 --
 --   DESC snv__consequence;
 --       -- gene_id must be the last column, after cds_end
+--
+-- Before section 2, the transcripts it can read. 0 means a wrong catalog, database or ref:
+--
+--   SELECT count(*) FROM <opendatalake_catalog>.<opendatalake_db>.ensembl_transcript_v1 VERSION AS OF '<open_data_ref>';
 --
 -- After section 2:
 --

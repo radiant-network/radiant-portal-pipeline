@@ -23,8 +23,10 @@ actions:
   - when: after
     do: >-
       Fill gene_id on the Ensembl consequences already loaded. Optional. Run section 2 of the migration file in the
-      base database, in a maintenance window: it rewrites every Ensembl row of snv__consequence. RefSeq rows stay
-      null until their experiment is imported again.
+      base database, in a maintenance window: it rewrites every Ensembl row of snv__consequence. Keep the
+      VERSION AS OF clause, with the ref the imports read: the main branch of an OpenDataLake table is empty, and
+      the statement then updates nothing without failing. RefSeq rows stay null until their experiment is
+      imported again.
     preconditions:
       - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
     refs:
