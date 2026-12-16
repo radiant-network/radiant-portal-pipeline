@@ -234,8 +234,8 @@ METRICS: list[Metric] = [
     *(replace(m, wxs_only=True) for m in _ENRICHMENT),
     # sex
     Metric("ploidy_estimation", fixed((PLOIDY, "Ploidy estimation")), text=True),
-    Metric("x_autosomal_ratio", fixed((PLOIDY, "X / Autosomal ratio"), (PLOIDY, "X median / Autosomal median"))),
-    Metric("y_autosomal_ratio", fixed((PLOIDY, "Y / Autosomal ratio"), (PLOIDY, "Y median / Autosomal median"))),
+    Metric("x_autosomal_ratio", fixed((PLOIDY, "X / Autosomal ratio"))),
+    Metric("y_autosomal_ratio", fixed((PLOIDY, "Y / Autosomal ratio"))),
     Metric("median_chrx_coverage", cov("Median chr X coverage (ignore 0x regions)")),
     Metric("median_chry_coverage", cov("Median chr Y coverage (ignore 0x regions)")),
     Metric("sex_check", fixed((PEDIGREE, "sex_check")), text=True),

@@ -117,7 +117,7 @@ def test_wgs():
 
 
 def test_older_dragen_names():
-    """Older DRAGEN: no indel totals, other ploidy ratio names, depths right-aligned on 3 characters."""
+    """Older DRAGEN: no indel totals, depths right-aligned on 3 characters; its median ratios are not read."""
     rows = _norm(
         {
             WGS_COVERAGE: {
@@ -135,7 +135,7 @@ def test_older_dragen_names():
         "wgs",
     )
     assert (_num(rows, "coverage_15x"), _num(rows, "coverage_100x")) == (91.24, 0.52)
-    assert (_num(rows, "x_autosomal_ratio"), _num(rows, "y_autosomal_ratio")) == (0.49, 0.48)
+    assert not {"x_autosomal_ratio", "y_autosomal_ratio"} & set(rows)
     assert (_num(rows, "insertions"), _num(rows, "deletions")) == (158087 + 368397, 155213 + 381723)
     wxs = _norm({CAPTURE_COVERAGE: {"PCT of QC coverage region with coverage [  1x: inf)": 98.92}}, "wxs")
     assert _num(wxs, "zero_cvg_targets_pct") == pytest.approx(1.08, abs=1e-9)
