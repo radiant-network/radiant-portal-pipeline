@@ -517,14 +517,14 @@ impl GermlineReader {
         for idx in 0..self.ped.experiments.len() {
             let r = g.ref_depths[idx];
             let a = g.alt_depths[idx];
-            let ad_ref = (r > 0).then_some(r);
-            let ad_alt = (a > 0).then_some(a);
+            let ad_ref = (r >= 0).then_some(r);
+            let ad_alt = (a >= 0).then_some(a);
             let zyg = g.gt_type(idx);
             let mut calls = g.calls(idx);
             // `adjust_calls_and_zygosity`.
             let weak_alt = (0..3).contains(&a) && !(a == 2 && r + a >= 6);
             let zygosity: &'static str = if (weak_alt && (zyg == genotype::HET || zyg == genotype::HOM_ALT))
-                || (ad_ref.is_some_and(|r| r < 3) && zyg == genotype::HOM_REF)
+                || ((1..3).contains(&r) && zyg == genotype::HOM_REF)
             {
                 calls = vec![-1; calls.len()];
                 "UNK"
@@ -535,18 +535,18 @@ impl GermlineReader {
             };
             let total = g.depth(idx);
             let freq = g.alt_freq(idx);
-            let dp_v = dp.as_ref().map_or(0, |v| v[idx]);
+            let dp_v = dp.as_ref().map_or(-1, |v| v[idx]);
             let gq_v = gq.as_ref().map_or(-1, |v| v[idx]);
             occs.push(Occ {
-                dp: (dp_v > 0).then_some(dp_v),
+                dp: (dp_v >= 0).then_some(dp_v),
                 gq: (gq_v >= 0).then_some(gq_v),
                 has_alt: calls.contains(&1),
                 calls,
                 zygosity,
                 ad_ref,
                 ad_alt,
-                ad_total: (total > 0).then_some(total),
-                ad_ratio: (freq > 0.0).then_some(freq as f32),
+                ad_total: (total >= 0).then_some(total),
+                ad_ratio: (a >= 0).then_some(freq as f32),
                 phased: g.phased(idx),
             });
         }

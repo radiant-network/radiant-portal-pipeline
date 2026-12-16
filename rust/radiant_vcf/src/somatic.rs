@@ -119,20 +119,20 @@ fn adjust_somatic(calls: Vec<i32>, zygosity: i32, ad_alt: Option<i32>) -> (Vec<i
 fn side(g: &Genos, i: usize, dp: Option<&[i32]>, sq: Option<&[f32]>) -> Side {
     let r = g.ref_depths[i];
     let a = g.alt_depths[i];
-    let ad_alt = (a > 0).then_some(a);
+    let ad_alt = (a >= 0).then_some(a);
     let (calls, zygosity) = adjust_somatic(g.calls(i), g.gt_type(i), ad_alt);
     let total = g.depth(i);
     let freq = g.alt_freq(i);
-    let dp_v = dp.map_or(0, |v| v[i]);
+    let dp_v = dp.map_or(-1, |v| v[i]);
     Side {
         has_alt: calls.contains(&1),
         calls,
-        dp: (dp_v > 0).then_some(dp_v),
+        dp: (dp_v >= 0).then_some(dp_v),
         zygosity,
-        ad_ref: (r > 0).then_some(r),
+        ad_ref: (r >= 0).then_some(r),
         ad_alt,
-        ad_total: (total > 0).then_some(total),
-        ad_ratio: (freq > 0.0).then_some(freq as f32),
+        ad_total: (total >= 0).then_some(total),
+        ad_ratio: ad_alt.map(|_| freq as f32),
         phased: g.phased(i),
         // Raw, as cyvcf2 gives it: a missing value is a NaN, not a null.
         sq: sq.map(|v| v[i]),

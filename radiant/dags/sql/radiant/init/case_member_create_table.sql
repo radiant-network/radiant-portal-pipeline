@@ -10,8 +10,10 @@ SELECT f.case_id                      AS case_id,
        f.id                           AS family_row_id,
        f.relationship_to_proband_code AS role,
        f.affected_status_code         AS affected_status,
-       p.sex_code                     AS sex,
+       pe.sex_code                    AS sex,
        p.submitter_patient_id         AS submitter_patient_id
 FROM {{ mapping.clinical_family }} f
 JOIN {{ mapping.starrocks_pipeline_case }} pc ON pc.case_id = f.case_id
 JOIN {{ mapping.clinical_patient }} p         ON p.id = f.family_member_id
+-- Never on p.id: it matches the person's id for some patients only.
+JOIN {{ mapping.clinical_person }} pe         ON pe.id = p.person_id

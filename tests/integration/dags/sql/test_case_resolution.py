@@ -100,12 +100,18 @@ def supersession_fixtures(postgres_clinical_seeds, postgres_instance):
         cur.execute(f"SET search_path TO {postgres_instance.radiant_db_schema};")
         cur.execute(
             """
-            INSERT INTO patient (id, submitter_patient_id, organization_code, sex_code,
-                                 date_of_birth, life_status_code, tenant_code)
-            VALUES (9101, 'PT-9101', 'CQGC', 'female', '2015-01-01', 'alive', 'radiant'),
-                   (9103, 'PT-9103', 'CQGC', 'female', '2016-01-01', 'alive', 'radiant'),
-                   (9104, 'PT-9104', 'CQGC', 'male',   '2017-01-01', 'alive', 'radiant'),
-                   (9105, 'PT-9105', 'CQGC', 'female', '2018-01-01', 'alive', 'radiant');
+            INSERT INTO person (id, tenant_code, sex_code, date_of_birth)
+            VALUES (9151, 'radiant', 'female', '2015-01-01'),
+                   (9153, 'radiant', 'female', '2016-01-01'),
+                   (9154, 'radiant', 'male',   '2017-01-01'),
+                   (9155, 'radiant', 'female', '2018-01-01');
+
+            INSERT INTO patient (id, submitter_patient_id, organization_code, life_status_code, person_id,
+                                 tenant_code)
+            VALUES (9101, 'PT-9101', 'CQGC', 'alive', 9151, 'radiant'),
+                   (9103, 'PT-9103', 'CQGC', 'alive', 9153, 'radiant'),
+                   (9104, 'PT-9104', 'CQGC', 'alive', 9154, 'radiant'),
+                   (9105, 'PT-9105', 'CQGC', 'alive', 9155, 'radiant');
 
             INSERT INTO cases (id, proband_id, project_id, status_code, primary_condition,
                                created_on, updated_on, case_type_code, submitter_case_id, tenant_code)
