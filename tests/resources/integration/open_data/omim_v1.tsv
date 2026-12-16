@@ -1,101 +1,101 @@
-symbols	phenotype	omim_gene_id
-"[""GENE1"",""GENE2""]"	"{""name"":""PanelA"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100001}"	200001
-"[""GENE3""]"	"{""name"":""PanelB"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100002}"	200002
-"[""GENE4"",""GENE5"",""GENE6""]"	"{""name"":""PanelC"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100003}"	200003
-"[""GENE7""]"	"{""name"":""PanelD"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100004}"	200004
-"[""GENE8"",""GENE9""]"	"{""name"":""PanelE"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100005}"	200005
-"[""GENE10""]"	"{""name"":""PanelF"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100006}"	200006
-"[""GENE11"",""GENE12""]"	"{""name"":""PanelG"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100007}"	200007
-"[""GENE13""]"	"{""name"":""PanelH"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100008}"	200008
-"[""GENE14"",""GENE15"",""GENE16""]"	"{""name"":""PanelI"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100009}"	200009
-"[""GENE17""]"	"{""name"":""PanelJ"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100010}"	200010
-"[""GENE18"",""GENE19""]"	"{""name"":""PanelK"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100011}"	200011
-"[""GENE20""]"	"{""name"":""PanelL"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100012}"	200012
-"[""GENE21"",""GENE22""]"	"{""name"":""PanelM"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100013}"	200013
-"[""GENE23""]"	"{""name"":""PanelN"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100014}"	200014
-"[""GENE24"",""GENE25"",""GENE26""]"	"{""name"":""PanelO"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100015}"	200015
-"[""GENE27""]"	"{""name"":""PanelP"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100016}"	200016
-"[""GENE28"",""GENE29""]"	"{""name"":""PanelQ"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100017}"	200017
-"[""GENE30""]"	"{""name"":""PanelR"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100018}"	200018
-"[""GENE31"",""GENE32""]"	"{""name"":""PanelS"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100019}"	200019
-"[""GENE33""]"	"{""name"":""PanelT"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100020}"	200020
-"[""GENE34"",""GENE35"",""GENE36""]"	"{""name"":""PanelU"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100021}"	200021
-"[""GENE37""]"	"{""name"":""PanelV"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100022}"	200022
-"[""GENE38"",""GENE39""]"	"{""name"":""PanelW"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100023}"	200023
-"[""GENE40""]"	"{""name"":""PanelX"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100024}"	200024
-"[""GENE41"",""GENE42""]"	"{""name"":""PanelY"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100025}"	200025
-"[""GENE43""]"	"{""name"":""PanelZ"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100026}"	200026
-"[""GENE44"",""GENE45"",""GENE46""]"	"{""name"":""PanelAA"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100027}"	200027
-"[""GENE47""]"	"{""name"":""PanelAB"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100028}"	200028
-"[""GENE48"",""GENE49""]"	"{""name"":""PanelAC"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100029}"	200029
-"[""GENE50""]"	"{""name"":""PanelAD"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100030}"	200030
-"[""GENE51"",""GENE52""]"	"{""name"":""PanelAE"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100031}"	200031
-"[""GENE53""]"	"{""name"":""PanelAF"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100032}"	200032
-"[""GENE54"",""GENE55"",""GENE56""]"	"{""name"":""PanelAG"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100033}"	200033
-"[""GENE57""]"	"{""name"":""PanelAH"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100034}"	200034
-"[""GENE58"",""GENE59""]"	"{""name"":""PanelAI"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100035}"	200035
-"[""GENE60""]"	"{""name"":""PanelAJ"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100036}"	200036
-"[""GENE61"",""GENE62""]"	"{""name"":""PanelAK"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100037}"	200037
-"[""GENE63""]"	"{""name"":""PanelAL"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100038}"	200038
-"[""GENE64"",""GENE65"",""GENE66""]"	"{""name"":""PanelAM"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100039}"	200039
-"[""GENE67""]"	"{""name"":""PanelAN"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100040}"	200040
-"[""GENE68"",""GENE69""]"	"{""name"":""PanelAO"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100041}"	200041
-"[""GENE70""]"	"{""name"":""PanelAP"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100042}"	200042
-"[""GENE71"",""GENE72""]"	"{""name"":""PanelAQ"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100043}"	200043
-"[""GENE73""]"	"{""name"":""PanelAR"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100044}"	200044
-"[""GENE74"",""GENE75"",""GENE76""]"	"{""name"":""PanelAS"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100045}"	200045
-"[""GENE77""]"	"{""name"":""PanelAT"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100046}"	200046
-"[""GENE78"",""GENE79""]"	"{""name"":""PanelAU"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100047}"	200047
-"[""GENE80""]"	"{""name"":""PanelAV"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100048}"	200048
-"[""GENE81"",""GENE82""]"	"{""name"":""PanelAW"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100049}"	200049
-"[""GENE83""]"	"{""name"":""PanelAX"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100050}"	200050
-"[""GENE84"",""GENE85"",""GENE86""]"	"{""name"":""PanelAY"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100051}"	200051
-"[""GENE87""]"	"{""name"":""PanelAZ"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100052}"	200052
-"[""GENE88"",""GENE89""]"	"{""name"":""PanelBA"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100053}"	200053
-"[""GENE90""]"	"{""name"":""PanelBB"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100054}"	200054
-"[""GENE91"",""GENE92""]"	"{""name"":""PanelBC"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100055}"	200055
-"[""GENE93""]"	"{""name"":""PanelBD"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100056}"	200056
-"[""GENE94"",""GENE95"",""GENE96""]"	"{""name"":""PanelBE"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100057}"	200057
-"[""GENE97""]"	"{""name"":""PanelBF"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100058}"	200058
-"[""GENE98"",""GENE99""]"	"{""name"":""PanelBG"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100059}"	200059
-"[""GENE100""]"	"{""name"":""PanelBH"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100060}"	200060
-"[""GENE101"",""GENE102""]"	"{""name"":""PanelBI"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100061}"	200061
-"[""GENE103""]"	"{""name"":""PanelBJ"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100062}"	200062
-"[""GENE104"",""GENE105"",""GENE106""]"	"{""name"":""PanelBK"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100063}"	200063
-"[""GENE107""]"	"{""name"":""PanelBL"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100064}"	200064
-"[""GENE108"",""GENE109""]"	"{""name"":""PanelBM"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100065}"	200065
-"[""GENE110""]"	"{""name"":""PanelBN"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100066}"	200066
-"[""GENE111"",""GENE112""]"	"{""name"":""PanelBO"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100067}"	200067
-"[""GENE113""]"	"{""name"":""PanelBP"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100068}"	200068
-"[""GENE114"",""GENE115"",""GENE116""]"	"{""name"":""PanelBQ"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100069}"	200069
-"[""GENE117""]"	"{""name"":""PanelBR"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100070}"	200070
-"[""GENE118"",""GENE119""]"	"{""name"":""PanelBS"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100071}"	200071
-"[""GENE120""]"	"{""name"":""PanelBT"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100072}"	200072
-"[""GENE121"",""GENE122""]"	"{""name"":""PanelBU"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100073}"	200073
-"[""GENE123""]"	"{""name"":""PanelBV"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100074}"	200074
-"[""GENE124"",""GENE125"",""GENE126""]"	"{""name"":""PanelBW"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100075}"	200075
-"[""GENE127""]"	"{""name"":""PanelBX"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100076}"	200076
-"[""GENE128"",""GENE129""]"	"{""name"":""PanelBY"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100077}"	200077
-"[""GENE130""]"	"{""name"":""PanelBZ"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100078}"	200078
-"[""GENE131"",""GENE132""]"	"{""name"":""PanelCA"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100079}"	200079
-"[""GENE133""]"	"{""name"":""PanelCB"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100080}"	200080
-"[""GENE134"",""GENE135"",""GENE136""]"	"{""name"":""PanelCC"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100081}"	200081
-"[""GENE137""]"	"{""name"":""PanelCD"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100082}"	200082
-"[""GENE138"",""GENE139""]"	"{""name"":""PanelCE"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100083}"	200083
-"[""GENE140""]"	"{""name"":""PanelCF"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100084}"	200084
-"[""GENE141"",""GENE142""]"	"{""name"":""PanelCG"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100085}"	200085
-"[""GENE143""]"	"{""name"":""PanelCH"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100086}"	200086
-"[""GENE144"",""GENE145"",""GENE146""]"	"{""name"":""PanelCI"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100087}"	200087
-"[""GENE147""]"	"{""name"":""PanelCJ"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100088}"	200088
-"[""GENE148"",""GENE149""]"	"{""name"":""PanelCK"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100089}"	200089
-"[""GENE150""]"	"{""name"":""PanelCL"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100090}"	200090
-"[""GENE151"",""GENE152""]"	"{""name"":""PanelCM"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100091}"	200091
-"[""GENE153""]"	"{""name"":""PanelCN"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100092}"	200092
-"[""GENE154"",""GENE155"",""GENE156""]"	"{""name"":""PanelCO"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100093}"	200093
-"[""GENE157""]"	"{""name"":""PanelCP"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100094}"	200094
-"[""GENE158"",""GENE159""]"	"{""name"":""PanelCQ"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100095}"	200095
-"[""GENE160""]"	"{""name"":""PanelCR"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100096}"	200096
-"[""GENE161"",""GENE162""]"	"{""name"":""PanelCS"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100097}"	200097
-"[""GENE163""]"	"{""name"":""PanelCT"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100098}"	200098
-"[""GENE164"",""GENE165"",""GENE166""]"	"{""name"":""PanelCU"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100099}"	200099
-"[""GENE167""]"	"{""name"":""PanelCV"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100100}"	200100
+symbols	phenotype	omim_gene_id	entrez_gene_id	ensembl_gene_id	approved_symbol
+"[""GENE1"",""GENE2""]"	"{""name"":""PanelA"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100001}"	200001	7700000	ENSG77700000000	GENE1
+"[""GENE3""]"	"{""name"":""PanelB"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100002}"	200002	7700001	ENSG77700000001	GENE3
+"[""GENE4"",""GENE5"",""GENE6""]"	"{""name"":""PanelC"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100003}"	200003	7700002	ENSG77700000002	GENE4
+"[""GENE7""]"	"{""name"":""PanelD"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100004}"	200004	7700003	ENSG77700000003	GENE7
+"[""GENE8"",""GENE9""]"	"{""name"":""PanelE"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100005}"	200005	7700004	ENSG77700000004	GENE8
+"[""GENE10""]"	"{""name"":""PanelF"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100006}"	200006	7700005	ENSG77700000005	GENE10
+"[""GENE11"",""GENE12""]"	"{""name"":""PanelG"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100007}"	200007	7700006	ENSG77700000006	GENE11
+"[""GENE13""]"	"{""name"":""PanelH"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100008}"	200008	7700007	ENSG77700000007	GENE13
+"[""GENE14"",""GENE15"",""GENE16""]"	"{""name"":""PanelI"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100009}"	200009	7700008	ENSG77700000008	GENE14
+"[""GENE17""]"	"{""name"":""PanelJ"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100010}"	200010	7700009	ENSG77700000009	GENE17
+"[""GENE18"",""GENE19""]"	"{""name"":""PanelK"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100011}"	200011	7700010	ENSG77700000010	GENE18
+"[""GENE20""]"	"{""name"":""PanelL"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100012}"	200012	7700011	ENSG77700000011	GENE20
+"[""GENE21"",""GENE22""]"	"{""name"":""PanelM"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100013}"	200013	7700012	ENSG77700000012	GENE21
+"[""GENE23""]"	"{""name"":""PanelN"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100014}"	200014	7700013	ENSG77700000013	GENE23
+"[""GENE24"",""GENE25"",""GENE26""]"	"{""name"":""PanelO"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100015}"	200015	7700014	ENSG77700000014	GENE24
+"[""GENE27""]"	"{""name"":""PanelP"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100016}"	200016	7700015	ENSG77700000015	GENE27
+"[""GENE28"",""GENE29""]"	"{""name"":""PanelQ"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100017}"	200017	7700016	ENSG77700000016	GENE28
+"[""GENE30""]"	"{""name"":""PanelR"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100018}"	200018	7700017	ENSG77700000017	GENE30
+"[""GENE31"",""GENE32""]"	"{""name"":""PanelS"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100019}"	200019	7700018	ENSG77700000018	GENE31
+"[""GENE33""]"	"{""name"":""PanelT"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100020}"	200020	7700019	ENSG77700000019	GENE33
+"[""GENE34"",""GENE35"",""GENE36""]"	"{""name"":""PanelU"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100021}"	200021	7700020	ENSG77700000020	GENE34
+"[""GENE37""]"	"{""name"":""PanelV"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100022}"	200022	7700021	ENSG77700000021	GENE37
+"[""GENE38"",""GENE39""]"	"{""name"":""PanelW"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100023}"	200023	7700022	ENSG77700000022	GENE38
+"[""GENE40""]"	"{""name"":""PanelX"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100024}"	200024	7700023	ENSG77700000023	GENE40
+"[""GENE41"",""GENE42""]"	"{""name"":""PanelY"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100025}"	200025	7700024	ENSG77700000024	GENE41
+"[""GENE43""]"	"{""name"":""PanelZ"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100026}"	200026	7700025	ENSG77700000025	GENE43
+"[""GENE44"",""GENE45"",""GENE46""]"	"{""name"":""PanelAA"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100027}"	200027	7700026	ENSG77700000026	GENE44
+"[""GENE47""]"	"{""name"":""PanelAB"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100028}"	200028	7700027	ENSG77700000027	GENE47
+"[""GENE48"",""GENE49""]"	"{""name"":""PanelAC"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100029}"	200029	7700028	ENSG77700000028	GENE48
+"[""GENE50""]"	"{""name"":""PanelAD"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100030}"	200030	7700029	ENSG77700000029	GENE50
+"[""GENE51"",""GENE52""]"	"{""name"":""PanelAE"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100031}"	200031	7700030	ENSG77700000030	GENE51
+"[""GENE53""]"	"{""name"":""PanelAF"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100032}"	200032	7700031	ENSG77700000031	GENE53
+"[""GENE54"",""GENE55"",""GENE56""]"	"{""name"":""PanelAG"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100033}"	200033	7700032	ENSG77700000032	GENE54
+"[""GENE57""]"	"{""name"":""PanelAH"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100034}"	200034	7700033	ENSG77700000033	GENE57
+"[""GENE58"",""GENE59""]"	"{""name"":""PanelAI"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100035}"	200035	7700034	ENSG77700000034	GENE58
+"[""GENE60""]"	"{""name"":""PanelAJ"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100036}"	200036	7700035	ENSG77700000035	GENE60
+"[""GENE61"",""GENE62""]"	"{""name"":""PanelAK"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100037}"	200037	7700036	ENSG77700000036	GENE61
+"[""GENE63""]"	"{""name"":""PanelAL"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100038}"	200038	7700037	ENSG77700000037	GENE63
+"[""GENE64"",""GENE65"",""GENE66""]"	"{""name"":""PanelAM"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100039}"	200039	7700038	ENSG77700000038	GENE64
+"[""GENE67""]"	"{""name"":""PanelAN"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100040}"	200040	7700039	ENSG77700000039	GENE67
+"[""GENE68"",""GENE69""]"	"{""name"":""PanelAO"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100041}"	200041	7700040	ENSG77700000040	GENE68
+"[""GENE70""]"	"{""name"":""PanelAP"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100042}"	200042	7700041	ENSG77700000041	GENE70
+"[""GENE71"",""GENE72""]"	"{""name"":""PanelAQ"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100043}"	200043	7700042	ENSG77700000042	GENE71
+"[""GENE73""]"	"{""name"":""PanelAR"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100044}"	200044	7700043	ENSG77700000043	GENE73
+"[""GENE74"",""GENE75"",""GENE76""]"	"{""name"":""PanelAS"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100045}"	200045	7700044	ENSG77700000044	GENE74
+"[""GENE77""]"	"{""name"":""PanelAT"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100046}"	200046	7700045	ENSG77700000045	GENE77
+"[""GENE78"",""GENE79""]"	"{""name"":""PanelAU"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100047}"	200047	7700046	ENSG77700000046	GENE78
+"[""GENE80""]"	"{""name"":""PanelAV"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100048}"	200048	7700047	ENSG77700000047	GENE80
+"[""GENE81"",""GENE82""]"	"{""name"":""PanelAW"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100049}"	200049	7700048	ENSG77700000048	GENE81
+"[""GENE83""]"	"{""name"":""PanelAX"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100050}"	200050	7700049	ENSG77700000049	GENE83
+"[""GENE84"",""GENE85"",""GENE86""]"	"{""name"":""PanelAY"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100051}"	200051	7700050	ENSG77700000050	GENE84
+"[""GENE87""]"	"{""name"":""PanelAZ"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100052}"	200052	7700051	ENSG77700000051	GENE87
+"[""GENE88"",""GENE89""]"	"{""name"":""PanelBA"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100053}"	200053	7700052	ENSG77700000052	GENE88
+"[""GENE90""]"	"{""name"":""PanelBB"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100054}"	200054	7700053	ENSG77700000053	GENE90
+"[""GENE91"",""GENE92""]"	"{""name"":""PanelBC"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100055}"	200055	7700054	ENSG77700000054	GENE91
+"[""GENE93""]"	"{""name"":""PanelBD"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100056}"	200056	7700055	ENSG77700000055	GENE93
+"[""GENE94"",""GENE95"",""GENE96""]"	"{""name"":""PanelBE"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100057}"	200057	7700056	ENSG77700000056	GENE94
+"[""GENE97""]"	"{""name"":""PanelBF"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100058}"	200058	7700057	ENSG77700000057	GENE97
+"[""GENE98"",""GENE99""]"	"{""name"":""PanelBG"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100059}"	200059	7700058	ENSG77700000058	GENE98
+"[""GENE100""]"	"{""name"":""PanelBH"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100060}"	200060	7700059	ENSG77700000059	GENE100
+"[""GENE101"",""GENE102""]"	"{""name"":""PanelBI"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100061}"	200061	7700060	ENSG77700000060	GENE101
+"[""GENE103""]"	"{""name"":""PanelBJ"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100062}"	200062	7700061	ENSG77700000061	GENE103
+"[""GENE104"",""GENE105"",""GENE106""]"	"{""name"":""PanelBK"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100063}"	200063	7700062	ENSG77700000062	GENE104
+"[""GENE107""]"	"{""name"":""PanelBL"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100064}"	200064	7700063	ENSG77700000063	GENE107
+"[""GENE108"",""GENE109""]"	"{""name"":""PanelBM"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100065}"	200065	7700064	ENSG77700000064	GENE108
+"[""GENE110""]"	"{""name"":""PanelBN"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100066}"	200066	7700065	ENSG77700000065	GENE110
+"[""GENE111"",""GENE112""]"	"{""name"":""PanelBO"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100067}"	200067	7700066	ENSG77700000066	GENE111
+"[""GENE113""]"	"{""name"":""PanelBP"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100068}"	200068	7700067	ENSG77700000067	GENE113
+"[""GENE114"",""GENE115"",""GENE116""]"	"{""name"":""PanelBQ"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100069}"	200069	7700068	ENSG77700000068	GENE114
+"[""GENE117""]"	"{""name"":""PanelBR"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100070}"	200070	7700069	ENSG77700000069	GENE117
+"[""GENE118"",""GENE119""]"	"{""name"":""PanelBS"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100071}"	200071	7700070	ENSG77700000070	GENE118
+"[""GENE120""]"	"{""name"":""PanelBT"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100072}"	200072	7700071	ENSG77700000071	GENE120
+"[""GENE121"",""GENE122""]"	"{""name"":""PanelBU"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100073}"	200073	7700072	ENSG77700000072	GENE121
+"[""GENE123""]"	"{""name"":""PanelBV"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100074}"	200074	7700073	ENSG77700000073	GENE123
+"[""GENE124"",""GENE125"",""GENE126""]"	"{""name"":""PanelBW"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100075}"	200075	7700074	ENSG77700000074	GENE124
+"[""GENE127""]"	"{""name"":""PanelBX"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100076}"	200076	7700075	ENSG77700000075	GENE127
+"[""GENE128"",""GENE129""]"	"{""name"":""PanelBY"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100077}"	200077	7700076	ENSG77700000076	GENE128
+"[""GENE130""]"	"{""name"":""PanelBZ"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100078}"	200078	7700077	ENSG77700000077	GENE130
+"[""GENE131"",""GENE132""]"	"{""name"":""PanelCA"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100079}"	200079	7700078	ENSG77700000078	GENE131
+"[""GENE133""]"	"{""name"":""PanelCB"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100080}"	200080	7700079	ENSG77700000079	GENE133
+"[""GENE134"",""GENE135"",""GENE136""]"	"{""name"":""PanelCC"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100081}"	200081	7700080	ENSG77700000080	GENE134
+"[""GENE137""]"	"{""name"":""PanelCD"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100082}"	200082	7700081	ENSG77700000081	GENE137
+"[""GENE138"",""GENE139""]"	"{""name"":""PanelCE"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100083}"	200083	7700082	ENSG77700000082	GENE138
+"[""GENE140""]"	"{""name"":""PanelCF"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100084}"	200084	7700083	ENSG77700000083	GENE140
+"[""GENE141"",""GENE142""]"	"{""name"":""PanelCG"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100085}"	200085	7700084	ENSG77700000084	GENE141
+"[""GENE143""]"	"{""name"":""PanelCH"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100086}"	200086	7700085	ENSG77700000085	GENE143
+"[""GENE144"",""GENE145"",""GENE146""]"	"{""name"":""PanelCI"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100087}"	200087	7700086	ENSG77700000086	GENE144
+"[""GENE147""]"	"{""name"":""PanelCJ"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100088}"	200088	7700087	ENSG77700000087	GENE147
+"[""GENE148"",""GENE149""]"	"{""name"":""PanelCK"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100089}"	200089	7700088	ENSG77700000088	GENE148
+"[""GENE150""]"	"{""name"":""PanelCL"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100090}"	200090	7700089	ENSG77700000089	GENE150
+"[""GENE151"",""GENE152""]"	"{""name"":""PanelCM"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100091}"	200091	7700090	ENSG77700000090	GENE151
+"[""GENE153""]"	"{""name"":""PanelCN"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100092}"	200092	7700091	ENSG77700000091	GENE153
+"[""GENE154"",""GENE155"",""GENE156""]"	"{""name"":""PanelCO"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100093}"	200093	7700092	ENSG77700000092	GENE154
+"[""GENE157""]"	"{""name"":""PanelCP"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100094}"	200094	7700093	ENSG77700000093	GENE157
+"[""GENE158"",""GENE159""]"	"{""name"":""PanelCQ"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100095}"	200095	7700094	ENSG77700000094	GENE158
+"[""GENE160""]"	"{""name"":""PanelCR"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100096}"	200096	7700095	ENSG77700000095	GENE160
+"[""GENE161"",""GENE162""]"	"{""name"":""PanelCS"",""inheritance_code"":""AD"",""inheritance"":""Autosomal Dominant"",""omim_id"":100097}"	200097	7700096	ENSG77700000096	GENE161
+"[""GENE163""]"	"{""name"":""PanelCT"",""inheritance_code"":""AR"",""inheritance"":""Autosomal Recessive"",""omim_id"":100098}"	200098	7700097	ENSG77700000097	GENE163
+"[""GENE164"",""GENE165"",""GENE166""]"	"{""name"":""PanelCU"",""inheritance_code"":""XD"",""inheritance"":""X-linked Dominant"",""omim_id"":100099}"	200099	7700098	ENSG77700000098	GENE164
+"[""GENE167""]"	"{""name"":""PanelCV"",""inheritance_code"":""XR"",""inheritance"":""X-linked Recessive"",""omim_id"":100100}"	200100	7700099	ENSG77700000099	GENE167

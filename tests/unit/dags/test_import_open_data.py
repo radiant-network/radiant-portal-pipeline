@@ -1,6 +1,11 @@
+from pathlib import Path
+
 import pytest
 
+import radiant
 from radiant.dags import NAMESPACE
+
+_OPEN_DATA_SQL = Path(radiant.__file__).parent / "dags" / "sql" / "open_data"
 
 # The ClinVar RCV summary task group; its members are addressed as `<group>.<task_id>`.
 _RCV = "clinvar_rcv_summary"
@@ -29,8 +34,8 @@ def test_dag_has_correct_number_of_tasks(dag_bag):
     # start + the metadata-refresh pair + the snapshot gate + the ledger write's 3 + the RCV
     # group's 4 + cytoband's load + the COSMIC gene-set group's 2 + the COSMIC mutation-set
     # group's 3 + cytoband's own short-circuit gate + the IGV tracks group's 2 + the reference
-    # transcript build + the HGNC gene lookup build
-    assert len(dag.tasks) == 22 + len(gene_group_ids) + len(variant_group_ids) * 2
+    # transcript build + the HGNC gene lookup build + the COSMIC panel rebuild that follows the lookup
+    assert len(dag.tasks) == 23 + len(gene_group_ids) + len(variant_group_ids) * 2
 
 
 def test_metadata_cache_is_refreshed_before_any_source_is_read(dag_bag):
@@ -42,7 +47,7 @@ def test_metadata_cache_is_refreshed_before_any_source_is_read(dag_bag):
     # Gates the whole chain: nothing reads a source before the refresh, and the snapshot gate sits
     # between the two so its `$refs` read is not answered from metadata this run has superseded.
     assert refresh.downstream_task_ids == {"compute_import_gates"}
-    assert dag.get_task("compute_import_gates").downstream_task_ids == {"insert_hashes_1000_genomes"}
+    assert dag.get_task("compute_import_gates").downstream_task_ids == {"insert_hgnc_gene_lookup"}
     assert dag.get_task("start").downstream_task_ids == {"get_tables_to_refresh"}
 
 
@@ -56,7 +61,7 @@ def test_file_driven_loads_are_gated_on_their_params(dag_bag):
     # Separate branches: cytoband is not downstream of the RCV chain any more.
     assert "load_cytoband" not in dag.get_task(f"{_RCV}.insert_summary").downstream_task_ids
     # Every file-driven branch hangs off the end of the source chain, independently of the others.
-    last_source = dag.get_task("insert_hgnc_gene_lookup")
+    last_source = dag.get_task("insert_cosmic_gene_panel")
     for head in (
         f"{_RCV}.insert_raw_from_open_data",
         "has_cytoband_filepath",
@@ -92,8 +97,10 @@ def test_cosmic_is_handed_off_to_its_own_dag(dag_bag):
     """COSMIC has no OpenDataLake contract and is no longer an Iceberg source: the census TSV is loaded
     by radiant-import-cosmic-gene-set, which this DAG triggers with the filepath it was given."""
     dag = dag_bag.get_dag(f"{NAMESPACE}-import-open-data")
-    assert "insert_cosmic_gene_panel" not in {t.task_id for t in dag.tasks}
-    # Self-contained group: the gate and the trigger are the only COSMIC tasks left in this DAG.
+    # The census is never loaded here. The panel rebuild that follows the HGNC lookup reads the table already
+    # loaded: it is covered by test_the_cosmic_panel_is_refreshed_with_the_lookup.
+    assert "load_cosmic_gene_set" not in {t.task_id for t in dag.tasks}
+    # Self-contained group: the gate and the trigger are its only tasks.
     assert {t.task_id for t in dag.task_group.get_child_by_label("cosmic_gene_set")} == {
         "cosmic_gene_set.has_cosmic_gene_set_filepath",
         "cosmic_gene_set.trigger_import_cosmic_gene_set",
@@ -221,16 +228,74 @@ _HGNC_KEYS = ("iceberg_hgnc", "iceberg_hgnc_withdrawn", "iceberg_hgnc_xref")
 _HGNC_SOURCES = ("hgnc", "hgnc_withdrawn", "hgnc_xref")
 
 
-def test_the_hgnc_lookup_is_one_serial_insert_after_the_reference_transcript(dag_bag):
+def test_the_hgnc_lookup_is_the_first_serial_insert(dag_bag):
     """One StarRocks INSERT at a time: the build is a link of the chain, never a branch, and not one of
-    the single-source groups (a test requires each of those to read exactly one Iceberg key)."""
+    the single-source groups (a test requires each of those to read exactly one Iceberg key). First, because
+    the inserts that fill an `hgnc_id` read it."""
     from radiant.dags.import_open_data import gene_group_ids
 
     dag = dag_bag.get_dag(f"{NAMESPACE}-import-open-data")
     assert "hgnc_gene_lookup" not in gene_group_ids
     task = dag.get_task("insert_hgnc_gene_lookup")
-    assert task.upstream_task_ids == {"insert_gene_reference_transcript"}
+    assert task.upstream_task_ids == {"compute_import_gates"}
+    assert task.downstream_task_ids == {"insert_hashes_1000_genomes"}
     assert task.trigger_rule == "none_failed"
+
+
+def test_every_insert_that_reads_the_lookup_is_declared_and_runs_after_it(dag_bag):
+    """A reader missing from `hgnc_reader_group_ids` would keep the ids of an older HGNC release."""
+    from radiant.dags.import_open_data import gene_group_ids, hgnc_reader_group_ids, variant_group_ids
+
+    readers = {
+        group
+        for group in (*variant_group_ids, *gene_group_ids)
+        if "starrocks_hgnc_gene_lookup" in (_OPEN_DATA_SQL / f"{group}_insert.sql").read_text()
+    }
+    assert readers == hgnc_reader_group_ids
+
+    dag = dag_bag.get_dag(f"{NAMESPACE}-import-open-data")
+    lookup = dag.get_task("insert_hgnc_gene_lookup")
+    for group in readers:
+        assert f"insert_{group}" in lookup.get_flat_relative_ids(upstream=False)
+
+
+@pytest.mark.parametrize("group", ["omim_gene_panel", "spliceai", "clinvar", "ensembl_gene"])
+def test_a_reader_of_the_lookup_is_rebuilt_when_the_lookup_is(dag_bag, group):
+    from radiant.dags.import_open_data import source_keys
+
+    task = dag_bag.get_dag(f"{NAMESPACE}-import-open-data").get_task(f"insert_{group}")
+    own = source_keys.get(group, f"iceberg_{group}")
+    still = {own: False} | dict.fromkeys(_HGNC_KEYS, False)
+
+    # Nothing moved: skipped. Its own source moved, or one HGNC source did: rebuilt.
+    assert _render_skip_if(task.skip_if, gates=still) is True
+    assert _render_skip_if(task.skip_if, gates=still | {own: True}) is False
+    assert _render_skip_if(task.skip_if, gates=still | {"iceberg_hgnc_xref": True}) is False
+
+
+def test_a_held_back_hgnc_source_does_not_rebuild_the_readers_on_every_run(dag_bag):
+    """Held back, the lookup is not rebuilt: a reader then follows its own source only. `skip_unchanged` alone
+    reads a held-back source as moved, which would reload SpliceAI on each run."""
+    task = dag_bag.get_dag(f"{NAMESPACE}-import-open-data").get_task("insert_spliceai")
+    gates = {"iceberg_spliceai": False} | dict.fromkeys(_HGNC_KEYS, True)
+
+    assert _render_skip_if(task.skip_if, held_back="hgnc", gates=gates) is True
+    assert _render_skip_if(task.skip_if, held_back="hgnc", gates=gates | {"iceberg_spliceai": True}) is False
+
+
+def test_a_group_that_does_not_read_the_lookup_ignores_hgnc(dag_bag):
+    task = dag_bag.get_dag(f"{NAMESPACE}-import-open-data").get_task("insert_dbnsfp")
+    gates = {"iceberg_dbnsfp": False} | dict.fromkeys(_HGNC_KEYS, True)
+    assert _render_skip_if(task.skip_if, gates=gates) is True
+
+
+def test_the_cosmic_panel_is_refreshed_with_the_lookup(dag_bag):
+    """COSMIC is loaded from a file by its own DAG: this keeps the hgnc_id of its panel on the HGNC release."""
+    dag = dag_bag.get_dag(f"{NAMESPACE}-import-open-data")
+    task = dag.get_task("insert_cosmic_gene_panel")
+    assert "mapping.starrocks_cosmic_gene_panel" in task.sql
+    assert task.upstream_task_ids == {"insert_gene_reference_transcript"}
+    assert task.skip_if == dag.get_task("insert_hgnc_gene_lookup").skip_if
 
 
 @pytest.mark.parametrize("held_back", _HGNC_SOURCES)
@@ -281,7 +346,7 @@ def test_the_rcv_group_is_one_serial_chain(dag_bag):
     chain = ["insert_raw_from_open_data", "has_raw_filepaths", "load_raw_from_files", "insert_summary"]
 
     # The group's root hangs off the tail of the source chain, then it is one line to the summary.
-    assert dag.get_task(f"{_RCV}.{chain[0]}").upstream_task_ids == {"insert_hgnc_gene_lookup"}
+    assert dag.get_task(f"{_RCV}.{chain[0]}").upstream_task_ids == {"insert_cosmic_gene_panel"}
     for upstream, downstream in zip(chain, chain[1:], strict=False):
         assert dag.get_task(f"{_RCV}.{upstream}").downstream_task_ids == {f"{_RCV}.{downstream}"}
 

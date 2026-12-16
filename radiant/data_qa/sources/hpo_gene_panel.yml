@@ -13,6 +13,8 @@ sources:
           - should_not_contain_only_null:
               name: hpo_gene_panel__should_not_contain_only_null
               except:
+                # Null on every row where the HGNC sources are held back: hgnc_gene_lookup is then empty.
+                - hgnc_id
                 # Already covered by hpo_gene_panel__should_not_contain_null__*
                 - hpo_term_id
                 - panel

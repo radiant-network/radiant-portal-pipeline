@@ -131,7 +131,11 @@ published is not re-read into StarRocks either. **gene_reference_transcript** is
 sources, **ensembl_transcript** and **mane**: it is rebuilt when either moves, and skipped when
 either is held back, since neither has a pre-contract table to fall back to. **hgnc_gene_lookup** is
 the same kind of insert over three sources, **hgnc**, **hgnc_withdrawn** and **hgnc_xref**: rebuilt when any
-moves, skipped when any is held back. The override of both is
+moves, skipped when any is held back. It is the first insert of the chain, because eight tables read it
+for their `hgnc_id`: the gene panels, **ensembl_gene**, **clinvar** and **spliceai**. Each of them is
+rebuilt when its own source moves or when the lookup is rebuilt, so a new HGNC release reloads
+SpliceAI too. **cosmic_gene_panel** has no source here: its insert runs again at the end of the
+chain, on the lookup alone. The override of all of them is
 **force_import** — set it after editing an insert statement, and after truncating or recreating a
 StarRocks open-data table, neither of which a snapshot comparison can see.
 
