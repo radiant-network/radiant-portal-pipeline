@@ -23,7 +23,7 @@ The following tables are truncated in the specified order (to respect foreign ke
 ```
 organization
 patient
-project
+study
 request
 case_analysis
 cases

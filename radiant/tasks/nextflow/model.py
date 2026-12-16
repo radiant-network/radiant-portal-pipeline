@@ -39,7 +39,6 @@ class CaseMember(BaseModel):
     submitter_case_id: str
     primary_condition: str | None = None
     tenant_code: str
-    project_code: str | None = None
     role: str
     affected_status: str
     patient_id: int
@@ -88,7 +87,6 @@ class Family(BaseModel):
     # Read off the case, not asked for: `cases.id` is globally unique, so it already names
     # the tenant. This is what the batch PATCH is addressed to.
     tenant_code: str
-    project_code: str | None = None
     sequencing_type: str
     # Proband first, then father, mother, then the rest -- the order the PED and
     # phenopacket writers assume.

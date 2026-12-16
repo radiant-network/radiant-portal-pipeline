@@ -1,0 +1,48 @@
+actions:
+  - when: before
+    do: >-
+      Pause radiant-case-scheduler. Pause it before the portal release of radiant-network/radiant-portal#2166 is
+      deployed: its migration renames project, which the ETL before this release reads. Keep it paused until the last
+      step re-creates the view. A pause does not stop a run already started: let it finish.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant-case-scheduler
+    check: radiant-case-scheduler is paused, with no run in progress.
+  - when: before
+    do: >-
+      Wait for the portal API, worker and toolbox of radiant-portal#2166. That portal release (migration
+      000056_rename_project_to_study) renames project to study and cases.project_id to cases.study_id. Deploy this
+      release right after those three images are at that commit or later: deployed earlier, its batch PATCH, which
+      sends no project_code, is refused. From that portal deploy until the last step, every query on pipeline_case
+      fails (radiant-import, the germline SNV and CNV post-processing, the somatic SNV annotation, the QC, the case
+      release).
+    refs:
+      - radiant-portal backend/scripts/init-sql/migrations/000056_rename_project_to_study.up.sql
+    check: >-
+      SELECT count(*) FROM <clinical_catalog>.<clinical_database>.study (default radiant_jdbc.public.study)
+      succeeds in StarRocks.
+  - when: before
+    do: >-
+      Drop the pipeline_case view. In the base database, run section 1 of the migration file. The views built on
+      pipeline_case cannot be re-created while it still reads project, so the drop comes before any
+      radiant-init-starrocks-base-tables run of this release, which then re-creates it without project.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+      - radiant-case-scheduler is paused, so that no run reads the views between the drop and the DAG run.
+    refs:
+      - radiant/dags/sql/radiant/migrations/RAD-521_pipeline_case_drop_project.sql
+    check: SHOW TABLES LIKE 'pipeline_case', in the base database, returns no row.
+  - when: after
+    do: >-
+      Re-create the pipeline_case view. Run radiant-init-starrocks-base-tables with the udf_release_version in use,
+      unless another step of this release already ran it after the drop. Then unpause radiant-case-scheduler. Never
+      roll the ETL back before this release: older images read project, which no longer exists.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant/dags/sql/radiant/migrations/RAD-521_pipeline_case_drop_project.sql
+      - radiant-init-starrocks-base-tables
+    check: >-
+      SHOW CREATE VIEW pipeline_case, in the base database, has no project_code and no join on project, and SELECT
+      count(*) FROM importable_task succeeds.

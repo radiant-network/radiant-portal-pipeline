@@ -48,7 +48,7 @@ CLINICAL_MAPPING = {
     "clinical_document": "document",
     "clinical_task_has_document": "task_has_document",
     "clinical_organization": "organization",
-    "clinical_project": "project",
+    "clinical_study": "study",
     "clinical_obs_categorical": "obs_categorical",
     "clinical_panel": "panel",
     "clinical_obs_string": "obs_string",

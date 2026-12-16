@@ -26,7 +26,6 @@ def build_patch_body(cases: list[QcCase], collected: dict[str, dict]) -> dict:
         inputs = [{"url": url} for m in case.members for url in (m.cram_url, m.crai_url, m.dragen_metrics_url) if url]
         body.append(
             {
-                "project_code": case.project_code,
                 "submitter_case_id": case.submitter_case_id,
                 "tasks": [
                     {

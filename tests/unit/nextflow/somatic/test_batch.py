@@ -22,7 +22,8 @@ def test_one_annotation_task_with_the_raw_vcf_in_and_the_vep_vcf_out():
     body = build_patch_body([task], _collected(task), "radiant")
 
     [case] = body["cases"]
-    assert (case["project_code"], case["submitter_case_id"]) == ("N1", "CASE-23")
+    assert set(case) == {"submitter_case_id", "tasks"}
+    assert case["submitter_case_id"] == "CASE-23"
     [annotation] = case["tasks"]
     assert annotation["type_code"] == "radiant_somatic_annotation"
     assert annotation["input_documents"] == [{"url": task.vcf_url}]
@@ -49,8 +50,8 @@ def test_an_alignment_call_registers_a_single_aliquot():
 
 def test_only_the_tenant_s_cases_are_in_its_batch():
     cases = [
-        SomaticCase(case_id=23, submitter_case_id="CASE-23", tenant_code="radiant", project_code="N1"),
-        SomaticCase(case_id=24, submitter_case_id="CASE-24", tenant_code="other", project_code="P2"),
+        SomaticCase(case_id=23, submitter_case_id="CASE-23", tenant_code="radiant"),
+        SomaticCase(case_id=24, submitter_case_id="CASE-24", tenant_code="other"),
     ]
     task = calling_task(70, cases=cases)
     assert [c["submitter_case_id"] for c in build_patch_body([task], _collected(task), "radiant")["cases"]] == [

@@ -97,7 +97,6 @@ cannot be run is dropped with a reason and the rest of the run continues. It log
 | **ambiguous_input:gvcf** | The current alignment published more than one gVCF. One task cannot legitimately do that, so a document is mistyped at the source — typically an index recorded with format_code 'gvcf' | No, fix the data |
 | **proband_count** | Two different patients are marked proband on the case | No, fix the data |
 | **unsupported_strategy** | A strategy outside {wgs, wxs, wes}, or several within one case | No |
-| **no_project_code** | cases.project_id did not resolve, and the batch PATCH needs it to look the case up | No |
 | **tenant_excluded** | The tenant is in **excluded_tenants** | No, by configuration |
 
 The two pending reasons are normal traffic, not errors. A proband whose newest experiment has no alignment yet
@@ -188,8 +187,8 @@ what makes reading a case back out of an output filename arithmetic rather than 
 ## Registration
 
 **register_tasks** PATCHes /{tenant}/cases/batch, **once per tenant**, as a mapped task.
-PATCH, not POST: the cases already exist, are looked up by (project_code,
-submitter_case_id), and array fields **append** — so the existing
+PATCH, not POST: the cases already exist, are looked up by
+submitter_case_id, and array fields **append** — so the existing
 alignment_germline_variant_calling tasks survive.
 
 > It is mapped rather than a loop because PATCH appends. One task looping over tenants that

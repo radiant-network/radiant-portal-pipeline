@@ -140,8 +140,8 @@ INSERT INTO {{ params.clinical_patient }} (id, submitter_patient_id, submitter_p
     (62, 'MRN-283834', 'mrn', 'CQGC', 'alive', 162, 'radiant');
 
 -- Cases
-TRUNCATE {{ params.clinical_project }} CASCADE;
-INSERT INTO {{ params.clinical_project }} (id, code, name, description, tenant_code) VALUES
+TRUNCATE {{ params.clinical_study }} CASCADE;
+INSERT INTO {{ params.clinical_study }} (id, code, name, description, tenant_code) VALUES
     (1, 'N1', 'NeuroDev Phase I', 'Phase one NeuroDev cases', 'radiant'),
     (2, 'N2', 'NeuroDev Phase II', 'Phase two NeuroDev cases', 'radiant');
 
@@ -153,7 +153,7 @@ INSERT INTO {{ params.clinical_analysis_catalog }} (id, code, name_en, panel_id,
     (4, 'HYPM', 'Malignant Hyperthermia', NULL, 'A description of this analysis', 'radiant');
 
 TRUNCATE {{ params.clinical_case }} CASCADE;
-INSERT INTO {{ params.clinical_case }} (id, proband_id, project_id, analysis_catalog_id, status_code, primary_condition, diagnosis_lab_code, note, created_on, updated_on, priority_code, case_type_code, case_category_code, condition_code_system, ordering_physician, ordering_organization_code, submitter_case_id, tenant_code) VALUES
+INSERT INTO {{ params.clinical_case }} (id, proband_id, study_id, analysis_catalog_id, status_code, primary_condition, diagnosis_lab_code, note, created_on, updated_on, priority_code, case_type_code, case_category_code, condition_code_system, ordering_physician, ordering_organization_code, submitter_case_id, tenant_code) VALUES
     (1, 3, 1, 1, 'in_progress', 'MONDO:0700092', 'CQGC', 'Administrative comment', '2021-09-12 13:08:00', '2021-09-12 13:08:00', 'routine', 'germline', 'postnatal', 'MONDO', 'Felix Laflamme', 'CHUSJ', '1:1', 'radiant'),
     (2, 4, 1, 1, 'submitted', 'MONDO:0700092', 'CQGC', 'Administrative comment', '2021-09-12 13:08:00', '2021-09-12 13:08:00', 'routine', 'germline', 'postnatal', 'MONDO', 'Melissa Lopez', 'CHUSJ', '1:2', 'radiant'),
     (3, 8, 1, 1, 'submitted', 'MONDO:0700092', 'CQGC', 'Administrative comment', '2021-09-12 13:08:00', '2021-09-12 13:08:00', 'routine', 'germline', 'postnatal', 'MONDO', 'Christopher Watson', 'CHUSJ', '1:3', 'radiant'),
@@ -1794,7 +1794,7 @@ ALTER TABLE {{ params.clinical_obs_categorical }} ALTER COLUMN id RESTART WITH 1
 ALTER TABLE {{ params.clinical_panel }} ALTER COLUMN id RESTART WITH 1000;
 ALTER TABLE {{ params.clinical_patient }} ALTER COLUMN id RESTART WITH 1000;
 ALTER TABLE {{ params.clinical_person }} ALTER COLUMN id RESTART WITH 1000;
-ALTER TABLE {{ params.clinical_project }} ALTER COLUMN id RESTART WITH 1000;
+ALTER TABLE {{ params.clinical_study }} ALTER COLUMN id RESTART WITH 1000;
 ALTER TABLE {{ params.clinical_sample }} ALTER COLUMN id RESTART WITH 1000;
 ALTER TABLE {{ params.clinical_sequencing_experiment }} ALTER COLUMN id RESTART WITH 1000;
 ALTER TABLE {{ params.clinical_task }} ALTER COLUMN id RESTART WITH 1000;
