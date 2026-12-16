@@ -93,6 +93,29 @@ def test_documents_are_selected_on_type_fields_never_on_file_name(filename):
     assert "LIKE" not in sql
 
 
+def _render_qc_metrics(filename: str, task_ids: list[int]) -> str:
+    text = (_CLINICAL_SQL / filename).read_text()
+    return _without_comments(
+        jinja2.Template(text, undefined=jinja2.StrictUndefined).render(
+            mapping=get_radiant_mapping(_CONF), params={"task_ids": task_ids}
+        )
+    )
+
+
+@pytest.mark.parametrize("filename", ["qc_metrics_facts_select.sql", "qc_metrics_file_select.sql"])
+def test_the_qc_metrics_queries_select_documents_on_type_fields_never_a_file_name(filename):
+    sql = _render_qc_metrics(filename, [])
+    assert "'aggqc'" in sql and "'json'" in sql
+    assert "LIKE" not in sql and "metrics.json" not in sql
+
+
+def test_the_qc_metrics_facts_read_the_tasks_not_loaded_named_or_not():
+    discovery = _render_qc_metrics("qc_metrics_facts_select.sql", [])
+    assert "WHERE NOT loaded" in discovery and "%(task_ids)s" not in discovery
+    named = _render_qc_metrics("qc_metrics_facts_select.sql", [71])
+    assert "WHERE NOT loaded" in named and "AND task_id IN %(task_ids)s" in named
+
+
 def test_a_germline_candidate_has_a_cram_not_quality_controlled_for_the_case():
     sql = _without_comments(_render(FACTS))
     controlled = sql.split("quality_controlled AS (")[1].split("candidate AS (")[0]

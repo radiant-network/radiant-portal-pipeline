@@ -1,5 +1,6 @@
 //! Port of `radiant/tasks/vcf/snv/consequence.py`: the VEP `CSQ` blocks of a record.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 
 pub const MANE_SELECT_FLAG: &str = "MANE_Select";
@@ -67,8 +68,8 @@ pub fn parse_csq_header(description: &str) -> CsqIndexes {
 pub struct Consequence<'a> {
     pub variant_class: Option<&'a str>,
     pub hgvsg: Option<&'a str>,
-    pub hgvsp: Option<&'a str>,
-    pub hgvsc: Option<&'a str>,
+    pub hgvsp: Option<Cow<'a, str>>,
+    pub hgvsc: Option<Cow<'a, str>>,
     pub symbol: Option<&'a str>,
     pub transcript_id: Option<&'a str>,
     pub transcript_version: Option<&'a str>,
@@ -84,8 +85,8 @@ pub struct Consequence<'a> {
     pub is_mane_plus: bool,
     pub is_picked: bool,
     pub is_canonical: bool,
-    pub aa_change: Option<&'a str>,
-    pub dna_change: Option<&'a str>,
+    pub aa_change: Option<Cow<'a, str>>,
+    pub dna_change: Option<Cow<'a, str>>,
     pub impact_score: i32,
     pub cds_start: Option<i32>,
     pub cds_end: Option<i32>,
@@ -196,6 +197,41 @@ pub fn parse_cds_position(value: &str) -> Result<(Option<i32>, Option<i32>), ()>
     Ok((start, end))
 }
 
+fn hex_digit(b: u8) -> Option<u8> {
+    (b as char).to_digit(16).map(|d| d as u8)
+}
+
+/// Python `urllib.parse.unquote`: `%XX` sequences decoded as UTF-8 bytes (invalid ones replaced), others kept.
+pub fn unquote(s: &str) -> Cow<'_, str> {
+    if !s.contains('%') {
+        return Cow::Borrowed(s);
+    }
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let (Some(hi), Some(lo)) = (hex_digit(bytes[i + 1]), hex_digit(bytes[i + 2]))
+        {
+            out.push(hi << 4 | lo);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    Cow::Owned(String::from_utf8_lossy(&out).into_owned())
+}
+
+/// Python `hgvs.split(":")[-1] if hgvs else None`, borrowing when the value was not decoded.
+fn after_colon<'a>(v: &Option<Cow<'a, str>>) -> Option<Cow<'a, str>> {
+    match v.as_ref().filter(|s| !s.is_empty())? {
+        Cow::Borrowed(s) => Some(Cow::Borrowed(s.rsplit(':').next().unwrap_or(""))),
+        Cow::Owned(s) => Some(Cow::Owned(s.rsplit(':').next().unwrap_or("").to_string())),
+    }
+}
+
 fn impact_score(impact: Option<&str>) -> i32 {
     match impact {
         Some("HIGH") => 4,
@@ -243,8 +279,8 @@ pub fn process_consequence<'a>(
         };
         let vep_impact = get(idx.impact)?;
         let hgvsg = get(idx.hgvsg)?;
-        let hgvsp = get(idx.hgvsp)?;
-        let hgvsc = get(idx.hgvsc)?;
+        let hgvsp = get(idx.hgvsp)?.map(unquote);
+        let hgvsc = get(idx.hgvsc)?.map(unquote);
         let picked = get(idx.pick)? == Some("1");
         let feature = get(idx.feature)?;
         let transcript_id = strip_transcript_version(feature);
@@ -271,7 +307,8 @@ pub fn process_consequence<'a>(
             Some(s) => *stats.source_counts.entry(s).or_default() += 1,
             None => stats.unclassified += 1,
         }
-        let after_colon = |v: Option<&'a str>| v.filter(|s| !s.is_empty()).map(|s| s.rsplit(':').next().unwrap_or(""));
+        let aa_change = after_colon(&hgvsp);
+        let dna_change = after_colon(&hgvsc);
         let c = Consequence {
             variant_class: get(idx.variant_class)?,
             hgvsg,
@@ -292,8 +329,8 @@ pub fn process_consequence<'a>(
             is_mane_plus: mane == Some(MANE_PLUS_CLINICAL_FLAG),
             is_picked: picked,
             is_canonical: get(idx.canonical)? == Some("YES"),
-            aa_change: after_colon(hgvsp),
-            dna_change: after_colon(hgvsc),
+            aa_change,
+            dna_change,
             impact_score: impact_score(vep_impact),
             cds_start,
             cds_end,
@@ -333,6 +370,15 @@ mod tests {
         assert_eq!(resolve_source(None, None, Some("7157"), &mut s), Some("RefSeq"));
         assert_eq!(resolve_source(None, None, Some("ENSG"), &mut s), None);
         assert_eq!(s.unknown_sources, vec!["x".to_string()]);
+    }
+
+    #[test]
+    fn unquote_matches_python() {
+        assert_eq!(unquote("ENSP1.1:p.Ser81%3D"), "ENSP1.1:p.Ser81=");
+        assert!(matches!(unquote("c.243C>T"), Cow::Borrowed(_)));
+        assert_eq!(unquote("100%"), "100%");
+        assert_eq!(unquote("%zz%3"), "%zz%3");
+        assert_eq!(unquote("%C3%A9%FF"), "é\u{FFFD}");
     }
 
     #[test]

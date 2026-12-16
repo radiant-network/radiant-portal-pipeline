@@ -161,9 +161,15 @@ def test_current_alignment_has_one_row_per_experiment_and_type(
     assert duplicates == []
 
 
-def test_case_member_lists_the_trio_with_its_roles(postgres_clinical_seeds, starrocks_session, radiant_mapping):
+def test_case_member_lists_the_trio_with_its_roles_and_sexes(
+    postgres_clinical_seeds, starrocks_session, radiant_mapping
+):
     rows = _view(starrocks_session, radiant_mapping, "case_member", TRIO_CASE_ID)
-    assert {r["patient_id"]: r["role"] for r in rows} == TRIO_MEMBERS
+    assert {r["patient_id"]: (r["role"], r["sex"]) for r in rows} == {
+        44: ("proband", "female"),
+        45: ("father", "male"),
+        46: ("mother", "female"),
+    }
 
 
 def test_a_resequenced_somatic_proband_keeps_its_newest_tumor_and_its_normal(

@@ -241,6 +241,39 @@ pub unsafe fn has_format(hdr: *mut htslib::bcf_hdr_t, rec: *mut htslib::bcf1_t, 
     !unsafe { htslib::bcf_get_fmt(hdr, rec, tag.as_ptr()) }.is_null()
 }
 
+/// `record.format(tag)` for a String FORMAT field: one value per sample, NUL padding removed, borrowed from the
+/// record. None when the header does not declare the field or the record leaves it out.
+///
+/// # Safety
+/// `hdr` and `rec` must be valid, and `rec` must have at least `n_samples` samples. The values live until `rec` is
+/// read again.
+pub unsafe fn format_strings<'a>(
+    hdr: *mut htslib::bcf_hdr_t,
+    rec: *mut htslib::bcf1_t,
+    tag: &CStr,
+    n_samples: usize,
+) -> Option<Vec<&'a str>> {
+    let fmt = unsafe { htslib::bcf_get_fmt(hdr, rec, tag.as_ptr()) };
+    if fmt.is_null() {
+        return None;
+    }
+    let fmt = unsafe { &*fmt };
+    if fmt.type_ as u32 != htslib::BCF_BT_CHAR || fmt.p.is_null() || fmt.size <= 0 {
+        return None;
+    }
+    let size = fmt.size as usize;
+    let bytes = unsafe { std::slice::from_raw_parts(fmt.p, n_samples * size) };
+    Some(
+        bytes
+            .chunks(size)
+            .map(|v| {
+                let end = v.iter().position(|&b| b == 0).unwrap_or(v.len());
+                std::str::from_utf8(&v[..end]).unwrap_or("")
+            })
+            .collect(),
+    )
+}
+
 /// `Variant.QUAL`.
 pub fn qual(rec: &htslib::bcf1_t) -> Option<f32> {
     if float_is_missing(rec.qual) {

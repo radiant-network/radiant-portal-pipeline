@@ -1,0 +1,9 @@
+actions:
+  - when: after
+    do: >-
+      Drop the legacy view gnomad_genomes_v3. Run the migration file in the base database, once, after the deploy. Only
+      an environment that ran the RAD-618 migration before this release has the view. The statement is harmless where
+      it does not exist. The table gnomad_joint is not touched.
+    refs:
+      - radiant/dags/sql/radiant/migrations/RAD-652_drop_gnomad_legacy_view.sql
+    check: SHOW FULL TABLES LIKE 'gnomad_genomes_v3' in the base database returns no row.

@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS {{ mapping.starrocks_snv_staging_variant }} (
     locus_id BIGINT NOT NULL,
-    gnomad_v3_af DOUBLE,
+    gnomad_af DOUBLE,
     topmed_af DOUBLE,
     tg_af DOUBLE,
     chromosome CHAR(2),

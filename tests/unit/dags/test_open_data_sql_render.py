@@ -125,15 +125,29 @@ def test_variant_sources_read_the_published_locus_hash(source):
         assert ".locus_hash" in held_back
 
 
+_GNOMAD_GRPMAX_FAF95 = ("grpmax", "af_grpmax", "an_grpmax", "faf95_max", "faf95_max_gen_anc")
+
+
 def test_gnomad_reads_the_joint_callset_columns():
     sql = _render(_OPEN_DATA_SQL / "gnomad_insert.sql")
     assert "gnomad_joint_v1" in sql
     for column in ("af_joint", "ac_joint", "an_joint", "hom_joint"):
         assert f"t.{column}" in sql
+    for column in _GNOMAD_GRPMAX_FAF95:
+        assert f"t.{column}_joint AS {column}" in sql
     # The v3-era unsuffixed names exist nowhere upstream, so reading one would resolve to nothing.
     # `\b` after the name keeps `t.af_joint` from matching, since `_` is a word character.
     for column in ("af", "ac", "an", "nhomalt"):
         assert not re.search(rf"\bt\.{column}\b", sql), f"gnomad_insert.sql still reads the v3 column t.{column}"
+
+
+def test_gnomad_held_back_writes_no_grpmax_and_faf95():
+    """The pre-contract table `gnomad_genomes_v3` has neither, so the held-back insert writes them NULL."""
+    held_back = get_radiant_mapping({**_CONF, "RADIANT_OPEN_DATA_USE_LEGACY_TABLES": "gnomad_joint"})
+    sql = _statement(jinja2.Template((_OPEN_DATA_SQL / "gnomad_insert.sql").read_text()).render(mapping=held_back))
+    for column in _GNOMAD_GRPMAX_FAF95:
+        assert re.search(rf"CAST\(NULL AS \w+(\(\d+\))?\) AS {column}\b", sql), f"{column} is not NULL"
+    assert not re.search(r"\bt\.(grpmax|af_grpmax|an_grpmax|faf95)", sql)
 
 
 def test_gnomad_constraint_reads_the_v4_columns_on_the_contract_and_the_v2_columns_held_back():
@@ -164,6 +178,22 @@ def test_hpo_gene_panel_reads_the_upstream_column_names():
         assert column in sql
     for column in ("h.symbol", "h.hpo_term_name", "h.hpo_term_id"):
         assert column not in sql
+
+
+def test_hgnc_gene_lookup_reads_each_contract_table_once():
+    """The three sources are shared through CTEs: a second read of one is a second scan of the table."""
+    sql = _statement(_render(_OPEN_DATA_SQL / "hgnc_gene_lookup_insert.sql"))
+    for table in ("hgnc_v1", "hgnc_withdrawn_v1", "hgnc_xref_v1"):
+        assert len(re.findall(rf"\.{table} VERSION AS OF", sql)) == 1, table
+
+
+def test_hpo_term_reads_parents_and_alt_ids_from_the_contract_only():
+    path = _OPEN_DATA_SQL / "hpo_term_insert.sql"
+    assert "coalesce(parents, []), coalesce(alt_ids, [])" in _statement(_render(path))
+
+    held_back = get_radiant_mapping({**_CONF, "RADIANT_OPEN_DATA_USE_LEGACY_TABLES": "hpo_term"})
+    sql = _statement(jinja2.Template(path.read_text()).render(mapping=held_back))
+    assert not re.search(r"\b(parents|alt_ids)\b", sql.split("SELECT", 1)[1])
 
 
 _EXON_LEGACY_ONLY_COLUMNS = ("phase", "alias", "description", "external_name", "logic_name")

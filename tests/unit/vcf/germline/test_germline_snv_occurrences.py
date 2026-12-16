@@ -89,67 +89,81 @@ def test_hemizygous():
     assert occ is not None
 
 
-def test_filter_pass():
-    v = variant("test_occurrence_filter.vcf", 1)
-    occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common).get(1, None)
-    assert occ is not None
+@pytest.mark.parametrize("index, expected", [(1, "PASS"), (2, "PASS"), (3, "CustomFilter")])
+def test_filter_without_ft_header(index, expected):
+    v = variant("test_occurrence_filter.vcf", index)
+    occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common)[1]
+    assert occ["filter"] == expected
 
 
-def test_filter_empty():
-    v = variant("test_occurrence_filter.vcf", 2)
-    occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common).get(1, None)
-    assert occ is not None
+@pytest.mark.parametrize(
+    "index, expected",
+    [
+        (1, "DRAGENSnpHardQUAL;LowDepth"),  # FT set: wins over a PASS row
+        (2, "PASS"),  # FT set: wins over a filtered row
+        (3, "LowQual"),  # FT missing for the sample: the row FILTER
+        (4, "LowQual"),  # FT left out of the record: the row FILTER
+        (5, "PASS"),  # neither
+    ],
+)
+def test_filter_from_sample_ft(index, expected):
+    v = variant("test_occurrence_sample_filter.vcf", index)
+    occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common)[1]
+    assert occ["filter"] == expected
 
 
-def test_filter_defined():
-    v = variant("test_occurrence_filter.vcf", 3)
-    occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common).get(1, None)
-    assert occ is not None
+@pytest.mark.parametrize("index, expected", [(1, 0), (2, None), (3, None), (4, 42)])
+def test_gq(index, expected):
+    v = variant("test_occurrence_gq.vcf", index)
+    occ = process_occurrence(v, Pedigree(task, ["SA0001"]), common)[1]
+    assert occ["gq"] == expected
+
+
+multi_sample_task = RadiantGermlineAnnotationTask(
+    task_id=1,
+    part=1,
+    analysis_type="germline",
+    deleted=False,
+    experiments=[
+        Experiment(
+            seq_id=1,
+            patient_id=1,
+            aliquot="SA0001",
+            tenant_code="tenant1",
+            family_role="proband",
+            affected_status="affected",
+            sex="F",
+            experimental_strategy="wgs",
+            request_priority="routine",
+        ),
+        Experiment(
+            seq_id=2,
+            patient_id=2,
+            aliquot="SA0002",
+            tenant_code="tenant1",
+            family_role="mother",
+            affected_status="affected",
+            sex="F",
+            experimental_strategy="wgs",
+            request_priority="routine",
+        ),
+        Experiment(
+            seq_id=3,
+            patient_id=3,
+            aliquot="SA0003",
+            tenant_code="tenant1",
+            family_role="father",
+            affected_status="affected",
+            sex="M",
+            experimental_strategy="wgs",
+            request_priority="routine",
+        ),
+    ],
+    vcf_filepath="",
+)
 
 
 def test_multi_sample():
-    multi_sample_task = RadiantGermlineAnnotationTask(
-        task_id=1,
-        part=1,
-        analysis_type="germline",
-        deleted=False,
-        experiments=[
-            Experiment(
-                seq_id=1,
-                patient_id=1,
-                aliquot="SA0001",
-                tenant_code="tenant1",
-                family_role="proband",
-                affected_status="affected",
-                sex="F",
-                experimental_strategy="wgs",
-                request_priority="routine",
-            ),
-            Experiment(
-                seq_id=2,
-                patient_id=2,
-                aliquot="SA0002",
-                tenant_code="tenant1",
-                family_role="mother",
-                affected_status="affected",
-                sex="F",
-                experimental_strategy="wgs",
-                request_priority="routine",
-            ),
-            Experiment(
-                seq_id=3,
-                patient_id=3,
-                aliquot="SA0003",
-                tenant_code="tenant1",
-                family_role="father",
-                affected_status="affected",
-                sex="M",
-                experimental_strategy="wgs",
-                request_priority="routine",
-            ),
-        ],
-        vcf_filepath="",
-    )
     v = variant("test_occurrence_multi_sample.vcf", 1)
     occ = process_occurrence(v, Pedigree(multi_sample_task, ["SA0001", "SA0002", "SA0003"]), common)
 
@@ -173,11 +187,35 @@ def test_multi_sample():
     assert occ[3]["ad_alt"] == 30
 
 
+@pytest.mark.parametrize(
+    "index, seq_id, expected",
+    [
+        (1, 2, {"dp": 14, "ad_ref": 14, "ad_alt": 0, "ad_total": 14, "ad_ratio": 0.0, "zygosity": "WT"}),
+        (1, 3, {"dp": 0, "ad_ref": 0, "ad_alt": 0, "ad_total": 0, "ad_ratio": 0.0, "zygosity": "WT"}),
+        (2, 2, {"dp": None, "ad_ref": None, "ad_alt": None, "ad_total": None, "ad_ratio": None}),
+        (3, 2, {"dp": None, "ad_alt": 0}),
+        (4, 2, {"ad_ref": 10, "ad_alt": None, "ad_total": 10, "ad_ratio": None}),
+    ],
+    ids=["no_alt_read", "no_read", "missing", "no_dp_field", "missing_alt"],
+)
+def test_depth_zero_is_kept_and_missing_is_none(index, seq_id, expected):
+    v = variant("test_occurrence_depth.vcf", index)
+    occ = process_occurrence(v, Pedigree(multi_sample_task, ["SA0001", "SA0002", "SA0003"]), common)[seq_id]
+    assert {k: occ[k] for k in expected} == expected
+
+
 def test_adjust_zygosity_and_calls():
     assert adjust_calls_and_zygosity([0, 0], ZYGOSITY_WT, 2, 7) == ([-1, -1], "UNK")
     assert adjust_calls_and_zygosity([0], ZYGOSITY_WT, 2, 7) == ([-1], "UNK")
-    assert adjust_calls_and_zygosity([0, 1], ZYGOSITY_HET, 7, 2) == ([-1, -1], "UNK")
-    assert adjust_calls_and_zygosity([1, 1], ZYGOSITY_HOM, 7, 2) == ([-1, -1], "UNK")
+    assert adjust_calls_and_zygosity([0, 1], ZYGOSITY_HET, 4, 2) == ([0, 1], "HET")
+    assert adjust_calls_and_zygosity([0, 1], ZYGOSITY_HET, 3, 2) == ([-1, -1], "UNK")
+    assert adjust_calls_and_zygosity([0, 1], ZYGOSITY_HET, 20, 1) == ([-1, -1], "UNK")
+    assert adjust_calls_and_zygosity([0, 1], ZYGOSITY_HET, 20, 0) == ([-1, -1], "UNK")
+    assert adjust_calls_and_zygosity([1, 1], ZYGOSITY_HOM, 20, 0) == ([-1, -1], "UNK")
+    assert adjust_calls_and_zygosity([1, 1], ZYGOSITY_HOM, 3, 2) == ([-1, -1], "UNK")
+    assert adjust_calls_and_zygosity([0, 1], ZYGOSITY_HET, 1, 3) == ([0, 1], "HET")
+    assert adjust_calls_and_zygosity([0, 1], ZYGOSITY_HET, -1, -1) == ([0, 1], "HET")
+    assert adjust_calls_and_zygosity([0, 0], ZYGOSITY_WT, 0, 0) == ([0, 0], "WT")
     assert adjust_calls_and_zygosity([-1, -1], ZYGOSITY_UNK, 7, 2) == ([-1, -1], "UNK")
     assert adjust_calls_and_zygosity([0, 0], ZYGOSITY_WT, 7, 2) == ([0, 0], "WT")
     assert adjust_calls_and_zygosity([0], ZYGOSITY_WT, 7, 2) == ([0], "WT")

@@ -64,6 +64,12 @@ class ReasonCode(StrEnum):
         "produce two, so a document is mistyped at the source -- typically an index recorded with the "
         "format_code of the data it indexes",
     )
+    INVALID_INPUT = (
+        "invalid_input",
+        Decision.BLOCKED,
+        "its {detail} file cannot be loaded: unreadable, not JSON, an unsupported schema_version, a sample that is "
+        "not a member, or a value too long",
+    )
     MISSING_ALIQUOT = "missing_aliquot", Decision.BLOCKED, "its sequencing experiment has no aliquot"
     PROBAND_COUNT = "proband_count", Decision.BLOCKED, "the case does not have exactly one proband"
     UNSUPPORTED_SAMPLES = (
@@ -101,6 +107,7 @@ MEMBER_CODES = frozenset(
         ReasonCode.PENDING_ALIGNMENT,
         ReasonCode.MISSING_INPUT,
         ReasonCode.AMBIGUOUS_INPUT,
+        ReasonCode.INVALID_INPUT,
         ReasonCode.MISSING_ALIQUOT,
         ReasonCode.UNSUPPORTED_CALLER,
     }

@@ -2,8 +2,8 @@
 -- written on every pass, any other decision only when it differs from the item's last row (`pipeline_state`).
 CREATE TABLE IF NOT EXISTS {{ mapping.starrocks_pipeline_journal }} (
     case_id     INT          NOT NULL COMMENT "The case",
-    pipeline    VARCHAR(32)  NOT NULL COMMENT "germline_snv, germline_cnv, quality_control, quality_control_somatic, somatic_snv, import, case_status",
-    item_key    VARCHAR(64)  NOT NULL DEFAULT "" COMMENT "Empty for a case-level pipeline; the calling task for somatic_snv, the sequencing task for import",
+    pipeline    VARCHAR(32)  NOT NULL COMMENT "germline_snv, germline_cnv, quality_control, quality_control_somatic, qc_metrics, somatic_snv, import, case_status",
+    item_key    VARCHAR(64)  NOT NULL DEFAULT "" COMMENT "Empty for a case-level pipeline; the calling task for somatic_snv, the QC task for qc_metrics, the sequencing task for import",
     decided_at  DATETIME     NOT NULL COMMENT "UTC, to the microsecond; one value per write",
     run_id      VARCHAR(250) NOT NULL COMMENT "The run tag of the Airflow run that wrote the row: one value for the case scheduler and the runs it triggers",
     decision    VARCHAR(16)  NOT NULL COMMENT "run, wait, blocked, skip (scheduler); succeeded, failed (pipeline)",

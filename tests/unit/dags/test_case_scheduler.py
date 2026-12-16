@@ -7,6 +7,7 @@ CASES_DAG_IDS = {
     "trigger_germline_cnv_postprocessing": "radiant-nextflow-cnv-postprocessing-cases",
     "trigger_somatic_snv_annotation": "radiant-nextflow-somatic-snv-annotation-cases",
     "trigger_quality_control": "radiant-nextflow-quality-control-cases",
+    "trigger_import_qc_metrics": "radiant-import-qc-metrics",
 }
 EXCLUDED_TENANTS_CONF = {"excluded_tenants": "{{ params.excluded_tenants }}"}
 
@@ -75,6 +76,14 @@ def test_the_import_follows_post_processing_whatever_its_outcome(dag_bag):
         "trigger_germline_snv_postprocessing",
         "trigger_germline_cnv_postprocessing",
         "trigger_somatic_snv_annotation",
+    }
+
+
+def test_the_qc_metrics_load_follows_quality_control_and_the_import(dag_bag):
+    """After the import, so that their StarRocks inserts never run side by side."""
+    assert _upstream(dag_bag.get_dag(DAG_ID), "trigger_import_qc_metrics") == {
+        "trigger_quality_control",
+        "trigger_import",
     }
 
 

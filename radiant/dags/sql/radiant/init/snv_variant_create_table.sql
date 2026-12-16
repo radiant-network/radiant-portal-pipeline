@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS {{ mapping.starrocks_snv_variant }} (
     somatic_pf_tn_wxs DOUBLE,
     somatic_pf_to_wgs DOUBLE,
     somatic_pf_to_wxs DOUBLE,
-    gnomad_v3_af DOUBLE,
+    gnomad_af DOUBLE,
     topmed_af DOUBLE,
     tg_af DOUBLE,
     germline_pc_wgs INT(11),

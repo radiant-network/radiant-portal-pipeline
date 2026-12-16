@@ -20,6 +20,7 @@ _BASE_TABLES = [
     "staging_exomiser",
     "staging_exomiser_cnv",
     "staging_gene_coverage",
+    "staging_qc_metric",
     "germline_snv_staging_variant_frequency",
     "somatic_snv_staging_variant_frequency",
     "pipeline_journal",
@@ -34,8 +35,8 @@ def test_dag_is_importable(dag_bag):
 
 def test_dag_has_correct_number_of_tasks(dag_bag):
     dag = dag_bag.get_dag(_BASE_DAG_ID)
-    # 23 base radiant tables and views + 2 clinical tables + 26 open data tables + 2 UDFs
-    assert len(dag.tasks) == 52
+    # 24 base radiant tables and views + 2 clinical tables + 27 open data tables + 2 UDFs
+    assert len(dag.tasks) == 54
 
 
 def test_dag_has_all_base_tasks(dag_bag):
@@ -59,6 +60,7 @@ def test_dag_has_all_base_tasks(dag_bag):
         "hpo_gene_panel",
         "orphanet_gene_panel",
         "ddd_gene_panel",
+        "hgnc_gene_lookup",
         "cosmic_gene_set",
         "cosmic_gene_panel",
         "raw_cosmic_mutation_set",

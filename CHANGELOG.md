@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.4.0](https://github.com/radiant-network/radiant-portal-pipeline/compare/v1.3.0...v1.4.0) (2026-12-10)
+
+
+### Features
+
+* **clinical:** RAD-489 use the english and french panel and catalog name columns ([#389](https://github.com/radiant-network/radiant-portal-pipeline/issues/389)) ([c618906](https://github.com/radiant-network/radiant-portal-pipeline/commit/c618906e805a4d6b77a8e56f15a09abafaa06a83))
+* **nextflow:** RAD-632 run snv-post-processing 3c8a4c8 with bcftools merge genotyping ([#406](https://github.com/radiant-network/radiant-portal-pipeline/issues/406)) ([999237a](https://github.com/radiant-network/radiant-portal-pipeline/commit/999237aae41af084c1084e4619c393f663301a57))
+* **nextflow:** RAD-632 run snv-post-processing 99f5b26 to annotate with vep-rs ([#407](https://github.com/radiant-network/radiant-portal-pipeline/issues/407)) ([f3b61e2](https://github.com/radiant-network/radiant-portal-pipeline/commit/f3b61e2d0655958fd84899de10a2476414dc5ec3))
+* **open-data:** RAD-544 load bayesdel cds length and missense z into starrocks ([#397](https://github.com/radiant-network/radiant-portal-pipeline/issues/397)) ([43a33ff](https://github.com/radiant-network/radiant-portal-pipeline/commit/43a33ff1502508bd797c31a95bc12d2d1bc8b109))
+* RAD-574 load hpo term parents and alternate ids into starrocks ([#404](https://github.com/radiant-network/radiant-portal-pipeline/issues/404)) ([1d3c07e](https://github.com/radiant-network/radiant-portal-pipeline/commit/1d3c07e7fc575196fed3058f1c4828aca5ee46d1))
+* **snv:** RAD-427 keep germline calls with 2 alt reads and depth 6 like slivar hq1 ([#402](https://github.com/radiant-network/radiant-portal-pipeline/issues/402)) ([0183f1b](https://github.com/radiant-network/radiant-portal-pipeline/commit/0183f1b04032c13fa43fd706dd408ddf66345d43))
+* **toolbox:** RAD-516 run convert-panel-filters from the toolbox dag ([#395](https://github.com/radiant-network/radiant-portal-pipeline/issues/395)) ([ea01aba](https://github.com/radiant-network/radiant-portal-pipeline/commit/ea01aba99d20b4acc7872c312ae8506920945559))
+
+
+### Bug Fixes
+
+* **case-release:** RAD-419 retry the case group creation ([#396](https://github.com/radiant-network/radiant-portal-pipeline/issues/396)) ([5035dd5](https://github.com/radiant-network/radiant-portal-pipeline/commit/5035dd5da1e8a0a0d186bbd831b5c4b7b3695786))
+* **vcf:** RAD-411 keep the decimals of qual ([#399](https://github.com/radiant-network/radiant-portal-pipeline/issues/399)) ([e8f1107](https://github.com/radiant-network/radiant-portal-pipeline/commit/e8f1107b0441cde0aa44df459856e677f2bd7618))
+* **vcf:** RAD-417 decode the vep escapes of hgvsp and hgvsc ([#401](https://github.com/radiant-network/radiant-portal-pipeline/issues/401)) ([cec3a4d](https://github.com/radiant-network/radiant-portal-pipeline/commit/cec3a4d893d21d9e3bbdfc984460b2177a7b2761))
+* **vcf:** RAD-634 keep a germline gq of 0 ([#409](https://github.com/radiant-network/radiant-portal-pipeline/issues/409)) ([9f866bf](https://github.com/radiant-network/radiant-portal-pipeline/commit/9f866bf4a755d23cf8a2e50899414ff246aae931))
+
 ## [1.3.0](https://github.com/radiant-network/radiant-portal-pipeline/compare/v1.2.0...v1.3.0) (2026-12-03)
 
 

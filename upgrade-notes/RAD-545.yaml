@@ -1,0 +1,39 @@
+actions:
+  - when: before
+    do: >-
+      Pause radiant-import-open-data and radiant-reannotate-open-data. Keep them paused until the deploy is done: the
+      old gnomAD insert fails against the migrated table.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant-import-open-data
+      - radiant-reannotate-open-data
+    check: radiant-import-open-data and radiant-reannotate-open-data show as paused.
+  - when: before
+    do: >-
+      Add the gnomAD grpmax and FAF95 max columns to gnomad_joint. Run the ALTER of the migration file in the base
+      database, right before the deploy, until FINISHED. New deployments must not run it.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+      - The RAD-618 migration has run, so the table is named gnomad_joint.
+    refs:
+      - radiant/dags/sql/radiant/migrations/RAD-545_gnomad_joint_add_grpmax_faf95.sql
+    check: >-
+      SHOW ALTER TABLE COLUMN gives State = FINISHED, and DESC gnomad_joint lists grpmax, af_grpmax, an_grpmax,
+      faf95_max and faf95_max_gen_anc after hom.
+  - when: after
+    do: >-
+      Unpause radiant-import-open-data and radiant-reannotate-open-data, then trigger radiant-import-open-data with
+      force_import true. It fills the new columns. It re-imports every open-data source, not only gnomAD, so it takes
+      as long as a full open-data import. Without force_import, gnomad_joint waits for the next OpenDataLake publish
+      of gnomAD.
+    preconditions:
+      - >-
+        RADIANT_OPEN_DATA_REF reads a gnomad_joint_v1 release of contract 1.1 or later (latest does), or the gnomAD
+        insert fails on the missing source columns.
+    refs:
+      - radiant-import-open-data
+      - radiant-reannotate-open-data
+    check: >-
+      gnomad_joint has rows with a non-null af_grpmax and a non-null faf95_max, and radiant-import-open-data and
+      radiant-reannotate-open-data are unpaused.

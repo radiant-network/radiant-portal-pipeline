@@ -1,11 +1,7 @@
-id	name	term
-HP:0000002	Abnormality of body height	HP:0000002 Abnormality of body height
-HP:0000003	Multicystic kidney dysplasia	HP:0000003 Multicystic kidney dysplasia
-HP:0000008	Abnormal morphology of female internal genitalia	HP:0000008 Abnormal morphology of female internal genitalia
-HP:0000009	Functional abnormality of the bladder	HP:0000009 Functional abnormality of the bladder
-HP:0000010	Recurrent urinary tract infections	HP:0000010 Recurrent urinary tract infections
-HP:0000011	Neurogenic bladder	HP:0000011 Neurogenic bladder
-HP:0000012	Urinary urgency	HP:0000012 Urinary urgency
-HP:0000013	Hypoplasia of the uterus	HP:0000013 Hypoplasia of the uterus
-HP:0000014	Abnormality of the bladder	HP:0000014 Abnormality of the bladder
-HP:0000015	Bladder diverticulum	HP:0000015 Bladder diverticulum
+id	name	parents	alt_ids
+HP:0000001	All	[]	[]
+HP:0000118	Phenotypic abnormality	"[""HP:0000001""]"	[]
+HP:0000002	Abnormality of body height	"[""HP:0001507""]"	[]
+HP:0000003	Multicystic kidney dysplasia	"[""HP:0000107"", ""HP:0012210""]"	"[""HP:0004715""]"
+HP:0000004	obsolete Onset and clinical course	[]	[]
+HP:0000008	Abnormal morphology of female internal genitalia	"[""HP:0000812""]"	"[""HP:0000013"", ""HP:0000015""]"

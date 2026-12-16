@@ -1,0 +1,31 @@
+actions:
+  - when: before
+    do: >-
+      Create the raw QC metrics table. Run the migration file in the base database. Without raw_qc_metric, the facts
+      of radiant-import-qc-metrics fail at each case scheduler run. The per-tenant qc_metric and qc_relatedness need
+      no action: the DAG creates them in each tenant it loads.
+    refs:
+      - radiant/dags/sql/radiant/migrations/RAD-530_raw_qc_metric_create_table.sql
+    check: SHOW TABLES LIKE 'raw_qc_metric' gives one row in the base database.
+  - when: after
+    do: >-
+      Unpause radiant-import-qc-metrics. The case scheduler starts it after quality control and the import, and waits
+      for it: paused, its run stays queued and holds back every later case scheduler run.
+    refs:
+      - radiant-import-qc-metrics
+      - radiant/dags/case_scheduler.py
+    check: radiant-import-qc-metrics shows as unpaused.
+  - when: after
+    do: >-
+      Load the QC metrics registered so far. Trigger radiant-import-qc-metrics, or wait for the next case scheduler
+      run: it loads every metrics.json not loaded yet. The quality-control-pipeline 2.1.0-beta.1 tasks are left out:
+      their files have no schema_version.
+    preconditions:
+      - >-
+        The Airflow workers can read the buckets of the QC outputs with s3:GetObject on their own AWS identity: they
+        read each metrics.json. Without it, the run fails, and the next run retries once the permission is granted.
+    refs:
+      - radiant-import-qc-metrics
+    check: >-
+      The run is green, and the qc_metrics rows of pipeline_state are succeeded, or blocked with their reason, for
+      every QC task with metrics.json documents.

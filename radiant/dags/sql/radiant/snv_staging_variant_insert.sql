@@ -1,7 +1,7 @@
 INSERT INTO {{ mapping.starrocks_snv_staging_variant }}
 SELECT
     v.locus_id,
-    g.af AS gnomad_v3_af,
+    g.af AS gnomad_af,
     t.af AS topmed_af,
     tg.af AS tg_af,
     v.chromosome,
@@ -38,7 +38,7 @@ SELECT
     CASE WHEN cms.locus_id IS NOT NULL THEN cms.sample_ratio   ELSE cmh.sample_ratio   END AS cmc_sample_ratio,
     CASE WHEN cms.locus_id IS NOT NULL THEN cms.tier           ELSE cmh.tier           END AS cmc_tier
 FROM {{ mapping.starrocks_snv_tmp_variant }} v
-LEFT JOIN {{ mapping.starrocks_gnomad_genomes_v3 }} g ON g.locus_id = v.locus_id
+LEFT JOIN {{ mapping.starrocks_gnomad_joint }} g ON g.locus_id = v.locus_id
 LEFT JOIN {{ mapping.starrocks_topmed_bravo }} t ON t.locus_id = v.locus_id
 LEFT JOIN {{ mapping.starrocks_1000_genomes }} tg ON tg.locus_id = v.locus_id
 LEFT JOIN {{ mapping.starrocks_clinvar }} cl  ON cl.locus_id = v.locus_id

@@ -12,7 +12,15 @@ from radiant.tasks.vcf.snv.germline.inheritance import (
     slivar_parental_origin,
     slivar_transmission_mode,
 )
-from radiant.tasks.vcf.vcf_utils import ZYGOSITY, ZYGOSITY_HET, ZYGOSITY_HOM, ZYGOSITY_WT, InfoKeys, sample_phased
+from radiant.tasks.vcf.vcf_utils import (
+    ZYGOSITY,
+    ZYGOSITY_HET,
+    ZYGOSITY_HOM,
+    ZYGOSITY_WT,
+    InfoKeys,
+    format_array,
+    sample_phased,
+)
 
 SCHEMA = merge_schemas(
     COMMON_SCHEMA,
@@ -178,20 +186,23 @@ def process_occurrence(
     gt_depths = record.gt_depths
     gt_alt_freqs = record.gt_alt_freqs
     genotypes = record.genotypes
+    # Each sample's own caller filter: in a family merge, the row FILTER is PASS when any member passes.
+    sample_filters = format_array(record, "FT")
 
     for idx, exp in enumerate(ped.experiments):
-        dp = dp_arr[idx][0] if dp_arr is not None else 0
-        gq = gq_arr[idx][0] if gq_arr is not None else 0
+        dp = dp_arr[idx][0] if dp_arr is not None else -1
+        gq = gq_arr[idx][0] if gq_arr is not None else -1
         sample_ad_ref = gt_ref_depths[idx]
         sample_ad_alt = gt_alt_depths[idx]
-        ad_ref = sample_ad_ref if sample_ad_ref > 0 else None
-        ad_alt = sample_ad_alt if sample_ad_alt > 0 else None
+        ad_ref = sample_ad_ref if sample_ad_ref >= 0 else None
+        ad_alt = sample_ad_alt if sample_ad_alt >= 0 else None
         calls = genotypes[idx][:-1]  # last element is the phased flag
-        calls, zygosity = adjust_calls_and_zygosity(calls, gt_types[idx], ad_ref, ad_alt)
+        calls, zygosity = adjust_calls_and_zygosity(calls, gt_types[idx], sample_ad_ref, sample_ad_alt)
 
         has_alt = 1 in calls
         ad_total = gt_depths[idx]
         ad_ratio = gt_alt_freqs[idx]
+        sample_filter = str(sample_filters[idx]) if sample_filters is not None else ""
         occurrences[exp.seq_id] = {
             "task_id": common.task_id,
             "part": common.part,
@@ -205,12 +216,12 @@ def process_occurrence(
             "reference": common.reference,
             "alternate": common.alternate,
             "aliquot": exp.aliquot,
-            "dp": dp if dp > 0 else None,
-            "gq": gq if gq > 0 else None,
+            "dp": dp if dp >= 0 else None,
+            "gq": gq if gq >= 0 else None,
             "calls": calls,
             "has_alt": has_alt,
             "quality": quality,
-            "filter": filter,
+            "filter": filter if sample_filter in ("", ".") else sample_filter,
             "info_old_record": old_record,
             "info_baseq_rank_sum": baseq_ranksum,
             "info_excess_het": excess_het,
@@ -233,8 +244,8 @@ def process_occurrence(
             "zygosity": zygosity,
             "ad_ref": ad_ref,
             "ad_alt": ad_alt,
-            "ad_total": ad_total if ad_total > 0 else None,
-            "ad_ratio": ad_ratio if ad_ratio > 0 else None,
+            "ad_total": ad_total if ad_total >= 0 else None,
+            "ad_ratio": ad_ratio if sample_ad_alt >= 0 else None,
             "phased": sample_phased(record, idx),
         }
 
@@ -294,9 +305,7 @@ def process_occurrence(
     return occurrences
 
 
-def adjust_calls_and_zygosity(
-    calls: list[int], zygosity: int, ad_ref: int | None, ad_alt: int | None
-) -> tuple[list[int], str]:
+def adjust_calls_and_zygosity(calls: list[int], zygosity: int, ad_ref: int, ad_alt: int) -> tuple[list[int], str]:
     """
 
     Adjusts the calls and zygosity based on the reference and alternate allele depths.
@@ -305,8 +314,8 @@ def adjust_calls_and_zygosity(
         calls (list[int]): A list of genotype calls, where each call represents an allele
         (e.g., 0 for reference, 1 for alternate).
         zygosity (int): The zygosity type, represented as an integer (e.g., 0 for WT, 1 for HET, 3 for HOM, 2 for UNK).
-        ad_ref (Optional[int]): The depth of reads supporting the reference allele. Can be None if not available.
-        ad_alt (Optional[int]): The depth of reads supporting the alternate allele. Can be None if not available.
+        ad_ref (int): The depth of reads supporting the reference allele, as cyvcf2 gives it (-1 when missing).
+        ad_alt (int): The depth of reads supporting the alternate allele, as cyvcf2 gives it (-1 when missing).
 
     Returns:
         Tuple[list[int], str]: A tuple containing:
@@ -314,19 +323,19 @@ def adjust_calls_and_zygosity(
             - The zygosity as a string (e.g., "WT", "HET", "HOM", "UNK", or "HEM").
 
     Behavior:
-        - If the alternate allele depth (`ad_alt`) is less than 3 and the zygosity is HET or HOM, the calls
-        are adjusted to [-1, -1] and the zygosity is set to "UNK".
-        - If the reference allele depth (`ad_ref`) is less than 3 and the zygosity is WT, the calls
+        - A HET or HOM call with a known `ad_alt` is kept when `ad_alt` >= 3, or when `ad_alt` = 2 and
+        `ad_ref` + `ad_alt` >= 6 (slivar's hq1 depth). Otherwise its calls become [-1, -1] and its zygosity "UNK".
+        - If the reference allele depth (`ad_ref`) is between 1 and 2 and the zygosity is WT, the calls
         are adjusted to [-1, -1] and the zygosity is set to "UNK".
         - If the zygosity is HOM and there is only one call, the zygosity is adjusted to "HEM" (hemizygous).
         - Otherwise, the calls remain unchanged, and the zygosity is returned as its string representation.
     """
+    weak_alt = 0 <= ad_alt < 3 and not (ad_alt == 2 and ad_ref + ad_alt >= 6)
     if (
-        ad_alt
-        and (zygosity in (ZYGOSITY_HET, ZYGOSITY_HOM) and ad_alt < 3)
-        or ad_ref
-        and zygosity == ZYGOSITY_WT
-        and ad_ref < 3
+        zygosity in (ZYGOSITY_HET, ZYGOSITY_HOM)
+        and weak_alt
+        or zygosity == ZYGOSITY_WT
+        and 0 < ad_ref < 3
     ):
         return [-1 for _ in range(len(calls))], "UNK"
     elif zygosity == 3 and len(calls) == 1:

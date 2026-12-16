@@ -36,6 +36,7 @@ def test_tenant_routes_per_tenant_tables_to_tenant_database():
     # ... while base tables stay in RADIANT_DATABASE.
     assert mapping["starrocks_snv_staging_variant"] == "radiant.snv__staging_variant"
     assert mapping["starrocks_staging_sequencing_experiment"] == "radiant.staging_sequencing_experiment"
+    assert mapping["starrocks_gnomad_joint"] == "radiant.gnomad_joint"
 
 
 def test_tenant_database_name_uses_template():
@@ -170,6 +171,9 @@ def test_named_sources_are_held_back_and_the_rest_still_come_from_opendatalake()
         "iceberg_ensembl_exon_by_gene",
         "iceberg_ensembl_gene",
         "iceberg_ensembl_transcript",
+        "iceberg_hgnc",
+        "iceberg_hgnc_withdrawn",
+        "iceberg_hgnc_xref",
         "iceberg_hpo_gene_set",
         "iceberg_hpo_term",
         "iceberg_mane",
@@ -200,11 +204,19 @@ def test_held_back_sources_read_their_pre_contract_table():
 def test_only_sources_whose_reader_skips_when_held_back_have_no_pre_contract_name():
     """A contract table with no pre-contract name resolves to no relation at all when held back --
     right for `clinvar_rcv` (broker-loaded, never in the Radiant catalog), for the two sources of
-    `gene_reference_transcript` (its build skips when either is held back) and for `ensembl_cds` (its load skips
-    when it is held back), a silent hole for any other source, whose statement would then render against an
-    empty string."""
+    `gene_reference_transcript` and the three HGNC sources of `hgnc_gene_lookup` (each build skips when one
+    is held back) and for `ensembl_cds` (its load skips when it is held back), a silent hole for any other
+    source, whose statement would then render against an empty string."""
     missing = set(ICEBERG_OPEN_DATA_CONTRACT_MAPPING) - set(ICEBERG_OPEN_DATA_PRE_CONTRACT_MAPPING)
-    assert missing == {"iceberg_clinvar_rcv", "iceberg_ensembl_cds", "iceberg_ensembl_transcript", "iceberg_mane"}
+    assert missing == {
+        "iceberg_clinvar_rcv",
+        "iceberg_ensembl_cds",
+        "iceberg_ensembl_transcript",
+        "iceberg_hgnc",
+        "iceberg_hgnc_withdrawn",
+        "iceberg_hgnc_xref",
+        "iceberg_mane",
+    }
 
 
 def test_a_held_back_clinvar_rcv_resolves_to_nothing_at_all():
@@ -221,6 +233,25 @@ def test_an_unknown_source_name_is_rejected_rather_than_ignored():
     # Ignoring a typo would leave that source on OpenDataLake when the operator meant to hold it back.
     with pytest.raises(ValueError, match="unknown sources.*gnomad_joint_v1"):
         get_open_data_legacy_keys({**_OPEN_DATA, "RADIANT_OPEN_DATA_USE_LEGACY_TABLES": "clinvar,gnomad_joint_v1"})
+
+
+def test_each_hgnc_source_is_held_back_under_its_own_name():
+    """`hgnc` must not hold back its two neighbours: the three are separate contract tables."""
+    keys = {"hgnc": "iceberg_hgnc", "hgnc_withdrawn": "iceberg_hgnc_withdrawn", "hgnc_xref": "iceberg_hgnc_xref"}
+    for name, key in keys.items():
+        held_back = get_iceberg_open_data_mapping({**_OPEN_DATA, "RADIANT_OPEN_DATA_USE_LEGACY_TABLES": name})
+        assert key not in held_back
+        assert held_back[f"{key}_is_contract"] == ""
+        for other in set(keys.values()) - {key}:
+            assert other in held_back
+            assert held_back[f"{other}_is_contract"] == "true"
+
+    on_contract = get_iceberg_open_data_mapping(_OPEN_DATA)
+    assert on_contract["iceberg_hgnc"] == "odl_catalog.opendatalake_qa.hgnc_v1 VERSION AS OF 'latest'"
+    assert on_contract["iceberg_hgnc_withdrawn"] == (
+        "odl_catalog.opendatalake_qa.hgnc_withdrawn_v1 VERSION AS OF 'latest'"
+    )
+    assert on_contract["iceberg_hgnc_xref"] == "odl_catalog.opendatalake_qa.hgnc_xref_v1 VERSION AS OF 'latest'"
 
 
 def test_a_per_source_flag_is_exposed_to_the_sql_context():

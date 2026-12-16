@@ -126,7 +126,7 @@ def _snv(k, seq_id, task_id, n=1, position=_OUTSIDE_DEL, origin=None, **kwargs):
         "locus_id": _locus_id(k, n),
         "chromosome": _location(k)[0],
         "start": _location(k)[1] + position,
-        "gnomad_v3_af": None,
+        "gnomad_af": None,
         "germline_pf_wgs_not_affected": None,
         "germline_pf_wxs_not_affected": None,
     }
@@ -259,9 +259,9 @@ _trio_pair(10, 1, 4, "HC", "T5")
 # Gene 11, P1, S1, S2, Q1 on the SNV, against one deletion.
 _CNVS.append(_cnv(11, _TRIO, _TRIO_SLIVAR, origin="MOTHER"))
 _EXTRA_CDS.append((11, _transcript(11, 2), False, True))  # its MANE Plus Clinical transcript
-_add_snv(11, _TRIO, _TRIO_SNV, 1, origin="FATHER", gnomad_v3_af=0.05)
+_add_snv(11, _TRIO, _TRIO_SNV, 1, origin="FATHER", gnomad_af=0.05)
 _add_snv(11, _TRIO, _TRIO_SNV, 2, origin="FATHER", germline_pf_wgs_not_affected=0.05)
-_add_snv(11, _TRIO, _TRIO_SNV, 3, origin="FATHER", gnomad_v3_af=0.049, germline_pf_wxs_not_affected=0.5)
+_add_snv(11, _TRIO, _TRIO_SNV, 3, origin="FATHER", gnomad_af=0.049, germline_pf_wxs_not_affected=0.5)
 _trio_pair(11, 3, 1, "HC", "T5")
 _add_snv(11, _TRIO, _TRIO_SNV, 4, origin="FATHER", gq=19)
 _add_snv(11, _TRIO, _TRIO_SNV, 5, origin="FATHER", filter="LowQual")

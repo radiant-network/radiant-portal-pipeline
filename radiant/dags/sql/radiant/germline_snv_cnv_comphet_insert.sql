@@ -112,7 +112,7 @@ snvs AS (
            OR COALESCE(p.sex, '') = 'female'
            OR v.`start` BETWEEN 10001 AND 2781479
            OR v.`start` BETWEEN 155701383 AND 156030895)
-      AND COALESCE(v.gnomad_v3_af, 0) < 0.05
+      AND COALESCE(v.gnomad_af, 0) < 0.05
       AND COALESCE(CASE p.experimental_strategy WHEN 'wgs' THEN v.germline_pf_wgs_not_affected
                                                  WHEN 'wxs' THEN v.germline_pf_wxs_not_affected END, 0) < 0.05
 ),

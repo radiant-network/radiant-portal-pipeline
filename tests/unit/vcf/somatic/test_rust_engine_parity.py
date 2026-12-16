@@ -270,15 +270,23 @@ def write_synthetic(path: Path, n_records: int, seed: int, tumor_only: bool):
             info.append("hotspot")
         if rng.random() < 0.9:
             info.append("CSQ=" + ",".join(rng.sample(csq_blocks, rng.randint(1, len(csq_blocks)))))
+        # Some records leave DP out of FORMAT.
+        fmt = rng.choice(["GT:AD:DP:SQ", "GT:AD:DP:SQ", "GT:AD:SQ"])
         fields = []
         for _ in samples:
             gt = rng.choice(gts)
             ad = rng.choice(
-                [f"{rng.randint(0, 40)},{rng.randint(0, 40)}", ".", f"{rng.randint(0, 3)},{rng.randint(0, 3)}"]
+                [
+                    f"{rng.randint(0, 40)},{rng.randint(0, 40)}",
+                    ".",
+                    f"{rng.randint(0, 3)},{rng.randint(0, 3)}",
+                    f"{rng.randint(0, 40)},.",
+                ]
             )
             dp = rng.choice([str(rng.randint(0, 80)), "."])
             sq = rng.choice([f"{rng.uniform(0, 40):.2f}", "."])
-            fields.append(f"{gt}:{ad}:{dp}:{sq}" if "," not in alt else f"{gt}:{ad},0:{dp}:{sq},0")
+            dp = f":{dp}" if ":DP" in fmt else ""
+            fields.append(f"{gt}:{ad}{dp}:{sq}" if "," not in alt else f"{gt}:{ad},0{dp}:{sq},0")
         qual = rng.choice([".", f"{rng.uniform(0, 500):.2f}"])
         flt = rng.choice(["PASS", ".", "germline", "germline;haplotype"])
         lines.append(
@@ -292,7 +300,7 @@ def write_synthetic(path: Path, n_records: int, seed: int, tumor_only: bool):
                     qual,
                     flt,
                     ";".join(info) or ".",
-                    "GT:AD:DP:SQ",
+                    fmt,
                 ]
                 + fields
             )

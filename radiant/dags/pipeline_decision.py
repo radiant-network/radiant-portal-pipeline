@@ -1,6 +1,6 @@
 """The head every pipeline DAG starts with: read its facts, decide each candidate, journal it, and move the cases it
-will run to `processing`. The DAG then runs what was decided, `decided["run_case_ids"]` (`run_task_ids` for somatic
-SNV), and closes each item with its outcome.
+will run to `processing`. The DAG then runs what was decided, `decided["run_case_ids"]` (`run_task_ids` for the
+pipelines whose item is a task, `BY_TASK_PIPELINES`), and closes each item with its outcome.
 """
 
 import datetime
@@ -25,10 +25,10 @@ def decide(fact_rows: Any, pipeline: str) -> dict:
     """Every candidate's decision, and what runs: the named items among those decided `run`, or all of them."""
     from airflow.sdk import get_current_context
 
-    from radiant.tasks.nextflow.case_status import decide_run
+    from radiant.tasks.nextflow.case_status import BY_TASK_PIPELINES, decide_run
 
     params = get_current_context()["params"]
-    named = params["task_ids"] if pipeline == Pipeline.SOMATIC_SNV else params["case_ids"]
+    named = params["task_ids"] if pipeline in BY_TASK_PIPELINES else params["case_ids"]
     return decide_run(Pipeline(pipeline), fact_rows, params["excluded_tenants"], named)
 
 
@@ -65,8 +65,8 @@ def decision_head(
 ):
     """`fetch_facts → decide → journal`, and `set_processing` mapped per tenant when `move_to_processing`. Returns the
     `decide` output and the tasks the run must wait for (the status moves). `suffix` tells apart the heads of a DAG
-    that decides two pipelines. The somatic SNV query reads only the named calling tasks when the run names some
-    (`params.task_ids`), so that a named task without its VCF gets its reason."""
+    that decides two pipelines. A by-task query (somatic SNV, QC metrics) reads only the named tasks when the run names
+    some (`params.task_ids`), so that a named task gets its reason."""
     fetch_facts = RadiantStarRocksOperator(
         task_id=f"fetch_facts{suffix}",
         task_display_name=f"[StarRocks] Facts of the {label} candidates",
