@@ -119,49 +119,51 @@ def test_gq(index, expected):
     assert occ["gq"] == expected
 
 
+multi_sample_task = RadiantGermlineAnnotationTask(
+    task_id=1,
+    part=1,
+    analysis_type="germline",
+    deleted=False,
+    experiments=[
+        Experiment(
+            seq_id=1,
+            patient_id=1,
+            aliquot="SA0001",
+            tenant_code="tenant1",
+            family_role="proband",
+            affected_status="affected",
+            sex="F",
+            experimental_strategy="wgs",
+            request_priority="routine",
+        ),
+        Experiment(
+            seq_id=2,
+            patient_id=2,
+            aliquot="SA0002",
+            tenant_code="tenant1",
+            family_role="mother",
+            affected_status="affected",
+            sex="F",
+            experimental_strategy="wgs",
+            request_priority="routine",
+        ),
+        Experiment(
+            seq_id=3,
+            patient_id=3,
+            aliquot="SA0003",
+            tenant_code="tenant1",
+            family_role="father",
+            affected_status="affected",
+            sex="M",
+            experimental_strategy="wgs",
+            request_priority="routine",
+        ),
+    ],
+    vcf_filepath="",
+)
+
+
 def test_multi_sample():
-    multi_sample_task = RadiantGermlineAnnotationTask(
-        task_id=1,
-        part=1,
-        analysis_type="germline",
-        deleted=False,
-        experiments=[
-            Experiment(
-                seq_id=1,
-                patient_id=1,
-                aliquot="SA0001",
-                tenant_code="tenant1",
-                family_role="proband",
-                affected_status="affected",
-                sex="F",
-                experimental_strategy="wgs",
-                request_priority="routine",
-            ),
-            Experiment(
-                seq_id=2,
-                patient_id=2,
-                aliquot="SA0002",
-                tenant_code="tenant1",
-                family_role="mother",
-                affected_status="affected",
-                sex="F",
-                experimental_strategy="wgs",
-                request_priority="routine",
-            ),
-            Experiment(
-                seq_id=3,
-                patient_id=3,
-                aliquot="SA0003",
-                tenant_code="tenant1",
-                family_role="father",
-                affected_status="affected",
-                sex="M",
-                experimental_strategy="wgs",
-                request_priority="routine",
-            ),
-        ],
-        vcf_filepath="",
-    )
     v = variant("test_occurrence_multi_sample.vcf", 1)
     occ = process_occurrence(v, Pedigree(multi_sample_task, ["SA0001", "SA0002", "SA0003"]), common)
 
@@ -183,6 +185,23 @@ def test_multi_sample():
     assert occ[3]["ad_total"] == 50
     assert occ[3]["ad_ref"] == 20
     assert occ[3]["ad_alt"] == 30
+
+
+@pytest.mark.parametrize(
+    "index, seq_id, expected",
+    [
+        (1, 2, {"dp": 14, "ad_ref": 14, "ad_alt": 0, "ad_total": 14, "ad_ratio": 0.0, "zygosity": "WT"}),
+        (1, 3, {"dp": 0, "ad_ref": 0, "ad_alt": 0, "ad_total": 0, "ad_ratio": 0.0, "zygosity": "WT"}),
+        (2, 2, {"dp": None, "ad_ref": None, "ad_alt": None, "ad_total": None, "ad_ratio": None}),
+        (3, 2, {"dp": None, "ad_alt": 0}),
+        (4, 2, {"ad_ref": 10, "ad_alt": None, "ad_total": 10, "ad_ratio": None}),
+    ],
+    ids=["no_alt_read", "no_read", "missing", "no_dp_field", "missing_alt"],
+)
+def test_depth_zero_is_kept_and_missing_is_none(index, seq_id, expected):
+    v = variant("test_occurrence_depth.vcf", index)
+    occ = process_occurrence(v, Pedigree(multi_sample_task, ["SA0001", "SA0002", "SA0003"]), common)[seq_id]
+    assert {k: occ[k] for k in expected} == expected
 
 
 def test_adjust_zygosity_and_calls():

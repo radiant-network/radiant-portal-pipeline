@@ -216,14 +216,14 @@ def process_occurrence(
     gt_alt_freqs = record.gt_alt_freqs
 
     # Tumor FORMAT
-    t_dp = dp_arr[tumor_index][0] if dp_arr is not None else 0
-    t_ad_ref = gt_ref_depths[tumor_index] if gt_ref_depths[tumor_index] > 0 else None
-    t_ad_alt = gt_alt_depths[tumor_index] if gt_alt_depths[tumor_index] > 0 else None
+    t_dp = dp_arr[tumor_index][0] if dp_arr is not None else -1
+    t_ad_ref = gt_ref_depths[tumor_index] if gt_ref_depths[tumor_index] >= 0 else None
+    t_ad_alt = gt_alt_depths[tumor_index] if gt_alt_depths[tumor_index] >= 0 else None
     t_calls = calls_without_phased(record, tumor_index)
     t_calls, t_zygosity = adjust_somatic_calls_and_zygosity(t_calls, gt_types[tumor_index], t_ad_alt)
     t_has_alt = 1 in t_calls
-    t_ad_total = gt_depths[tumor_index] if gt_depths[tumor_index] > 0 else None
-    t_ad_ratio = gt_alt_freqs[tumor_index] if gt_alt_freqs[tumor_index] > 0 else None
+    t_ad_total = gt_depths[tumor_index] if gt_depths[tumor_index] >= 0 else None
+    t_ad_ratio = gt_alt_freqs[tumor_index] if t_ad_alt is not None else None
     t_af = t_ad_ratio
     t_phased = sample_phased(record, tumor_index)
     t_sq = sq_arr[tumor_index][0] if sq_arr is not None else None
@@ -233,15 +233,15 @@ def process_occurrence(
         n_dp = n_ad_ref = n_ad_alt = n_calls = n_has_alt = None
         n_ad_total = n_ad_ratio = n_af = n_zygosity = n_phased = n_sq = None
     else:
-        n_dp = dp_arr[normal_index][0] if dp_arr is not None else 0
-        n_dp = n_dp if n_dp > 0 else None
-        n_ad_ref = gt_ref_depths[normal_index] if gt_ref_depths[normal_index] > 0 else None
-        n_ad_alt = gt_alt_depths[normal_index] if gt_alt_depths[normal_index] > 0 else None
+        n_dp = dp_arr[normal_index][0] if dp_arr is not None else -1
+        n_dp = n_dp if n_dp >= 0 else None
+        n_ad_ref = gt_ref_depths[normal_index] if gt_ref_depths[normal_index] >= 0 else None
+        n_ad_alt = gt_alt_depths[normal_index] if gt_alt_depths[normal_index] >= 0 else None
         n_calls = calls_without_phased(record, normal_index)
         n_calls, n_zygosity = adjust_somatic_calls_and_zygosity(n_calls, gt_types[normal_index], n_ad_alt)
         n_has_alt = 1 in n_calls if n_calls is not None else None
-        n_ad_total = gt_depths[normal_index] if gt_depths[normal_index] > 0 else None
-        n_ad_ratio = gt_alt_freqs[normal_index] if gt_alt_freqs[normal_index] > 0 else None
+        n_ad_total = gt_depths[normal_index] if gt_depths[normal_index] >= 0 else None
+        n_ad_ratio = gt_alt_freqs[normal_index] if n_ad_alt is not None else None
         n_af = n_ad_ratio
         n_phased = sample_phased(record, normal_index)
         n_sq = sq_arr[normal_index][0] if sq_arr is not None else None
@@ -291,7 +291,7 @@ def process_occurrence(
         # tumor FORMAT
         "tumor_seq_id": tumor_exp.seq_id,
         "tumor_calls": t_calls,
-        "tumor_dp": t_dp if t_dp > 0 else None,
+        "tumor_dp": t_dp if t_dp >= 0 else None,
         "tumor_ad_ref": t_ad_ref,
         "tumor_ad_alt": t_ad_alt,
         "tumor_ad_total": t_ad_total,

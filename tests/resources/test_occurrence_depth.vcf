@@ -1,0 +1,10 @@
+##fileformat=VCFv4.2
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read depth">
+##contig=<ID=chr1,length=249250621>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SA0001	SA0002	SA0003
+chr1	1000	.	A	T	50	PASS	.	GT:AD:DP	0/1:10,8:18	0/0:14,0:14	0/0:0,0:0
+chr1	2000	.	A	T	50	PASS	.	GT:AD:DP	0/1:10,8:18	0/0:.:.	0/0:14,0:14
+chr1	3000	.	A	T	50	PASS	.	GT:AD	0/1:10,8	0/0:14,0	0/0:14,0
+chr1	4000	.	A	T	50	PASS	.	GT:AD:DP	0/1:10,8:18	0/0:10,.:10	0/0:14,0:14
