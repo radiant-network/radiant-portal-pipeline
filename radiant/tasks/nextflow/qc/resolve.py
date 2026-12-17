@@ -213,6 +213,5 @@ def _build(case_id: int, members: list[QcMember]) -> QcCase:
         submitter_case_id=proband.submitter_case_id,
         tenant_code=proband.tenant_code,
         case_type=proband.case_type,
-        project_code=proband.project_code,
         members=members,
     )

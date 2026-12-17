@@ -371,43 +371,43 @@ def test_sq_absent_from_format_is_none(experiments, common):
     assert result["normal_sq"] is None
 
 
-@pytest.mark.parametrize("dp,expected", [(100, 100), (0, None)])
-def test_tumor_dp_zero_coalesced(dp, expected, experiments, common):
+@pytest.mark.parametrize("dp,expected", [(100, 100), (0, 0), (-2147483648, None)])
+def test_tumor_dp_zero_kept(dp, expected, experiments, common):
     record = make_record(dp_values=(dp, 80))
     result = run_process(record, experiments, common)[TUMOR_SEQ_ID]
     assert result["tumor_dp"] == expected
 
 
-@pytest.mark.parametrize("dp,expected", [(80, 80), (0, None)])
-def test_normal_dp_zero_coalesced(dp, expected, experiments, common):
+@pytest.mark.parametrize("dp,expected", [(80, 80), (0, 0), (-2147483648, None)])
+def test_normal_dp_zero_kept(dp, expected, experiments, common):
     record = make_record(dp_values=(100, dp))
     result = run_process(record, experiments, common)[TUMOR_SEQ_ID]
     assert result["normal_dp"] == expected
 
 
-@pytest.mark.parametrize("ad_ref,expected", [(10, 10), (0, None)])
-def test_tumor_ad_ref_zero_coalesced(ad_ref, expected, experiments, common):
+@pytest.mark.parametrize("ad_ref,expected", [(10, 10), (0, 0), (-1, None)])
+def test_tumor_ad_ref_zero_kept(ad_ref, expected, experiments, common):
     record = make_record(gt_ref_depths=(ad_ref, 20))
     result = run_process(record, experiments, common)[TUMOR_SEQ_ID]
     assert result["tumor_ad_ref"] == expected
 
 
-@pytest.mark.parametrize("ad_alt,expected", [(90, 90), (0, None)])
-def test_tumor_ad_alt_zero_coalesced(ad_alt, expected, experiments, common):
+@pytest.mark.parametrize("ad_alt,expected", [(90, 90), (0, 0), (-1, None)])
+def test_tumor_ad_alt_zero_kept(ad_alt, expected, experiments, common):
     record = make_record(gt_alt_depths=(ad_alt, 5))
     result = run_process(record, experiments, common)[TUMOR_SEQ_ID]
     assert result["tumor_ad_alt"] == expected
 
 
-@pytest.mark.parametrize("ad_total,expected", [(100, 100), (0, None)])
-def test_tumor_ad_total_zero_coalesced(ad_total, expected, experiments, common):
+@pytest.mark.parametrize("ad_total,expected", [(100, 100), (0, 0), (-1, None)])
+def test_tumor_ad_total_zero_kept(ad_total, expected, experiments, common):
     record = make_record(gt_depths=(ad_total, 25))
     result = run_process(record, experiments, common)[TUMOR_SEQ_ID]
     assert result["tumor_ad_total"] == expected
 
 
-@pytest.mark.parametrize("freq,expected", [(0.9, 0.9), (0.0, None)])
-def test_tumor_af_zero_coalesced(freq, expected, experiments, common):
+@pytest.mark.parametrize("freq,expected", [(0.9, 0.9), (0.0, 0.0)])
+def test_tumor_af_zero_kept(freq, expected, experiments, common):
     record = make_record(gt_alt_freqs=(freq, 0.2))
     result = run_process(record, experiments, common)[TUMOR_SEQ_ID]
     assert result["tumor_af"] == expected
@@ -455,11 +455,32 @@ def test_tumor_only__tumor_fields_are_populated(tumor_only_experiments, common):
     assert result["tumor_zygosity"] == "HET"
 
 
-def test_tumor_only__zero_tumor_dp_still_coalesces(tumor_only_experiments, common):
-    """The normal-block guard must not disturb the tumor-side zero coalescing."""
+def test_tumor_only__zero_tumor_dp_is_kept(tumor_only_experiments, common):
     record = make_tumor_only_record(dp_values=(0,))
     result = run_process(record, tumor_only_experiments, common, normal_index=None)[TUMOR_SEQ_ID]
+    assert result["tumor_dp"] == 0
+
+
+def test_normal_without_alt_read_keeps_zero(experiments, common):
+    record = make_record(gt_ref_depths=(10, 20), gt_alt_depths=(90, 0), gt_depths=(100, 20), gt_alt_freqs=(0.9, 0.0))
+    result = run_process(record, experiments, common)[TUMOR_SEQ_ID]
+    assert result["normal_ad_alt"] == 0
+    assert result["normal_ad_ratio"] == 0.0
+
+
+def test_missing_alt_depth_gives_no_ratio(experiments, common):
+    record = make_record(gt_alt_depths=(-1, 5), gt_depths=(10, 25), gt_alt_freqs=(0.0, 0.2))
+    result = run_process(record, experiments, common)[TUMOR_SEQ_ID]
+    assert result["tumor_ad_alt"] is None
+    assert result["tumor_ad_ratio"] is None
+    assert result["tumor_af"] is None
+
+
+def test_dp_absent_from_format_is_none(experiments, common):
+    record = make_record(format_keys=())
+    result = run_process(record, experiments, common)[TUMOR_SEQ_ID]
     assert result["tumor_dp"] is None
+    assert result["normal_dp"] is None
 
 
 @pytest.mark.parametrize(

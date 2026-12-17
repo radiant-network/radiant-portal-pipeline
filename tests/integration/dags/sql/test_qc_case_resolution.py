@@ -358,7 +358,7 @@ def revoked_tumor_only_case(tumor_alignment, postgres_instance):
     execute_clinical(
         postgres_instance,
         f"""
-        INSERT INTO cases (id, proband_id, project_id, status_code, primary_condition,
+        INSERT INTO cases (id, proband_id, study_id, status_code, primary_condition,
                            created_on, updated_on, case_type_code, submitter_case_id, tenant_code)
         VALUES (9730, {TUMOR_ONLY_PROBAND_ID}, 1, 'revoked', 'MONDO:0700092', now(), now(), 'somatic',
                 'REVOKED-TUMOR-ONLY', 'radiant');
@@ -406,7 +406,7 @@ def test_a_tumor_only_case_runs_its_tumor_on_its_current_alignment(
     [tarball] = tumor_alignment
     [fact] = _somatic_facts(starrocks_session, radiant_mapping, TUMOR_ONLY_CASE_ID)
     assert (fact["case_type"], fact["role"], fact["affected_status"]) == ("somatic", "proband", "unknown")
-    assert (fact["patient_id"], fact["seq_id"]) == (TUMOR_ONLY_PROBAND_ID, TUMOR_ONLY_EXPERIMENT)
+    assert (fact["patient_id"], fact["sex"], fact["seq_id"]) == (TUMOR_ONLY_PROBAND_ID, "male", TUMOR_ONLY_EXPERIMENT)
     assert (fact["current_alignment_task_id"], fact["dragen_metrics_matches"]) == (TUMOR_ONLY_ALIGNMENT_TASK, 1)
     (entry,) = decide_somatic_cases([fact], [])
     assert (entry.case_id, entry.decision, entry.reasons) == (
@@ -416,7 +416,7 @@ def test_a_tumor_only_case_runs_its_tumor_on_its_current_alignment(
     )
 
     [row] = _somatic_members(starrocks_session, radiant_mapping, TUMOR_ONLY_CASE_ID)
-    assert row["aliquot"] == "TCRBOA6_SRX1166091-T"
+    assert (row["aliquot"], row["sex"]) == ("TCRBOA6_SRX1166091-T", "male")
     assert row["alignment_task_id"] == TUMOR_ONLY_ALIGNMENT_TASK
     assert (row["cram_url"], row["cram_matches"], row["crai_url"]) == (None, 0, None)
     assert row["dragen_metrics_url"].endswith(f"tumor-{tarball}.extra.tgz") and row["dragen_metrics_matches"] == 1

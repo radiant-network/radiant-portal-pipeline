@@ -5,7 +5,8 @@
 - per key, the first candidate (section, metric) with a value wins; the coverage section depends on the strategy;
 - enrichment (wxs only): Picard HsMetrics first, DRAGEN capture coverage as fallback per key;
 - derived values: unique reads, duplicates %, % bases / reads on target, % off bait, % zero-coverage targets,
-  passing CNVs (no value when an input is missing or a denominator is 0);
+  passing CNVs, insertions / deletions as (Hom) + (Het) (no value when an input is missing or a denominator is 0);
+- DRAGEN names vary by version: a key lists each version's name as a candidate;
 - display units: percentages on 0-100 (Picard PCT_* and ZERO_CVG_TARGETS_PCT, DRAGEN contamination: x 100);
 - "NA"-like strings -> no value, so no row; a non-numeric value of a numeric key is kept as text;
 - the pipeline's own verdicts (`sex_check`, `pedigree_validation`) are kept as they are, "na" included.
@@ -93,9 +94,10 @@ def cov(prefix: str) -> Sources:
 
 
 def cov_pct(depth: int) -> Sources:
-    """DRAGEN right-aligns the depth on 4 characters: "[  15x: inf)", "[   1x: inf)"."""
+    """DRAGEN right-aligns the depth on 4 characters ("[  15x: inf)"), older versions on 3 ("[ 15x: inf)")."""
     return lambda strategy: [
-        (COVERAGE[strategy][0], f"PCT of {COVERAGE[strategy][1]} with coverage [{depth:>4}x: inf)")
+        (COVERAGE[strategy][0], f"PCT of {COVERAGE[strategy][1]} with coverage [{depth:>{width}}x: inf)")
+        for width in (4, 3)
     ]
 
 
@@ -161,6 +163,15 @@ class Metric:
 def _vc(metric: str) -> Sources:
     """The gVCF metrics first: the VC metrics have the counts too, but Callability as "NA"."""
     return fixed((GVCF, metric), (VC, metric))
+
+
+def _hom_het_sum(metric: str) -> Derive:
+    """Older DRAGEN versions write no total, only the (Hom) and (Het) counts: summed within one section."""
+    sums = [
+        sum_of(first_number(fixed((s, f"{metric} (Hom)"))), first_number(fixed((s, f"{metric} (Het)"))))
+        for s in (GVCF, VC)
+    ]
+    return lambda v: next((x for d in sums if (x := d(v)) is not None), None)
 
 
 def _cnv(qc_metric: str, dragen_metric: str) -> Sources:
@@ -234,8 +245,8 @@ METRICS: list[Metric] = [
     Metric("snps", _vc("SNPs")),
     Metric("ti_tv_ratio", _vc("Ti/Tv ratio")),
     Metric("het_hom_ratio", _vc("Het/Hom ratio")),
-    Metric("insertions", _vc("Insertions")),
-    Metric("deletions", _vc("Deletions")),
+    Metric("insertions", _vc("Insertions"), derive=_hom_het_sum("Insertions")),
+    Metric("deletions", _vc("Deletions"), derive=_hom_het_sum("Deletions")),
     Metric("callability", _vc("Percent Callability")),
     Metric("autosome_callability", _vc("Percent Autosome Callability")),
     # cnv (prefixed: "deletions" is a variants key)

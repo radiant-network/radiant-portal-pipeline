@@ -132,7 +132,6 @@ def test_resolve_builds_one_case_with_a_ca_family_id(trio_rows, singleton_rows):
     trio = cases[1]
     assert trio.proband.aliquot == "NA12878"
     assert trio.submitter_case_id == "1KGP-1463"
-    assert trio.project_code == "N1"
     assert tenants_of(cases) == ["radiant"]
 
 

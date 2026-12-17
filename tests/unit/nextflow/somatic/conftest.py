@@ -24,7 +24,6 @@ def row(
         "case_id": case_id,
         "submitter_case_id": f"CASE-{case_id}",
         "tenant_code": "radiant",
-        "project_code": "N1",
         "calling_task_id": task_id,
         "calling_task_type": task_type,
         "seq_id": seq_id,
@@ -67,6 +66,5 @@ def calling_task(task_id=70, normal_aliquot=None, cases=None) -> CallingTask:
         vcf_url=vcf_url(task_id),
         tumor_aliquot="TUMOR-1",
         normal_aliquot=normal_aliquot,
-        cases=cases
-        or [SomaticCase(case_id=23, submitter_case_id="CASE-23", tenant_code="radiant", project_code="N1")],
+        cases=cases or [SomaticCase(case_id=23, submitter_case_id="CASE-23", tenant_code="radiant")],
     )

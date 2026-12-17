@@ -278,6 +278,37 @@ with DAG(
         )
     )
 
+    # Joins hgnc_gene_lookup, so it follows its build and is rebuilt when ClinGen or an HGNC source moves.
+    # No pre-contract table: nothing to read when ClinGen is held back.
+    data_tasks.append(
+        RadiantStarRocksOperator(
+            task_id="insert_clingen_dosage_gene",
+            task_display_name="clingen_dosage_gene Insert Data",
+            sql="./sql/open_data/clingen_dosage_gene_insert.sql",
+            submit_task_options=SubmitTaskOptions(max_query_timeout=3600, poll_interval=30),
+            trigger_rule="none_failed",
+            skip_if=(
+                "{{ (not mapping.get('iceberg_clingen_dosage_gene_is_contract'))"
+                f" or (({skip_unchanged('clingen_dosage_gene')}) and ({skip_unchanged('hgnc')})"
+                f" and ({skip_unchanged('hgnc_withdrawn')}) and ({skip_unchanged('hgnc_xref')})) }}}}"
+            ),
+        )
+    )
+
+    data_tasks.append(
+        RadiantStarRocksOperator(
+            task_id="insert_clingen_dosage_region",
+            task_display_name="clingen_dosage_region Insert Data",
+            sql="./sql/open_data/clingen_dosage_region_insert.sql",
+            submit_task_options=SubmitTaskOptions(max_query_timeout=3600, poll_interval=30),
+            trigger_rule="none_failed",
+            skip_if=(
+                "{{ (not mapping.get('iceberg_clingen_dosage_region_is_contract'))"
+                f" or ({skip_unchanged('clingen_dosage_region')}) }}}}"
+            ),
+        )
+    )
+
     @task.short_circuit(
         task_id="has_cytoband_filepath",
         task_display_name="[PyOp] Cytoband Filepath Provided?",

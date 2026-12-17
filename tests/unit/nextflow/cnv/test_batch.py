@@ -21,9 +21,9 @@ def tasks(trio_rows, phenotype_rows):
     return {t["type_code"]: t for t in body["cases"][0]["tasks"]}
 
 
-def test_a_case_is_addressed_by_project_and_submitter_id(trio_rows, phenotype_rows):
+def test_a_case_is_addressed_by_its_submitter_id_alone(trio_rows, phenotype_rows):
     case = _body(trio_rows, phenotype_rows)["cases"][0]
-    assert case["project_code"] == "N1"
+    assert set(case) == {"submitter_case_id", "tasks"}
     assert case["submitter_case_id"] == "1KGP-1463"
 
 

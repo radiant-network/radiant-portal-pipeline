@@ -362,7 +362,6 @@ SCENARIOS = [
     ({"alignment_task_id": None, "current_alignment_task_id": None, "gvcf_matches": 0}, "pending_alignment"),
     (NO_GVCF, "no_gvcf"),
     ({"gvcf_matches": 2}, "ambiguous_gvcf"),
-    ({"project_code": None}, "no_project_code"),
     ({"tenant_code": "excluded"}, "tenant_excluded"),
     ({"aliquot": None}, None),
     ({"strategy": "rnaseq"}, None),
@@ -386,11 +385,6 @@ def test_two_members_waiting_are_two_reasons(trio_rows):
         Reason(code=ReasonCode.PENDING_SEQUENCING, patient_id=101),
         Reason(code=ReasonCode.PENDING_SEQUENCING, patient_id=102),
     }
-
-
-def test_a_case_level_reason_names_no_member(trio_rows):
-    rows = [_facts(r, project_code=None) for r in trio_rows]
-    assert _decided(rows)[1072] == (Decision.BLOCKED, (Reason(code=ReasonCode.NO_PROJECT_CODE),))
 
 
 def test_the_child_selects_from_the_facts_like_the_scheduler_decides():

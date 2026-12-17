@@ -41,7 +41,7 @@ def build_patch_body(tasks: list[CallingTask], collected: dict[str, dict], tenan
                 continue
             entry = cases.setdefault(
                 case.case_id,
-                {"project_code": case.project_code, "submitter_case_id": case.submitter_case_id, "tasks": []},
+                {"submitter_case_id": case.submitter_case_id, "tasks": []},
             )
             entry["tasks"].append(annotation)
     return {"cases": [cases[case_id] for case_id in sorted(cases)]}

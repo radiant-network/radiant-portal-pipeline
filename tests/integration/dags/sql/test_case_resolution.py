@@ -100,17 +100,24 @@ def supersession_fixtures(postgres_clinical_seeds, postgres_instance):
         cur.execute(f"SET search_path TO {postgres_instance.radiant_db_schema};")
         cur.execute(
             """
-            INSERT INTO patient (id, submitter_patient_id, organization_code, sex_code,
-                                 date_of_birth, life_status_code, tenant_code)
-            VALUES (9101, 'PT-9101', 'CQGC', 'female', '2015-01-01', 'alive', 'radiant'),
-                   (9103, 'PT-9103', 'CQGC', 'female', '2016-01-01', 'alive', 'radiant'),
-                   (9104, 'PT-9104', 'CQGC', 'male',   '2017-01-01', 'alive', 'radiant'),
-                   (9105, 'PT-9105', 'CQGC', 'female', '2018-01-01', 'alive', 'radiant');
+            INSERT INTO person (id, tenant_code, sex_code, date_of_birth)
+            VALUES (9151, 'radiant', 'female', '2015-01-01'),
+                   (9153, 'radiant', 'female', '2016-01-01'),
+                   (9154, 'radiant', 'male',   '2017-01-01'),
+                   (9155, 'radiant', 'female', '2018-01-01');
 
-            INSERT INTO cases (id, proband_id, project_id, status_code, primary_condition,
+            INSERT INTO patient (id, submitter_patient_id, organization_code, life_status_code, person_id,
+                                 tenant_code)
+            VALUES (9101, 'PT-9101', 'CQGC', 'alive', 9151, 'radiant'),
+                   (9103, 'PT-9103', 'CQGC', 'alive', 9153, 'radiant'),
+                   (9104, 'PT-9104', 'CQGC', 'alive', 9154, 'radiant'),
+                   (9105, 'PT-9105', 'CQGC', 'alive', 9155, 'radiant');
+
+            INSERT INTO cases (id, proband_id, study_id, status_code, primary_condition,
                                created_on, updated_on, case_type_code, submitter_case_id, tenant_code)
             VALUES (9001, 9101, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'germline', 'SHARED-A', 'radiant'),
-                   (9002, 9101, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'germline', 'SHARED-B', 'radiant'),
+                   -- Case B has no study: a study is optional, and the case still runs.
+                   (9002, 9101, NULL, 'in_progress', 'MONDO:0700092', now(), now(), 'germline', 'SHARED-B', 'radiant'),
                    (9003, 9103, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'germline', 'SUPERSEDED', 'radiant'),
                    (9004, 9104, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'germline', 'REALIGNED', 'radiant'),
                    (9005, 9105, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'germline', 'PENDING', 'radiant');
@@ -226,14 +233,6 @@ def test_the_family_is_ordered_proband_first_whatever_the_query_order(
     roles = [m.role for m in selection.members]
     assert roles == sorted(roles, key=lambda role: REL_ORDER[role])
     assert roles[0] == "proband"
-
-
-def test_the_case_carries_a_project_code(postgres_clinical_seeds, starrocks_session, radiant_mapping):
-    """`(project_code, submitter_case_id)` is what the batch PATCH looks a case up by, so a
-    null here would fail registration long after the pipeline has run."""
-    rows = _members(starrocks_session, radiant_mapping, TRIO_CASE_ID)
-    assert all(r["project_code"] for r in rows)
-    assert all(r["submitter_case_id"] for r in rows)
 
 
 # --- the anti-join --------------------------------------------------------------------------

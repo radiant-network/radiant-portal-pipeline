@@ -141,7 +141,7 @@ SELECT
 	    WHEN s.analysis_type = 'germline' AND COALESCE(cm.role, "proband") <> "proband" THEN NULL
 	    ELSE s.exomiser_filepath
 	END AS exomiser_filepath,
-	p.sex_code AS sex,
+	pe.sex_code AS sex,
     cm.family_row_id AS family_id,
     CASE
         WHEN s.analysis_type = 'germline' THEN COALESCE(cm.role, "proband")
@@ -157,6 +157,7 @@ SELECT
 FROM sequencing_experiments s
 LEFT JOIN {{ mapping.clinical_sample }} sa ON sa.id = s.sample_id
 LEFT JOIN {{ mapping.clinical_patient }} p ON p.id = sa.patient_id
+LEFT JOIN {{ mapping.clinical_person }} pe ON pe.id = p.person_id
 -- A patient has one family row per case: without the case, a patient in two cases doubles every row. The patient
 -- itself is read directly: a somatic case can have no family row, and its rows still need the sex.
 LEFT JOIN {{ mapping.starrocks_case_member }} cm ON cm.patient_id = p.id AND cm.case_id = s.case_id

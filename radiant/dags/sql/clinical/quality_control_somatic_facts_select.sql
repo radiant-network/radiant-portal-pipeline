@@ -42,12 +42,11 @@ SELECT pc.case_id                              AS case_id,
        pc.submitter_case_id                    AS submitter_case_id,
        pc.tenant_code                          AS tenant_code,
        'somatic'                               AS case_type,
-       pc.project_code                         AS project_code,
        'proband'                               AS role,
        -- The family row, when the case has one, only gives the affected status.
        COALESCE(cm.affected_status, 'unknown') AS affected_status,
        p.id                                    AS patient_id,
-       p.sex_code                              AS sex,
+       pe.sex_code                             AS sex,
        ce.seq_id                               AS seq_id,
        ce.aliquot                              AS aliquot,
        ce.strategy                             AS strategy,
@@ -60,6 +59,7 @@ SELECT pc.case_id                              AS case_id,
 FROM {{ mapping.starrocks_pipeline_case }} pc
 -- The patient directly, not through `case_member`: a somatic case can have no family row.
 JOIN {{ mapping.clinical_patient }} p            ON p.id = pc.proband_id
+JOIN {{ mapping.clinical_person }} pe            ON pe.id = p.person_id
 JOIN current_tumor ce                            ON ce.case_id = pc.case_id
 JOIN current_alignment ca                        ON ca.seq_id = ce.seq_id
 LEFT JOIN dragen_metrics dm                      ON dm.seq_id = ce.seq_id

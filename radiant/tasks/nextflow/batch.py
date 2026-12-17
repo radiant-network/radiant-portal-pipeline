@@ -1,7 +1,7 @@
 """Build the `PATCH /{tenant}/cases/batch` body registering a run's outputs.
 
 PATCH, not POST: the cases already exist, are looked up by
-`(project_code, submitter_case_id)`, and array fields **append** -- so the existing
+`submitter_case_id`, and array fields **append** -- so the existing
 `alignment_germline_variant_calling` tasks survive, and re-running the same cases adds a
 second annotation task alongside the first rather than replacing it. That is the
 platform's own model: `staging_sequencing_experiment` keys on `(case_id, seq_id, task_id)`
@@ -41,7 +41,6 @@ def build_patch_body(families: list[Family], collected: dict[str, dict]) -> dict
         documents = collected[family.family_id]
         cases.append(
             {
-                "project_code": family.project_code,
                 "submitter_case_id": family.submitter_case_id,
                 "tasks": [
                     {

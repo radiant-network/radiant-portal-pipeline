@@ -40,7 +40,6 @@ def build_patch_body(families: list[CnvFamily], collected: dict[str, dict]) -> d
 
         cases.append(
             {
-                "project_code": family.project_code,
                 "submitter_case_id": family.submitter_case_id,
                 "tasks": [
                     {
