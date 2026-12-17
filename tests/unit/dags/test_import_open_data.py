@@ -29,8 +29,8 @@ def test_dag_has_correct_number_of_tasks(dag_bag):
     # start + the metadata-refresh pair + the snapshot gate + the ledger write's 3 + the RCV
     # group's 4 + cytoband's load + the COSMIC gene-set group's 2 + the COSMIC mutation-set
     # group's 3 + cytoband's own short-circuit gate + the IGV tracks group's 2 + the reference
-    # transcript build + the CDS load + the HGNC gene lookup build
-    assert len(dag.tasks) == 23 + len(gene_group_ids) + len(variant_group_ids) * 2
+    # transcript build + the CDS and MANE transcript loads + the HGNC gene lookup build
+    assert len(dag.tasks) == 24 + len(gene_group_ids) + len(variant_group_ids) * 2
 
 
 def test_metadata_cache_is_refreshed_before_any_source_is_read(dag_bag):
@@ -215,6 +215,21 @@ def test_the_reference_transcript_is_built_only_when_both_sources_are_read_from_
 def test_the_reference_transcript_is_rebuilt_when_either_source_moves(dag_bag, gates, force_import, skipped):
     task = dag_bag.get_dag(f"{NAMESPACE}-import-open-data").get_task("insert_gene_reference_transcript")
     assert _render_skip_if(task.skip_if, gates=gates, force_import=force_import) is skipped
+
+
+@pytest.mark.parametrize(
+    ("transcript_moved", "cds_moved", "skipped"), [(False, False, True), (True, False, False), (False, True, False)]
+)
+def test_the_mane_transcripts_are_loaded_when_either_ensembl_source_moves(
+    dag_bag, transcript_moved, cds_moved, skipped
+):
+    """`ensembl_transcript` is already in the ledger of a live deployment, so alone it would never open the
+    first load of this table. `ensembl_cds`, new in the same release, does."""
+    task = dag_bag.get_dag(f"{NAMESPACE}-import-open-data").get_task("insert_ensembl_mane_transcript")
+    gates = {"iceberg_ensembl_transcript": transcript_moved, "iceberg_ensembl_cds": cds_moved}
+
+    assert _render_skip_if(task.skip_if, gates=gates) is skipped
+    assert _render_skip_if(task.skip_if, held_back="ensembl_transcript", gates=gates, force_import=True) is True
 
 
 _HGNC_KEYS = ("iceberg_hgnc", "iceberg_hgnc_withdrawn", "iceberg_hgnc_xref")

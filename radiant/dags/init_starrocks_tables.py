@@ -92,6 +92,7 @@ with DAG(
         "ensembl_gene",
         "ensembl_exon_by_gene",
         "ensembl_cds",
+        "ensembl_mane_transcript",
         "gene_reference_transcript",
         "hgnc_gene_lookup",
         "cytoband",

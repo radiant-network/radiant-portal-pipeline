@@ -323,7 +323,7 @@ def test_dag_task_dependencies_are_valid(dag_bag):
     # skips of an SNV-less part, so Phase 5's direct upstream succeeds either way.
     assert dag.get_task("germline_cnv_occurrence.sanity_check_cnvs").trigger_rule == TriggerRule.NONE_FAILED
 
-    # RAD-605: the SNV x CNV pairs are rebuilt after both CNV groups, and run when they skip.
+    # The SNV x CNV pairs are rebuilt after both CNV groups, and run when they skip.
     pairs = dag.get_task("insert_germline_snv_cnv_comphet")
     assert "somatic_cnv_occurrence.aggregate_somatic_cnv_variant_freq" in pairs.upstream_task_ids
     assert pairs.trigger_rule == TriggerRule.NONE_FAILED

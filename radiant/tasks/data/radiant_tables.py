@@ -170,7 +170,7 @@ STARROCKS_RADIANT_PER_TENANT_MAPPING = {
     "starrocks_germline_cnv_occurrence": "germline__cnv__occurrence",
     "starrocks_germline_cnv_variant_frequency": "germline__cnv__variant_frequency",
     "starrocks_germline_snv_comphet": "germline__snv__comphet",
-    # RAD-605: the SNV x CNV compound het pairs of the tenant's probands, rebuilt whole at each import.
+    # The SNV x CNV compound het pairs of the tenant's probands, rebuilt whole at each import.
     "starrocks_germline_snv_cnv_comphet": "germline__snv_cnv__comphet",
     "starrocks_germline_snv_occurrence": "germline__snv__occurrence",
     "starrocks_germline_snv_variant_frequency": "germline__snv__variant_frequency",
@@ -201,6 +201,7 @@ STARROCKS_OPEN_DATA_MAPPING = {
     "starrocks_ensembl_gene": "ensembl_gene",
     "starrocks_ensembl_exon_by_gene": "ensembl_exon_by_gene",
     "starrocks_ensembl_cds": "ensembl_cds",
+    "starrocks_ensembl_mane_transcript": "ensembl_mane_transcript",
     "starrocks_gene_reference_transcript": "gene_reference_transcript",
     "starrocks_hgnc_gene_lookup": "hgnc_gene_lookup",
     "starrocks_cytoband": "cytoband",

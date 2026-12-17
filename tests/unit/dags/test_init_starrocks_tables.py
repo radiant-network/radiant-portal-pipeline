@@ -35,8 +35,8 @@ def test_dag_is_importable(dag_bag):
 
 def test_dag_has_correct_number_of_tasks(dag_bag):
     dag = dag_bag.get_dag(_BASE_DAG_ID)
-    # 24 base radiant tables and views + 2 clinical tables + 27 open data tables + 2 UDFs
-    assert len(dag.tasks) == 54
+    # 24 base radiant tables and views + 2 clinical tables + 28 open data tables + 2 UDFs
+    assert len(dag.tasks) == 55
 
 
 def test_dag_has_all_base_tasks(dag_bag):

@@ -393,10 +393,13 @@ def test_snapshots_projects_the_refs_it_is_handed():
         assert open_data.resolve_current_snapshots(_CONF, refs=refs) == {_VARIANT_SOURCE: 9104}
 
 
-@pytest.mark.parametrize("moved", [_VARIANT_SOURCE, _CONSEQUENCE_SOURCE, _CNV_SOURCE, "iceberg_ensembl_cds"])
+@pytest.mark.parametrize(
+    "moved",
+    [_VARIANT_SOURCE, _CONSEQUENCE_SOURCE, _CNV_SOURCE, "iceberg_ensembl_cds", "iceberg_ensembl_transcript"],
+)
 def test_every_rebuilt_input_of_the_snv_cnv_pairs_rebuilds_them(state, moved):
-    """RAD-605: the pairs read the variants, consequences and CNV occurrences the other branches rebuild, and the
-    CDS segments directly."""
+    """The pairs read the variants, consequences and CNV occurrences the other branches rebuild, and the
+    CDS segments and MANE transcripts directly."""
     state(_all_contract() | {moved: 101}, _recorded_at())
 
     assert branches_to_reannotate(_CONF)["snv_cnv_comphet"] is True

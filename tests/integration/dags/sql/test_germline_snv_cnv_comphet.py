@@ -1,11 +1,13 @@
-"""RAD-605 -- the SNV x CNV compound het pairs of a tenant's probands, and the status of each pair.
+"""The SNV x CNV compound het pairs of a tenant's probands, and the status of each pair.
 
-Each gene holds one scenario: one rule (P1 to Q1) that keeps or drops a pair, or one status row (T1 to T6). Most
+Each gene holds one scenario: one rule (P1 to Q1) that keeps or drops a pair, or one status row (T0 to T6). Most
 rules fail silently (a pair that is missing looks like a gene with no CNV), so each one is pinned on a value, with the
 value just inside and just outside the threshold where one exists.
 
 Proband 1 is a girl with both parents: her CNVs come from the slivar set, with a parental origin. Proband 2 is a solo
-boy: his CNVs come from the DRAGEN set, with no origin. Rows of the trio's mother and of another tenant never pair.
+boy: his CNVs come from the DRAGEN set, with no origin. Two solo girls have CN = 1 calls over most of chrX, one above
+and one below the 90 % of an X-wide loss. One solo girl is WXS. One sequencing is the proband of two cases, and another
+is the mother of one case and the proband of another. Rows of the trio's mother and of another tenant never pair.
 """
 
 import os
@@ -25,11 +27,17 @@ _SNV_TASK = "radiant_germline_annotation"
 _SLIVAR_TASK = "radiant_germline_cnv_annotation"
 _DRAGEN_TASK = "alignment_germline_variant_calling"
 
-_TRIO, _SOLO, _MOTHER, _OTHER = 60501, 60502, 60503, 60504
+_TRIO, _SOLO, _MOTHER, _OTHER, _X_LOSS, _X_PARTIAL = 60501, 60502, 60503, 60504, 60505, 60506
 _TRIO_SNV, _TRIO_SLIVAR, _TRIO_DRAGEN = 605011, 605012, 605013
 _SOLO_SNV, _SOLO_DRAGEN = 605021, 605023
 _MOTHER_DRAGEN = 605033
 _OTHER_SNV, _OTHER_DRAGEN = 605041, 605043
+_X_LOSS_SNV, _X_LOSS_DRAGEN = 605051, 605053
+_X_PARTIAL_SNV, _X_PARTIAL_DRAGEN = 605061, 605063
+_WXS, _SHARED, _PARENT = 60507, 60508, 60509
+_WXS_SNV, _WXS_DRAGEN = 605071, 605073
+_SHARED_TRIO_SNV, _SHARED_TRIO_SLIVAR, _SHARED_SOLO_SNV, _SHARED_SOLO_SLIVAR = 605081, 605082, 605083, 605084
+_PARENT_SNV, _PARENT_DRAGEN = 605091, 605093
 
 # (case_id, seq_id, task_id, task_type, sex, family_role, tenant_code). The trio's SNV annotation task holds the
 # mother too.
@@ -43,16 +51,36 @@ _STAGING = [
     (6052, _SOLO, _SOLO_DRAGEN, _DRAGEN_TASK, "male", "proband", _TENANT),
     (6053, _OTHER, _OTHER_SNV, _SNV_TASK, "female", "proband", _OTHER_TENANT),
     (6053, _OTHER, _OTHER_DRAGEN, _DRAGEN_TASK, "female", "proband", _OTHER_TENANT),
+    (6054, _X_LOSS, _X_LOSS_SNV, _SNV_TASK, "female", "proband", _TENANT),
+    (6054, _X_LOSS, _X_LOSS_DRAGEN, _DRAGEN_TASK, "female", "proband", _TENANT),
+    (6055, _X_PARTIAL, _X_PARTIAL_SNV, _SNV_TASK, "female", "proband", _TENANT),
+    (6055, _X_PARTIAL, _X_PARTIAL_DRAGEN, _DRAGEN_TASK, "female", "proband", _TENANT),
+    (6056, _WXS, _WXS_SNV, _SNV_TASK, "female", "proband", _TENANT),
+    (6056, _WXS, _WXS_DRAGEN, _DRAGEN_TASK, "female", "proband", _TENANT),
+    (6057, _SHARED, _SHARED_TRIO_SNV, _SNV_TASK, "female", "proband", _TENANT),
+    (6057, _SHARED, _SHARED_TRIO_SLIVAR, _SLIVAR_TASK, "female", "proband", _TENANT),
+    (6057, _PARENT, _SHARED_TRIO_SNV, _SNV_TASK, "female", "mother", _TENANT),
+    (6057, _PARENT, _PARENT_DRAGEN, _DRAGEN_TASK, "female", "mother", _TENANT),
+    (6058, _SHARED, _SHARED_SOLO_SNV, _SNV_TASK, "female", "proband", _TENANT),
+    (6058, _SHARED, _SHARED_SOLO_SLIVAR, _SLIVAR_TASK, "female", "proband", _TENANT),
+    (6059, _PARENT, _PARENT_SNV, _SNV_TASK, "female", "proband", _TENANT),
+    (6059, _PARENT, _PARENT_DRAGEN, _DRAGEN_TASK, "female", "proband", _TENANT),
+    # A second case that holds both tasks of the solo boy: each of his pairs is still listed once.
+    (6050, _SOLO, _SOLO_SNV, _SNV_TASK, "male", "proband", _TENANT),
+    (6050, _SOLO, _SOLO_DRAGEN, _DRAGEN_TASK, "male", "proband", _TENANT),
 ]
 
-# Gene k: [base, base + 100 000], one MANE Select CDS segment [base + 10 000, base + 10 200]. Most genes are on
-# chromosome 7, one per Mb.
-_X_GENE, _Y_GENE, _SOLO_X_GENE, _SOLO_PAR_GENE = 13, 14, 16, 17
+# Gene k: one MANE Select transcript on the + strand, [base, base + 100 000], with one CDS segment
+# [base + 10 000, base + 10 200], so its region starts at the promoter, base - 5 000. Most genes are on chromosome 7,
+# one per Mb.
+_X_GENE, _Y_GENE, _SOLO_X_GENE, _SOLO_PAR_GENE, _PAR_EDGE_GENE = 13, 14, 16, 17, 26
+_MINUS_GENE = 23
 _GENE_LOCATIONS = {
     _X_GENE: ("X", 50_000_000),
     _Y_GENE: ("Y", 20_000_000),
     _SOLO_X_GENE: ("X", 60_000_000),
     _SOLO_PAR_GENE: ("X", 1_000_000),  # inside PAR1, X:10 001-2 781 479
+    _PAR_EDGE_GENE: ("X", 2_750_000),  # over the end of PAR1
 }
 
 
@@ -157,6 +185,7 @@ _SNVS = []
 _CONSEQUENCES = []
 _CNV_FREQUENCIES = []  # (cnv_id, pf_wgs_not_affected, pf_wxs_not_affected)
 _EXTRA_CDS = []  # (k, transcript_id, is_mane_select, is_mane_plus_clinical)
+_EXTRA_TRANSCRIPTS = []  # (k, transcript_id, end): a MANE Plus Clinical transcript, from the gene base to `end`
 _EXPECTED = set()  # (seq_id, snv_task_id, locus_id, cnv_task_id, cnv_id, symbol, status, status_rule)
 
 
@@ -232,9 +261,15 @@ _CNVS.append(_cnv(6, _TRIO, _TRIO_SLIVAR, origin=None))
 _add_snv(6, _TRIO, _TRIO_SNV, origin="FATHER")
 _trio_pair(6, 1, 1, "HC_CANDIDATE", "T3")
 
-# Gene 7, P2: a deletion inside the gene that misses its CDS (UTR or intron only).
+# Gene 7, T0: a deletion inside the gene that misses its CDS (UTR or intron only). T0 comes before every other row: a
+# pair in trans, a HOM SNV inside the deletion and a pair in cis all get it.
 _CNVS.append(_cnv(7, _TRIO, _TRIO_SLIVAR, origin="MOTHER", start=20_000, end=30_000))
-_add_snv(7, _TRIO, _TRIO_SNV, origin="FATHER")
+_add_snv(7, _TRIO, _TRIO_SNV, 1, origin="FATHER")
+_trio_pair(7, 1, 1, "HC_CANDIDATE", "T0")
+_add_snv(7, _TRIO, _TRIO_SNV, 2, **(_HOM | {"position": 25_000}))
+_trio_pair(7, 2, 1, "HC_CANDIDATE", "T0")
+_add_snv(7, _TRIO, _TRIO_SNV, 3, origin="MOTHER")
+_trio_pair(7, 3, 1, "HC_CANDIDATE", "T0")
 
 # Gene 8, C2: a gain that contains the whole gene.
 _CNVS.append(_cnv(8, _TRIO, _TRIO_SLIVAR, cn=4, origin="MOTHER", start=-100_000, end=200_000))
@@ -331,13 +366,99 @@ _CNVS.append(_cnv(_SOLO_PAR_GENE, _SOLO, _SOLO_DRAGEN))
 _add_snv(_SOLO_PAR_GENE, _SOLO, _SOLO_SNV)
 _expect(_SOLO_PAR_GENE, _SOLO, _SOLO_SNV, 1, _SOLO_DRAGEN, 1, "HC_CANDIDATE", "T3")
 
+# Gene 22, P2 on the + strand: the promoter is the 5 kb before the transcript. The second deletion is one base too far.
+_CNVS.append(_cnv(22, _TRIO, _TRIO_SLIVAR, 1, origin="MOTHER", start=-50_000, end=-5_000))
+_CNVS.append(_cnv(22, _TRIO, _TRIO_SLIVAR, 2, origin="MOTHER", start=-50_000, end=-5_001))
+_add_snv(22, _TRIO, _TRIO_SNV, origin="FATHER")
+_trio_pair(22, 1, 1, "HC_CANDIDATE", "T0")
+
+# Gene 23, P2 on the - strand: the promoter is the 5 kb after the transcript, and nothing before it counts.
+_CNVS.append(_cnv(_MINUS_GENE, _TRIO, _TRIO_SLIVAR, 1, origin="MOTHER", start=105_000, end=150_000))
+_CNVS.append(_cnv(_MINUS_GENE, _TRIO, _TRIO_SLIVAR, 2, origin="MOTHER", start=105_001, end=150_000))
+_CNVS.append(_cnv(_MINUS_GENE, _TRIO, _TRIO_SLIVAR, 3, origin="MOTHER", start=-50_000, end=-1))
+_add_snv(_MINUS_GENE, _TRIO, _TRIO_SNV, origin="FATHER")
+_trio_pair(_MINUS_GENE, 1, 1, "HC_CANDIDATE", "T0")
+
+# Gene 24, C1 and C2: a gain with a breakpoint in the promoter window is inside G (T5a, one breakpoint). A gain from
+# the first base of the window contains all of G: no pair.
+_CNVS.append(_cnv(24, _TRIO, _TRIO_SLIVAR, 1, cn=3, origin="MOTHER", start=-4_999, end=500_000))
+_CNVS.append(_cnv(24, _TRIO, _TRIO_SLIVAR, 2, cn=3, origin="MOTHER", start=-5_000, end=500_000))
+_add_snv(24, _TRIO, _TRIO_SNV, origin="FATHER")
+_trio_pair(24, 1, 1, "HC_CANDIDATE", "T5a")
+
+# Gene 25, the edges of G: its MANE Plus Clinical transcript is 100 kb longer, and G is both merged. A deletion that
+# hits only this transcript pairs, and a gain that ends in it has both breakpoints inside G.
+_EXTRA_TRANSCRIPTS.append((25, _transcript(25, 2), 200_000))
+_CNVS.append(_cnv(25, _TRIO, _TRIO_SLIVAR, 1, origin="MOTHER", start=150_000, end=160_000))
+_CNVS.append(_cnv(25, _TRIO, _TRIO_SLIVAR, 2, cn=3, origin="MOTHER", start=5_000, end=150_000))
+_add_snv(25, _TRIO, _TRIO_SNV, origin="FATHER")
+_trio_pair(25, 1, 1, "HC_CANDIDATE", "T0")
+_trio_pair(25, 1, 2, "HC", "T5")
+
+# Gene 26, X1: the boy's gene is over the end of PAR1 (base + 31 479). Only the deletion that overlaps it inside PAR1
+# pairs.
+_CNVS.append(_cnv(_PAR_EDGE_GENE, _SOLO, _SOLO_DRAGEN, 1, start=5_000, end=15_000))
+_CNVS.append(_cnv(_PAR_EDGE_GENE, _SOLO, _SOLO_DRAGEN, 2, start=40_000, end=50_000))
+_add_snv(_PAR_EDGE_GENE, _SOLO, _SOLO_SNV, position=_INSIDE_DEL)
+_expect(_PAR_EDGE_GENE, _SOLO, _SOLO_SNV, 1, _SOLO_DRAGEN, 1, "HC_CANDIDATE", "T3")
+
 # Gene 18: the mother is not a proband. Gene 19: a proband of another tenant.
 _CNVS.append(_cnv(18, _MOTHER, _MOTHER_DRAGEN))
 _add_snv(18, _MOTHER, _TRIO_SNV)
 _CNVS.append(_cnv(19, _OTHER, _OTHER_DRAGEN))
 _add_snv(19, _OTHER, _OTHER_SNV)
 
-_GENES = range(1, 21)
+
+def _x_cnv(seq_id, task_id, n, start, end):
+    """A CN = 1 call on chrX, by absolute position: it spans many genes."""
+    return _cnv(_X_GENE, seq_id, task_id, n) | {"start": start, "end": end}
+
+
+# X1, an X-wide loss (45,X): two calls that cover 93 % of chrX together, neither alone. No chrX pair, in PAR1 either,
+# and the other chromosomes keep theirs (gene 21).
+_CNVS.append(_x_cnv(_X_LOSS, _X_LOSS_DRAGEN, 2, 10_000, 80_000_000))
+_CNVS.append(_x_cnv(_X_LOSS, _X_LOSS_DRAGEN, 3, 80_000_000, 145_000_000))
+_add_snv(_X_GENE, _X_LOSS, _X_LOSS_SNV, 2)
+_add_snv(_SOLO_PAR_GENE, _X_LOSS, _X_LOSS_SNV, 2)
+_CNVS.append(_cnv(21, _X_LOSS, _X_LOSS_DRAGEN))
+_add_snv(21, _X_LOSS, _X_LOSS_SNV)
+_expect(21, _X_LOSS, _X_LOSS_SNV, 1, _X_LOSS_DRAGEN, 1, "HC_CANDIDATE", "T3")
+
+# X1, below 90 %: the overlap of two calls counts once (86 %, their lengths add up to 99 %), a LowQual call and a
+# CN = 3 call do not count. She keeps her chrX pair.
+_CNVS.append(_x_cnv(_X_PARTIAL, _X_PARTIAL_DRAGEN, 4, 10_000, 80_000_000))
+_CNVS.append(_x_cnv(_X_PARTIAL, _X_PARTIAL_DRAGEN, 5, 60_000_000, 135_000_000))
+_CNVS.append(_x_cnv(_X_PARTIAL, _X_PARTIAL_DRAGEN, 6, 135_000_000, 156_000_000) | {"filter": "LowQual"})
+_CNVS.append(_x_cnv(_X_PARTIAL, _X_PARTIAL_DRAGEN, 7, 135_000_000, 156_000_000) | {"cn": 3})
+_add_snv(_X_GENE, _X_PARTIAL, _X_PARTIAL_SNV, 3)
+_expect(_X_GENE, _X_PARTIAL, _X_PARTIAL_SNV, 3, _X_PARTIAL_DRAGEN, 4, "HC_CANDIDATE", "T2")
+
+# Gene 27, C3 and S2 for a WXS proband: her frequencies are the WXS ones.
+_CNVS.append(_cnv(27, _WXS, _WXS_DRAGEN, 1))
+_CNV_FREQUENCIES.append((_cnv_id(27, 1), None, 0.05))
+_CNVS.append(_cnv(27, _WXS, _WXS_DRAGEN, 2))
+_CNV_FREQUENCIES.append((_cnv_id(27, 2), 0.9, 0.049))
+_add_snv(27, _WXS, _WXS_SNV, 1, germline_pf_wxs_not_affected=0.05)
+_add_snv(27, _WXS, _WXS_SNV, 2, germline_pf_wgs_not_affected=0.9, germline_pf_wxs_not_affected=0.049)
+_expect(27, _WXS, _WXS_SNV, 2, _WXS_DRAGEN, 2, "HC_CANDIDATE", "T3")
+
+# Gene 28: one sequencing, the proband of a trio case and of a newer solo case. Each case pairs its own tasks: the trio
+# keeps its HC pair and hides its cis one, and the solo case has no origin.
+_CNVS.append(_cnv(28, _SHARED, _SHARED_TRIO_SLIVAR, origin="MOTHER"))
+_CNVS.append(_cnv(28, _SHARED, _SHARED_SOLO_SLIVAR))
+_add_snv(28, _SHARED, _SHARED_TRIO_SNV, 1, origin="FATHER")
+_expect(28, _SHARED, _SHARED_TRIO_SNV, 1, _SHARED_TRIO_SLIVAR, 1, "HC", "T5")
+_add_snv(28, _SHARED, _SHARED_TRIO_SNV, 2, origin="MOTHER")
+_add_snv(28, _SHARED, _SHARED_SOLO_SNV, 3)
+_expect(28, _SHARED, _SHARED_SOLO_SNV, 3, _SHARED_SOLO_SLIVAR, 1, "HC_CANDIDATE", "T3")
+
+# Gene 29: the mother of the trio case is the proband of her own case. Her SNVs of the trio task never pair.
+_CNVS.append(_cnv(29, _PARENT, _PARENT_DRAGEN))
+_add_snv(29, _PARENT, _SHARED_TRIO_SNV, 1)
+_add_snv(29, _PARENT, _PARENT_SNV, 2)
+_expect(29, _PARENT, _PARENT_SNV, 2, _PARENT_DRAGEN, 1, "HC_CANDIDATE", "T3")
+
+_GENES = range(1, 30)
 
 
 # --- Fixture -------------------------------------------------------------------------------------------------------
@@ -389,9 +510,31 @@ def _cds_rows():
     ]
 
 
+def _transcript_rows():
+    rows = [(k, _transcript(k), 100_000, True) for k in _GENES]
+    rows += [(_k, transcript, end, False) for _k, transcript, end in _EXTRA_TRANSCRIPTS]
+    rows += [(k, transcript, 100_000, False) for k, transcript, _, _ in _EXTRA_CDS]
+    return [
+        {
+            "chromosome": _location(k)[0],
+            "start": _location(k)[1],
+            "end": _location(k)[1] + end,
+            "gene_id": _gene_id(k),
+            "transcript_id": transcript,
+            "strand": "-" if k == _MINUS_GENE else "+",
+            "is_mane_select": mane_select,
+            "is_mane_plus_clinical": not mane_select,
+        }
+        for k, transcript, end, mane_select in rows
+    ]
+
+
+def _cnv_frequency(cnv_id, wgs, wxs):
+    return {"cnv_id": cnv_id, "pf_wgs_not_affected": wgs, "pf_wxs_not_affected": wxs}
+
+
 def _cleanup(cursor, mapping):
-    seq_ids = ", ".join(str(seq_id) for seq_id in (_TRIO, _SOLO, _MOTHER, _OTHER))
-    gene_ids = ", ".join(_literal(_gene_id(k)) for k in _GENES)
+    seq_ids = ", ".join(str(seq_id) for seq_id in {row[1] for row in _STAGING})
     locus_ids = ", ".join(str(snv["locus_id"]) for _, snv in _SNVS)
     cnv_ids = ", ".join(str(cnv_id) for cnv_id, _, _ in _CNV_FREQUENCIES)
     cursor.execute(f"DELETE FROM {mapping['starrocks_staging_sequencing_experiment']} WHERE seq_id IN ({seq_ids})")
@@ -400,9 +543,9 @@ def _cleanup(cursor, mapping):
     cursor.execute(f"DELETE FROM {mapping['starrocks_snv_variant']} WHERE locus_id IN ({locus_ids})")
     cursor.execute(f"DELETE FROM {mapping['starrocks_snv_consequence']} WHERE locus_id IN ({locus_ids})")
     cursor.execute(f"DELETE FROM {mapping['starrocks_germline_cnv_variant_frequency']} WHERE cnv_id IN ({cnv_ids})")
-    cursor.execute(f"DELETE FROM {mapping['starrocks_ensembl_gene']} WHERE gene_id IN ({gene_ids})")
-    # Only this test fills these two.
+    # Each test that fills these three fills them whole.
     cursor.execute(f"TRUNCATE TABLE {mapping['starrocks_ensembl_cds']}")
+    cursor.execute(f"TRUNCATE TABLE {mapping['starrocks_ensembl_mane_transcript']}")
     cursor.execute(f"TRUNCATE TABLE {mapping['starrocks_germline_snv_cnv_comphet']}")
 
 
@@ -428,7 +571,7 @@ def seeded(starrocks_session, radiant_mapping):
             ("radiant", "germline_cnv_variant_frequency"),
             ("radiant", "germline_snv_cnv_comphet"),
             ("open_data", "ensembl_cds"),
-            ("open_data", "ensembl_gene"),
+            ("open_data", "ensembl_mane_transcript"),
         ):
             _create(cursor, subdir, table, mapping)
         _cleanup(cursor, mapping)
@@ -445,7 +588,7 @@ def seeded(starrocks_session, radiant_mapping):
                     "part": _PART,
                     "analysis_type": "germline",
                     "patient_id": f"p{seq_id}",
-                    "experimental_strategy": "wgs",
+                    "experimental_strategy": "wxs" if seq_id == _WXS else "wgs",
                     "sex": sex,
                     "family_role": role,
                     "affected_status": "affected",
@@ -461,23 +604,10 @@ def seeded(starrocks_session, radiant_mapping):
         _insert(
             cursor,
             mapping["starrocks_germline_cnv_variant_frequency"],
-            [{"cnv_id": c, "pf_wgs_not_affected": wgs, "pf_wxs_not_affected": wxs} for c, wgs, wxs in _CNV_FREQUENCIES],
+            [_cnv_frequency(*row) for row in _CNV_FREQUENCIES],
         )
         _insert(cursor, mapping["starrocks_ensembl_cds"], _cds_rows())
-        _insert(
-            cursor,
-            mapping["starrocks_ensembl_gene"],
-            [
-                {
-                    "gene_id": _gene_id(k),
-                    "chromosome": _location(k)[0],
-                    "start": _location(k)[1],
-                    "end": _location(k)[1] + 100_000,
-                    "name": _symbol(k),
-                }
-                for k in _GENES
-            ],
-        )
+        _insert(cursor, mapping["starrocks_ensembl_mane_transcript"], _transcript_rows())
 
         yield cursor, mapping
 
@@ -501,3 +631,47 @@ def test_a_rebuild_replaces_the_pairs_and_follows_the_occurrences(seeded):
 
     assert len(rows) == len(_EXPECTED) - 1
     assert _locus_id(2) not in {row[2] for row in rows}
+
+
+def test_a_frequency_that_crosses_the_threshold_adds_then_removes_a_pair(seeded):
+    """AC1: an import that moves the cohort frequency of a CNV already loaded changes its pairs."""
+    cursor, mapping = seeded
+    table = mapping["starrocks_germline_cnv_variant_frequency"]
+    pair = (_TRIO, _TRIO_SNV, _locus_id(10), _TRIO_SLIVAR, _cnv_id(10, 1), _symbol(10), "HC", "T5")
+
+    cursor.execute(f"DELETE FROM {table} WHERE cnv_id = {_cnv_id(10, 1)}")
+    _insert(cursor, table, [_cnv_frequency(_cnv_id(10, 1), 0.049, None)])
+    assert {row[:8] for row in _run(cursor, mapping)} == _EXPECTED | {pair}
+
+    cursor.execute(f"DELETE FROM {table} WHERE cnv_id = {_cnv_id(10, 1)}")
+    _insert(cursor, table, [_cnv_frequency(_cnv_id(10, 1), 0.05, None)])
+    assert {row[:8] for row in _run(cursor, mapping)} == _EXPECTED
+
+
+def test_a_reimported_cnv_that_fails_the_filter_loses_its_pairs(seeded):
+    """AC4, Q1: the CNV task of gene 20 comes back with its call rejected."""
+    cursor, mapping = seeded
+    _run(cursor, mapping)
+
+    cursor.execute(
+        f"DELETE FROM {mapping['starrocks_germline_cnv_occurrence']} WHERE part = {_PART} AND cnv_id = {_cnv_id(20)}"
+    )
+    rejected = _cnv(20, _TRIO, _TRIO_SLIVAR, cn=3, origin="FATHER", filter="LowQual")
+    _insert(cursor, mapping["starrocks_germline_cnv_occurrence"], [rejected])
+
+    expected = {pair for pair in _EXPECTED if pair[4] != _cnv_id(20)}
+    assert len(expected) == len(_EXPECTED) - 1
+    assert {row[:8] for row in _run(cursor, mapping)} == expected
+
+
+def test_a_task_flagged_deleted_loses_its_pairs(seeded):
+    """The import flags a deleted task first, and its occurrences stay until its own part is processed."""
+    cursor, mapping = seeded
+    cursor.execute(
+        f"UPDATE {mapping['starrocks_staging_sequencing_experiment']} SET deleted = TRUE "
+        f"WHERE task_id = {_SHARED_TRIO_SLIVAR}"
+    )
+
+    expected = {pair for pair in _EXPECTED if pair[3] != _SHARED_TRIO_SLIVAR}
+    assert len(expected) == len(_EXPECTED) - 1
+    assert {row[:8] for row in _run(cursor, mapping)} == expected

@@ -22,7 +22,7 @@ sources:
           - name: status
             tests:
               # --- Accepted Values -------------------------------------------
-              # T6 (cis) is dropped, so HC and HC_CANDIDATE only (RAD-605).
+              # T6 (cis) is dropped, so HC and HC_CANDIDATE only.
               - accepted_values:
                   name: germline_snv_cnv_comphet__accepted_values_status
                   values: ["HC", "HC_CANDIDATE"]
@@ -31,4 +31,4 @@ sources:
               # --- Accepted Values -------------------------------------------
               - accepted_values:
                   name: germline_snv_cnv_comphet__accepted_values_status_rule
-                  values: ["T1", "T2", "T3", "T4", "T5", "T5a"]
+                  values: ["T0", "T1", "T2", "T3", "T4", "T5", "T5a"]

@@ -1,22 +1,29 @@
 actions:
   - when: before
     do: >-
-      Create the CDS and SNV x CNV pair tables. Run step 1 of the migration file in the base database, and step 2 in
-      every <tenant>_tenant database (the base database for a single-tenant deployment). Without the pair table in a
-      tenant database, radiant-reannotate-open-data fails for that tenant. Both statements are IF NOT EXISTS, so new
-      deployments may run them too.
+      Create the CDS, MANE transcript and SNV x CNV pair tables. Run step 1 of the migration file in the base database,
+      and step 2 in every <tenant>_tenant database (the base database for a single-tenant deployment). Without the two
+      shared tables, every import fails. Without the pair table in a tenant database,
+      radiant-reannotate-open-data fails for that tenant. The statements are IF NOT EXISTS, so new deployments may run
+      them too.
     preconditions:
       - OpenDataLake has published ensembl_cds_v1 in this environment (RAD-625).
     refs:
       - radiant/dags/sql/radiant/migrations/RAD-626_snv_cnv_comphet_create_tables.sql
     check: >-
-      SHOW TABLES LIKE 'ensembl_cds' returns one row in the base database, and SHOW TABLES LIKE
-      'germline__snv_cnv__comphet' returns one row in each tenant database.
+      SHOW TABLES LIKE 'ensembl_cds' and SHOW TABLES LIKE 'ensembl_mane_transcript' return one row each in the base
+      database, and SHOW TABLES LIKE 'germline__snv_cnv__comphet' returns one row in each tenant database.
+      In each tenant database, SHOW CREATE TABLE germline__snv_cnv__comphet shows the same colocate_with value as SHOW
+      CREATE TABLE germline__snv__occurrence.
   - when: after
     do: >-
-      Fill the CDS table. Trigger radiant-import-open-data. Its gate imports a source with no ledger row, so
-      force_import is not needed. Until it runs, every import finds no pair. The pairs of each tenant appear at its
-      next import or weekly re-annotation, with no backfill.
+      Fill the CDS and MANE transcript tables. Trigger radiant-import-open-data. Its gate imports a source with no
+      ledger row, so force_import is not needed. Until it runs, every import finds no pair. The pairs of each tenant
+      appear at its next import or weekly re-annotation, with no backfill.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
     refs:
       - radiant-import-open-data
-    check: SELECT count(*) FROM ensembl_cds returns more than 0 in the base database.
+    check: >-
+      SELECT count(*) FROM ensembl_cds and SELECT count(*) FROM ensembl_mane_transcript return more than 0 in the base
+      database.

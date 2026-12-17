@@ -472,7 +472,7 @@ _OPENED_BY_RECOMPUTE = {
     "snv_variant.insert_snv_variant_part",
     "cnv_occurrence.reannotate_germline_cnv_occurrence",
     "cnv_occurrence.reannotate_somatic_cnv_occurrence",
-    # RAD-605: the pairs read the recomputed cohort frequencies.
+    # The pairs read the recomputed cohort frequencies.
     "snv_cnv_comphet.insert_germline_snv_cnv_comphet",
 }
 
@@ -596,7 +596,7 @@ def test_the_gate_renders_to_a_real_bool(dag, gates, force, skipped):
 
 # --- Frequency recompute (RAD-46) ----------------------------------------------------------------
 
-_CLOSED_GATES = {"snv_variant": False, "snv_consequence": False, "cnv_occurrence": False, "snv_cnv_comphet": False}
+_CLOSED_GATES = dict.fromkeys(("snv_variant", "snv_consequence", "cnv_occurrence", "snv_cnv_comphet"), False)
 
 
 def test_recompute_frequencies_defaults_to_off(dag):

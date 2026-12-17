@@ -41,8 +41,8 @@ dag_params = {
         default=False,
         description=(
             "Recompute the SNV frequencies of every tenant and part, then rebuild snv__variant, its "
-            "partitioned copy and the CNV occurrences. Set True after changing a frequency statement "
-            "(e.g. the RAD-22 backfill): the gates cannot see it, and force_reannotation is not needed."
+            "partitioned copy, the CNV occurrences and the SNV x CNV pairs. Set True after changing a frequency "
+            "statement (e.g. the RAD-22 backfill): the gates cannot see it, and force_reannotation is not needed."
         ),
         type="boolean",
     ),
@@ -406,7 +406,7 @@ def reannotate_open_data():
 
         reannotate_germline_cnv >> reannotate_somatic_cnv
 
-    # RAD-605: the SNV x CNV pairs of each tenant, last: they read the variants, consequences and CNV occurrences.
+    # The SNV x CNV pairs of each tenant, last: they read the variants, consequences and CNV occurrences.
     with TaskGroup(group_id="snv_cnv_comphet") as tg_snv_cnv_comphet:
         RadiantStarRocksOperator.partial(
             task_id="insert_germline_snv_cnv_comphet",

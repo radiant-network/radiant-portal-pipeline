@@ -212,7 +212,7 @@ with DAG(
             )
         )
 
-    # RAD-605: a contract source with no pre-contract table, like `mane`: nothing to read when it is held back.
+    # A contract source with no pre-contract table, like `mane`: nothing to read when it is held back.
     data_tasks.append(
         RadiantStarRocksOperator(
             task_id="insert_ensembl_cds",
@@ -221,8 +221,24 @@ with DAG(
             submit_task_options=SubmitTaskOptions(max_query_timeout=3600, poll_interval=30),
             trigger_rule="none_failed",
             skip_if=(
-                "{{ (not mapping.get('iceberg_ensembl_cds_is_contract'))"
-                f" or ({skip_unchanged('ensembl_cds')}) }}}}"
+                f"{{{{ (not mapping.get('iceberg_ensembl_cds_is_contract')) or ({skip_unchanged('ensembl_cds')}) }}}}"
+            ),
+        )
+    )
+
+    # The MANE rows of `ensembl_transcript`. Also rebuilt when `ensembl_cds` moves: both come from the same
+    # Ensembl release, and on a deployment that already recorded `ensembl_transcript` (gene_reference_transcript reads
+    # it), only the new `ensembl_cds` makes the first run fill this table.
+    data_tasks.append(
+        RadiantStarRocksOperator(
+            task_id="insert_ensembl_mane_transcript",
+            task_display_name="ensembl_mane_transcript Insert Data",
+            sql="./sql/open_data/ensembl_mane_transcript_insert.sql",
+            submit_task_options=SubmitTaskOptions(max_query_timeout=3600, poll_interval=30),
+            trigger_rule="none_failed",
+            skip_if=(
+                "{{ (not mapping.get('iceberg_ensembl_transcript_is_contract'))"
+                f" or (({skip_unchanged('ensembl_transcript')}) and ({skip_unchanged('ensembl_cds')})) }}}}"
             ),
         )
     )

@@ -70,10 +70,10 @@ _OPEN_DATA_CONTRACT_TABLES = {
     # `alias` is an array upstream. One row carries a value so pyarrow infers list<string>, not list<null>.
     "ensembl_gene_v1": ["alias"],
     "ensembl_exon_by_gene_v1": ["transcript_ids"],
-    # Only the columns the gene_reference_transcript build reads, not the whole contracts.
+    # Only the columns the gene_reference_transcript and ensembl_mane_transcript builds read, not the whole contracts.
     "ensembl_transcript_v1": None,
     "mane_v1": None,
-    # RAD-605: only the columns ensembl_cds_insert.sql reads.
+    # Only the columns ensembl_cds_insert.sql reads.
     "ensembl_cds_v1": None,
     # The columns the hgnc_gene_lookup build reads.
     "hgnc_v1": ["prev_symbol", "alias_symbol"],

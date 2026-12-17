@@ -237,3 +237,22 @@ Each one rebuilds the whole **germline\_\_cnv\_\_variant\_frequency** or
 - Runs are serial (see above), so two recomputes never write the same table at once.
 
 See design/RAD-120-cnv-cohort-frequency.md.
+
+---
+
+## SNV x CNV compound hets
+
+**insert_germline_snv_cnv_comphet** is the last StarRocks write of Phase 5. Once per tenant of the
+part, it rebuilds the whole **germline\_\_snv\_cnv\_\_comphet** table with one **INSERT OVERWRITE**:
+one row per SNV, CNV and gene of a proband, with the status of the pair (**HC** or
+**HC_CANDIDATE**) and the rule that gave it (**T0** to **T5a**).
+
+- It runs after both CNV groups, also when they are skipped: a part with only SNVs changes pairs too.
+- A sequencing in several cases gets the pairs of each case: a pair never mixes the tasks of two cases.
+- It covers every part, not only this one: an import that moves a frequency across 5 % adds or
+  removes pairs of other parts.
+- It reads the MANE transcripts of **ensembl_mane_transcript** and their coding segments in
+  **ensembl_cds**, which **radiant-import-open-data** fills. While the first is empty, no pair is
+  found; while only the second is empty, every pair is **T0**. The task stays green.
+
+See radiant-hub docs/features/RAD-605-snv-cnv-comphet.md.

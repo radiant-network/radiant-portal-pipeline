@@ -1,5 +1,5 @@
 INSERT OVERWRITE {{ mapping.starrocks_ensembl_cds }}
--- RAD-605: only the MANE transcripts, the only ones rules P1 and P2 read. The flags are true, false or null (no tag
+-- Only the MANE transcripts, the only ones rules P1 and P2 read. The flags are true, false or null (no tag
 -- at all), hence the COALESCE.
 SELECT chromosome,
        `start`,

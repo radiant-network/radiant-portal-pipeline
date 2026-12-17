@@ -1,5 +1,5 @@
 {#
-  Both sides of a SNV x CNV pair (RAD-605) must be occurrences of the same
+  Both sides of a SNV x CNV pair must be occurrences of the same
   sequencing: the SNV in the germline SNV occurrences of its task, the CNV in
   the germline CNV occurrences of its task. The pairs are rebuilt whole from
   these tables at each import, so a missing side means a pair table out of
