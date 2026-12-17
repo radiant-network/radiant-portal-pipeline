@@ -95,7 +95,6 @@ them: search the log for **excluded**.
 | **missing_aliquot** | an experiment of the task has no aliquot | the task |
 | **unsupported_samples** | not one tumoral sample plus at most one normal one, or more than one aliquot on an **alignment_somatic_variant_calling** | the task |
 | **unsupported_strategy** | a strategy outside wgs, wxs, wes, or experiments spanning several | the task |
-| **no_project_code** | the case's project did not resolve; the batch PATCH needs it | that case only |
 | **tenant_excluded** | the case's tenant is in **excluded_tenants** | that case only |
 
 If everything is excluded, the run **skips**. A skipped run is not a failed one.

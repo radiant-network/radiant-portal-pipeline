@@ -55,8 +55,33 @@ def skip_unchanged(group: str) -> str:
     )
 
 
+HGNC_GROUP_IDS = ("hgnc", "hgnc_withdrawn", "hgnc_xref")
+
+# Groups whose insert reads hgnc_gene_lookup to fill `hgnc_id`: rebuilt with the lookup, so that their ids are
+# those of its release.
+hgnc_reader_group_ids = {
+    "clinvar",
+    "spliceai",
+    "omim_gene_panel",
+    "hpo_gene_panel",
+    "ensembl_gene",
+    "orphanet_gene_panel",
+    "ddd_gene_panel",
+}
+
+
+def hgnc_lookup_skipped() -> str:
+    """True when the lookup is not rebuilt: a source is held back (no pre-contract table), or none has moved."""
+    held_back = " or ".join(f"(not mapping.get('iceberg_{group}_is_contract'))" for group in HGNC_GROUP_IDS)
+    unchanged = " and ".join(f"({skip_unchanged(group)})" for group in HGNC_GROUP_IDS)
+    return f"{held_back} or ({unchanged})"
+
+
 def gated(group: str) -> str:
-    return "{{ (" + skip_legacy(group) + ") or (" + skip_unchanged(group) + ") }}"
+    unchanged = skip_unchanged(group)
+    if group in hgnc_reader_group_ids:
+        unchanged = f"({unchanged}) and ({hgnc_lookup_skipped()})"
+    return "{{ (" + skip_legacy(group) + ") or (" + unchanged + ") }}"
 
 
 dag_params = {
@@ -177,7 +202,18 @@ with DAG(
 
     _import_gates = compute_import_gates()
 
-    data_tasks = []
+    # First in the chain: the inserts of `hgnc_reader_group_ids` read it. Built from three contract sources with
+    # no pre-contract table: nothing to read when any is held back, and rebuilt when any has a new snapshot.
+    data_tasks = [
+        RadiantStarRocksOperator(
+            task_id="insert_hgnc_gene_lookup",
+            task_display_name="hgnc_gene_lookup Insert Data",
+            sql="./sql/open_data/hgnc_gene_lookup_insert.sql",
+            submit_task_options=SubmitTaskOptions(max_query_timeout=3600, poll_interval=30),
+            trigger_rule="none_failed",
+            skip_if="{{ " + hgnc_lookup_skipped() + " }}",
+        )
+    ]
     for group in variant_group_ids:
         data_tasks.append(
             RadiantStarRocksOperator(
@@ -260,21 +296,46 @@ with DAG(
         )
     )
 
-    # Built from three contract sources with no pre-contract table: nothing to read when any is held back,
-    # and rebuilt when any has a new snapshot.
+    # COSMIC is loaded by its own DAG, from a file: without this, the hgnc_id of its panel would wait for the next
+    # census file. Reads the StarRocks cosmic_gene_set, so there is no source to hold back.
     data_tasks.append(
         RadiantStarRocksOperator(
-            task_id="insert_hgnc_gene_lookup",
-            task_display_name="hgnc_gene_lookup Insert Data",
-            sql="./sql/open_data/hgnc_gene_lookup_insert.sql",
+            task_id="insert_cosmic_gene_panel",
+            task_display_name="cosmic_gene_panel Insert Data",
+            sql="./sql/open_data/cosmic_gene_panel_insert.sql",
+            submit_task_options=SubmitTaskOptions(max_query_timeout=3600, poll_interval=30),
+            trigger_rule="none_failed",
+            skip_if="{{ " + hgnc_lookup_skipped() + " }}",
+        )
+    )
+
+    # Joins hgnc_gene_lookup, so it follows its build and is rebuilt when ClinGen or an HGNC source moves.
+    # No pre-contract table: nothing to read when ClinGen is held back.
+    data_tasks.append(
+        RadiantStarRocksOperator(
+            task_id="insert_clingen_dosage_gene",
+            task_display_name="clingen_dosage_gene Insert Data",
+            sql="./sql/open_data/clingen_dosage_gene_insert.sql",
             submit_task_options=SubmitTaskOptions(max_query_timeout=3600, poll_interval=30),
             trigger_rule="none_failed",
             skip_if=(
-                "{{ (not mapping.get('iceberg_hgnc_is_contract'))"
-                " or (not mapping.get('iceberg_hgnc_withdrawn_is_contract'))"
-                " or (not mapping.get('iceberg_hgnc_xref_is_contract'))"
-                f" or (({skip_unchanged('hgnc')}) and ({skip_unchanged('hgnc_withdrawn')})"
-                f" and ({skip_unchanged('hgnc_xref')})) }}}}"
+                "{{ (not mapping.get('iceberg_clingen_dosage_gene_is_contract'))"
+                f" or (({skip_unchanged('clingen_dosage_gene')}) and ({skip_unchanged('hgnc')})"
+                f" and ({skip_unchanged('hgnc_withdrawn')}) and ({skip_unchanged('hgnc_xref')})) }}}}"
+            ),
+        )
+    )
+
+    data_tasks.append(
+        RadiantStarRocksOperator(
+            task_id="insert_clingen_dosage_region",
+            task_display_name="clingen_dosage_region Insert Data",
+            sql="./sql/open_data/clingen_dosage_region_insert.sql",
+            submit_task_options=SubmitTaskOptions(max_query_timeout=3600, poll_interval=30),
+            trigger_rule="none_failed",
+            skip_if=(
+                "{{ (not mapping.get('iceberg_clingen_dosage_region_is_contract'))"
+                f" or ({skip_unchanged('clingen_dosage_region')}) }}}}"
             ),
         )
     )

@@ -61,6 +61,8 @@ def test_cosmic_gene_set_load_and_panel_rebuild(
     with starrocks_session.cursor() as cursor:
         cursor.execute(render("open_data/init/cosmic_gene_set_create_table.sql"))
         cursor.execute(render("open_data/init/cosmic_gene_panel_create_table.sql"))
+        # The panel insert reads it to fill hgnc_id. Empty here: this test is about the census columns.
+        cursor.execute(render("open_data/init/hgnc_gene_lookup_create_table.sql"))
         cursor.execute(f"TRUNCATE TABLE {gene_set}")
 
         # The DAG passes the param list straight through; pymysql renders it as `('s3://...')`.

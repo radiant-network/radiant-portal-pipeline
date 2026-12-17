@@ -11,13 +11,7 @@ SELECT c.id                AS case_id,
        c.tenant_code       AS tenant_code,
        c.submitter_case_id AS submitter_case_id,
        c.primary_condition AS primary_condition,
-       c.project_id        AS project_id,
        c.proband_id        AS proband_id,
-       c.priority_code     AS priority_code,
-       pr.code             AS project_code
+       c.priority_code     AS priority_code
 FROM {{ mapping.clinical_case }} c
--- On the primary key alone. `project.code` is globally unique and a project's tenant_code need not equal the
--- case's, so `AND pr.tenant_code = c.tenant_code` could only turn a match into a NULL. The batch PATCH looks a
--- case up by (project_code, submitter_case_id). NULL when unresolved: the pending queries report it.
-LEFT JOIN {{ mapping.clinical_project }} pr ON pr.id = c.project_id
 WHERE c.status_code NOT IN ({{ mapping.pipeline_ignored_case_statuses }})

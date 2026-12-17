@@ -21,9 +21,9 @@ def body(cases):
     return build_patch_body(cases, collect(cases, listing, OUTDIR))
 
 
-def test_one_task_per_case_addressed_by_project_and_submitter_id(body):
+def test_one_task_per_case_addressed_by_its_submitter_id_alone(body):
     assert [c["submitter_case_id"] for c in body["cases"]] == ["1KGP-HG00096", "1KGP-1463"]
-    assert all(c["project_code"] == "N1" and len(c["tasks"]) == 1 for c in body["cases"])
+    assert all(set(c) == {"submitter_case_id", "tasks"} and len(c["tasks"]) == 1 for c in body["cases"])
 
 
 def test_the_task_binds_every_member_and_names_the_pipeline(body):

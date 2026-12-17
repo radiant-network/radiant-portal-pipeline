@@ -20,7 +20,6 @@ class QcMember(BaseModel):
     submitter_case_id: str
     tenant_code: str
     case_type: str
-    project_code: str | None = None
     role: str
     affected_status: str
     patient_id: int
@@ -55,7 +54,6 @@ class QcCase(BaseModel):
     submitter_case_id: str
     tenant_code: str
     case_type: str
-    project_code: str | None = None
     # Proband first, then father, mother, then the rest.
     members: list[QcMember]
 

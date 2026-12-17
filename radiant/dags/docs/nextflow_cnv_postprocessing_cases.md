@@ -96,7 +96,6 @@ continues. `journal_outcomes` writes `succeeded` or `failed` for each case run; 
 | `missing_aliquot` | a member's sequencing experiment has no aliquot, the id the samplesheet, PED, phenopacket and the Exomiser report names are built from | no, fix the data |
 | `proband_count` | two different patients are marked proband on the case | no, fix the data |
 | `unsupported_strategy` | a strategy outside `{wgs, wxs, wes}`, or members spanning several | no |
-| `no_project_code` | `cases.project_id` did not resolve; the batch PATCH needs it | no |
 | `tenant_excluded` | the tenant is in `excluded_tenants` | no, by configuration |
 
 If every case to run is excluded the run **skips**. A skipped run is not a failed one.

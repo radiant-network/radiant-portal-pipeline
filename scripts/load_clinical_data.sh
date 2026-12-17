@@ -38,9 +38,9 @@ copy_cmd() {
 for entry in \
   "organization(code,name,category_code) organization.csv" \
   "patient(mrn,managing_organization_id,sex_code,date_of_birth) patient.csv" \
-  "project(code,name,description) project.csv" \
+  "study(code,name,description) study.csv" \
   "case_analysis(code,name,type_code,panel_id,description) case_analysis.csv" \
-  "cases(proband_id,project_id,case_analysis_id,status_code,request_id,performer_lab_id,primary_condition,note,created_on,updated_on) cases.csv" \
+  "cases(proband_id,study_id,case_analysis_id,status_code,request_id,performer_lab_id,primary_condition,note,created_on,updated_on) cases.csv" \
   "family_relationship(code,name_en) family_relationship.csv" \
   "family(case_id,family_member_id,relationship_to_proband_code,affected_status_code) family.csv" \
   "obs_categorical(case_id,patient_id,observation_code,coding_system,code_value,onset_code,interpretation_code,note) obs_categorical.csv" \

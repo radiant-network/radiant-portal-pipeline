@@ -1,0 +1,28 @@
+actions:
+  - when: before
+    do: >-
+      Add hgnc_id to the eight reference tables. Run the eight ALTERs of the migration file in the base database,
+      one at a time, each until FINISHED, right before the deploy. The tables are the five gene panels,
+      ensembl_gene, spliceai and clinvar. Between the migration and the deploy, an old insert fails against a new
+      table and a new insert against an old one. New deployments must not run it.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+      - The hgnc_gene_lookup table exists in the base database (radiant-init-starrocks-base-tables).
+    refs:
+      - radiant/dags/sql/radiant/migrations/RAD-581-2_reference_tables_add_hgnc_id.sql
+    check: >-
+      SHOW ALTER TABLE COLUMN gives State = FINISHED for the eight statements, and DESC lists hgnc_id as the last
+      column of each of the eight tables.
+  - when: after
+    do: >-
+      Fill hgnc_id on the reference tables. Trigger radiant-import-open-data with force_import true. It imports
+      every open-data source again, so it takes as long as a full open-data import, SpliceAI included. Without
+      force_import, each table waits for the next publication of its own source or of HGNC. Where the three HGNC
+      sources are held back, hgnc_gene_lookup is empty and the columns stay null.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant-import-open-data
+      - radiant/dags/sql/radiant/migrations/RAD-581-2_reference_tables_add_hgnc_id.sql
+    check: >-
+      The last query of the migration file gives a with_hgnc_id above 0 for each table that has rows.

@@ -95,6 +95,8 @@ with DAG(
         "ensembl_mane_transcript",
         "gene_reference_transcript",
         "hgnc_gene_lookup",
+        "clingen_dosage_gene",
+        "clingen_dosage_region",
         "cytoband",
         "orphanet_gene_panel",
         "ddd_gene_panel",

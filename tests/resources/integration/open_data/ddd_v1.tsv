@@ -1,105 +1,105 @@
-symbol	disease_name
-TP53	Li-Fraumeni syndrome
-BRCA1	Hereditary breast and ovarian cancer
-BRCA2	Hereditary breast and ovarian cancer
-CFTR	Cystic fibrosis
-FBN1	Marfan syndrome
-NF1	Neurofibromatosis type 1
-NF2	Neurofibromatosis type 2
-COL1A1	Osteogenesis imperfecta
-COL1A2	Osteogenesis imperfecta
-DMD	Duchenne muscular dystrophy
-SMN1	Spinal muscular atrophy
-HTT	Huntington disease
-PAH	Phenylketonuria
-HBB	Sickle cell anemia
-HBA1	Alpha-thalassemia
-HBA2	Alpha-thalassemia
-G6PD	G6PD deficiency
-GAA	Pompe disease
-GBA	Gaucher disease
-IDUA	Hurler syndrome
-MECP2	Rett syndrome
-TSC1	Tuberous sclerosis
-TSC2	Tuberous sclerosis
-MLH1	Lynch syndrome
-MSH2	Lynch syndrome
-MSH6	Lynch syndrome
-PMS2	Lynch syndrome
-APC	Familial adenomatous polyposis
-RET	Multiple endocrine neoplasia type 2
-MEN1	Multiple endocrine neoplasia type 1
-VHL	Von Hippel-Lindau disease
-RB1	Retinoblastoma
-PTEN	Cowden syndrome
-CDH1	Hereditary diffuse gastric cancer
-ATM	Ataxia-telangiectasia
-CHEK2	Li-Fraumeni-like syndrome
-SMARCB1	Rhabdoid tumor predisposition syndrome
-WT1	Wilms tumor
-SDHB	Paraganglioma syndrome
-SDHD	Paraganglioma syndrome
-KIT	Piebaldism
-PDGFRA	Gastrointestinal stromal tumor
-JAK2	Polycythemia vera
-FLT3	Acute myeloid leukemia
-IDH1	Acute myeloid leukemia
-IDH2	Acute myeloid leukemia
-GATA2	Emberger syndrome
-RUNX1	Familial platelet disorder with propensity to myeloid malignancy
-NPM1	Acute myeloid leukemia
-TET2	Clonal hematopoiesis
-ASXL1	Bohring-Opitz syndrome
-EZH2	Weaver syndrome
-DNMT3A	Tatton-Brown-Rahman syndrome
-SF3B1	Myelodysplastic syndrome
-SRSF2	Myelodysplastic syndrome
-U2AF1	Myelodysplastic syndrome
-TP63	Ectrodactyly-ectodermal dysplasia-clefting syndrome
-FGFR1	Pfeiffer syndrome
-FGFR2	Apert syndrome
-FGFR3	Achondroplasia
-ERBB2	Charcot-Marie-Tooth disease type 2N
-ERBB3	Charcot-Marie-Tooth disease type 2D
-ERBB4	Schizophrenia susceptibility
-CDK4	Melanoma susceptibility
-CDK6	Acute lymphoblastic leukemia
-MDM2	Li-Fraumeni syndrome
-CCND1	Mantle cell lymphoma
-CCND2	Megalencephaly-polymicrogyria-polydactyly-hydrocephalus syndrome
-CCND3	Acute lymphoblastic leukemia
-EWSR1	Ewing sarcoma
-FUS	Amyotrophic lateral sclerosis
-SMARCA4	Coffin-Siris syndrome
-ARID1A	Coffin-Siris syndrome
-ARID1B	Coffin-Siris syndrome
-CREBBP	Rubinstein-Taybi syndrome
-EP300	Rubinstein-Taybi syndrome
-NOTCH1	Aortic valve disease
-NOTCH2	Alagille syndrome
-FBXW7	Cholangiocarcinoma
-CTNNB1	Hepatoblastoma
-AXIN1	Hepatocellular carcinoma
-AXIN2	Oligodontia-colorectal cancer syndrome
-GNAS	Pseudohypoparathyroidism
-HRAS	Costello syndrome
-MAP2K1	Cardiofaciocutaneous syndrome
-MAP2K2	Cardiofaciocutaneous syndrome
-ROS1	Non-small cell lung cancer
-NTRK1	Congenital insensitivity to pain with anhidrosis
-NTRK2	Obesity
-NTRK3	Congenital hypomyelinating neuropathy
-FGFR4	Rhabdomyosarcoma
-POLE	Polymerase proofreading-associated polyposis
-POLD1	Polymerase proofreading-associated polyposis
-MUTYH	MUTYH-associated polyposis
-STK11	Peutz-Jeghers syndrome
-SUFU	Medulloblastoma
-PTCH1	Gorlin syndrome
-GLI1	Pallister-Hall syndrome
-SMO	Basal cell nevus syndrome
-BCL2	Follicular lymphoma
-BCL6	Diffuse large B-cell lymphoma
-MYC	Burkitt lymphoma
-MYCN	Neuroblastoma
-TERT	Dyskeratosis congenita
+symbol	disease_name	hgnc_id
+TP53	Li-Fraumeni syndrome	7730000
+BRCA1	Hereditary breast and ovarian cancer	7730001
+BRCA2	Hereditary breast and ovarian cancer	7730002
+CFTR	Cystic fibrosis	7730003
+FBN1	Marfan syndrome	7730004
+NF1	Neurofibromatosis type 1	7730005
+NF2	Neurofibromatosis type 2	7730006
+COL1A1	Osteogenesis imperfecta	7730007
+COL1A2	Osteogenesis imperfecta	7730008
+DMD	Duchenne muscular dystrophy	7730009
+SMN1	Spinal muscular atrophy	7730010
+HTT	Huntington disease	7730011
+PAH	Phenylketonuria	7730012
+HBB	Sickle cell anemia	7730013
+HBA1	Alpha-thalassemia	7730014
+HBA2	Alpha-thalassemia	7730015
+G6PD	G6PD deficiency	7730016
+GAA	Pompe disease	7730017
+GBA	Gaucher disease	7730018
+IDUA	Hurler syndrome	7730019
+MECP2	Rett syndrome	7730020
+TSC1	Tuberous sclerosis	7730021
+TSC2	Tuberous sclerosis	7730022
+MLH1	Lynch syndrome	7730023
+MSH2	Lynch syndrome	7730024
+MSH6	Lynch syndrome	7730025
+PMS2	Lynch syndrome	7730026
+APC	Familial adenomatous polyposis	7730027
+RET	Multiple endocrine neoplasia type 2	7730028
+MEN1	Multiple endocrine neoplasia type 1	7730029
+VHL	Von Hippel-Lindau disease	7730030
+RB1	Retinoblastoma	7730031
+PTEN	Cowden syndrome	7730032
+CDH1	Hereditary diffuse gastric cancer	7730033
+ATM	Ataxia-telangiectasia	7730034
+CHEK2	Li-Fraumeni-like syndrome	7730035
+SMARCB1	Rhabdoid tumor predisposition syndrome	7730036
+WT1	Wilms tumor	7730037
+SDHB	Paraganglioma syndrome	7730038
+SDHD	Paraganglioma syndrome	7730039
+KIT	Piebaldism	7730040
+PDGFRA	Gastrointestinal stromal tumor	7730041
+JAK2	Polycythemia vera	7730042
+FLT3	Acute myeloid leukemia	7730043
+IDH1	Acute myeloid leukemia	7730044
+IDH2	Acute myeloid leukemia	7730045
+GATA2	Emberger syndrome	7730046
+RUNX1	Familial platelet disorder with propensity to myeloid malignancy	7730047
+NPM1	Acute myeloid leukemia	7730048
+TET2	Clonal hematopoiesis	7730049
+ASXL1	Bohring-Opitz syndrome	7730050
+EZH2	Weaver syndrome	7730051
+DNMT3A	Tatton-Brown-Rahman syndrome	7730052
+SF3B1	Myelodysplastic syndrome	7730053
+SRSF2	Myelodysplastic syndrome	7730054
+U2AF1	Myelodysplastic syndrome	7730055
+TP63	Ectrodactyly-ectodermal dysplasia-clefting syndrome	7730056
+FGFR1	Pfeiffer syndrome	7730057
+FGFR2	Apert syndrome	7730058
+FGFR3	Achondroplasia	7730059
+ERBB2	Charcot-Marie-Tooth disease type 2N	7730060
+ERBB3	Charcot-Marie-Tooth disease type 2D	7730061
+ERBB4	Schizophrenia susceptibility	7730062
+CDK4	Melanoma susceptibility	7730063
+CDK6	Acute lymphoblastic leukemia	7730064
+MDM2	Li-Fraumeni syndrome	7730065
+CCND1	Mantle cell lymphoma	7730066
+CCND2	Megalencephaly-polymicrogyria-polydactyly-hydrocephalus syndrome	7730067
+CCND3	Acute lymphoblastic leukemia	7730068
+EWSR1	Ewing sarcoma	7730069
+FUS	Amyotrophic lateral sclerosis	7730070
+SMARCA4	Coffin-Siris syndrome	7730071
+ARID1A	Coffin-Siris syndrome	7730072
+ARID1B	Coffin-Siris syndrome	7730073
+CREBBP	Rubinstein-Taybi syndrome	7730074
+EP300	Rubinstein-Taybi syndrome	7730075
+NOTCH1	Aortic valve disease	7730076
+NOTCH2	Alagille syndrome	7730077
+FBXW7	Cholangiocarcinoma	7730078
+CTNNB1	Hepatoblastoma	7730079
+AXIN1	Hepatocellular carcinoma	7730080
+AXIN2	Oligodontia-colorectal cancer syndrome	7730081
+GNAS	Pseudohypoparathyroidism	7730082
+HRAS	Costello syndrome	7730083
+MAP2K1	Cardiofaciocutaneous syndrome	7730084
+MAP2K2	Cardiofaciocutaneous syndrome	7730085
+ROS1	Non-small cell lung cancer	7730086
+NTRK1	Congenital insensitivity to pain with anhidrosis	7730087
+NTRK2	Obesity	7730088
+NTRK3	Congenital hypomyelinating neuropathy	7730089
+FGFR4	Rhabdomyosarcoma	7730090
+POLE	Polymerase proofreading-associated polyposis	7730091
+POLD1	Polymerase proofreading-associated polyposis	7730092
+MUTYH	MUTYH-associated polyposis	7730093
+STK11	Peutz-Jeghers syndrome	7730094
+SUFU	Medulloblastoma	7730095
+PTCH1	Gorlin syndrome	7730096
+GLI1	Pallister-Hall syndrome	7730097
+SMO	Basal cell nevus syndrome	7730098
+BCL2	Follicular lymphoma	7730099
+BCL6	Diffuse large B-cell lymphoma	7730100
+MYC	Burkitt lymphoma	7730101
+MYCN	Neuroblastoma	7730102
+TERT	Dyskeratosis congenita	7730103

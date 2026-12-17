@@ -50,13 +50,12 @@ registration_case AS (
     SELECT pc.case_id           AS case_id,
            pc.submitter_case_id AS submitter_case_id,
            pc.tenant_code       AS tenant_code,
-           pc.project_code      AS project_code,
            te.task_id           AS task_id
     FROM work_unit_experiment te
     JOIN {{ mapping.clinical_case_has_sequencing_experiment }} chse ON chse.sequencing_experiment_id = te.seq_id
     JOIN {{ mapping.starrocks_pipeline_case }} pc              ON pc.case_id = chse.case_id
                                                               AND pc.case_type = 'somatic'
-    GROUP BY pc.case_id, pc.submitter_case_id, pc.tenant_code, pc.project_code, te.task_id, te.task_experiments
+    GROUP BY pc.case_id, pc.submitter_case_id, pc.tenant_code, te.task_id, te.task_experiments
     HAVING COUNT(DISTINCT te.seq_id) = te.task_experiments
 ),
 vcf_to_annotate AS (
@@ -97,7 +96,6 @@ work_to_do AS (
     SELECT ct.case_id           AS case_id,
            ct.submitter_case_id AS submitter_case_id,
            ct.tenant_code       AS tenant_code,
-           ct.project_code      AS project_code,
            ct.task_id           AS task_id
     FROM registration_case ct
     LEFT JOIN vcf_to_annotate v   ON v.task_id = ct.task_id
@@ -117,7 +115,6 @@ work_to_do AS (
 SELECT pt.case_id                     AS case_id,
        pt.submitter_case_id           AS submitter_case_id,
        pt.tenant_code                 AS tenant_code,
-       pt.project_code                AS project_code,
        te.task_id                     AS calling_task_id,
        te.task_type                   AS calling_task_type,
        se.id                          AS seq_id,

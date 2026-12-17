@@ -83,8 +83,8 @@ RADIANT_OPEN_DATA_USE_LEGACY_TABLES is read straight off the legacy Radiant cata
 and no snapshot, and cannot open a gate while it is held — so the gate gets narrower as an
 environment holds more back, never wrong. Cytoband cannot be watched at all: it is a broker load
 with no Iceberg source anywhere. **clinvar_rcv**, **mane**, **hgnc**,
-**hgnc_withdrawn** and **hgnc_xref** have a contract but no re-annotation statement reads them, so they
-are deliberately absent.
+**hgnc_withdrawn**, **hgnc_xref**, **clingen_dosage_gene** and **clingen_dosage_region** have a contract
+but no re-annotation statement reads them, so they are deliberately absent.
 
 ### The signal is the Iceberg snapshot, not dataset_version
 
@@ -136,7 +136,13 @@ either is held back, since neither has a pre-contract table to fall back to. **e
 either: skipped when held back. **ensembl_mane_transcript** holds the MANE rows of **ensembl_transcript**:
 rebuilt when that source or **ensembl_cds** moves (same Ensembl release), skipped when it is held back. **hgnc_gene_lookup** is
 the same kind of insert over three sources, **hgnc**, **hgnc_withdrawn** and **hgnc_xref**: rebuilt when any
-moves, skipped when any is held back. The override of all of them is
+moves, skipped when any is held back. It is the first insert of the chain, because eight tables read it
+for their `hgnc_id`: the gene panels, **ensembl_gene**, **clinvar** and **spliceai**. Each of them is
+rebuilt when its own source moves or when the lookup is rebuilt, so a new HGNC release reloads
+SpliceAI too. **cosmic_gene_panel** has no source here: its insert runs again after them, on the
+lookup alone. **clingen_dosage_gene** joins that lookup too: it runs after it, is rebuilt when its own
+source or any HGNC source moves, and is skipped when it is held back. **clingen_dosage_region** is
+skipped when held back too. Neither ClinGen list has a pre-contract table. The override of all of them is
 **force_import** — set it after editing an insert statement, and after truncating or recreating a
 StarRocks open-data table, neither of which a snapshot comparison can see.
 

@@ -288,6 +288,8 @@ def test_process_task_writes_cds_position(
         (2000, "ENST0001"): (621, 623),
         (2000, "ENST0003"): (None, 125),
     }, "Unexpected (cds_start, cds_end) in the consequences table"
+    # The writer drops a field the table schema does not know: this proves `gene_id` is in it.
+    assert {r["gene_id"] for r in rows if r["task_id"] == 71} == {"ENSG0001"}
 
 
 def test_process_task_writes_comphet_pairs(
