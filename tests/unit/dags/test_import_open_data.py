@@ -29,8 +29,8 @@ def test_dag_has_correct_number_of_tasks(dag_bag):
     # start + the metadata-refresh pair + the snapshot gate + the ledger write's 3 + the RCV
     # group's 4 + cytoband's load + the COSMIC gene-set group's 2 + the COSMIC mutation-set
     # group's 3 + cytoband's own short-circuit gate + the IGV tracks group's 2 + the reference
-    # transcript build + the HGNC gene lookup build
-    assert len(dag.tasks) == 22 + len(gene_group_ids) + len(variant_group_ids) * 2
+    # transcript build + the HGNC gene lookup build + the two ClinGen dosage inserts
+    assert len(dag.tasks) == 24 + len(gene_group_ids) + len(variant_group_ids) * 2
 
 
 def test_metadata_cache_is_refreshed_before_any_source_is_read(dag_bag):
@@ -56,7 +56,7 @@ def test_file_driven_loads_are_gated_on_their_params(dag_bag):
     # Separate branches: cytoband is not downstream of the RCV chain any more.
     assert "load_cytoband" not in dag.get_task(f"{_RCV}.insert_summary").downstream_task_ids
     # Every file-driven branch hangs off the end of the source chain, independently of the others.
-    last_source = dag.get_task("insert_hgnc_gene_lookup")
+    last_source = dag.get_task("insert_clingen_dosage_region")
     for head in (
         f"{_RCV}.insert_raw_from_open_data",
         "has_cytoband_filepath",
@@ -276,12 +276,84 @@ def test_the_hgnc_sources_are_recorded_in_the_ledger():
     assert not {row["source_name"] for row in held_back} & set(_HGNC_SOURCES)
 
 
+_CLINGEN_GENE_KEY = "iceberg_clingen_dosage_gene"
+_CLINGEN_REGION_KEY = "iceberg_clingen_dosage_region"
+
+
+def test_the_clingen_inserts_are_serial_links_after_the_hgnc_lookup(dag_bag):
+    """The gene insert joins hgnc_gene_lookup, so it must run after the lookup is rebuilt."""
+    from radiant.dags.import_open_data import gene_group_ids
+
+    dag = dag_bag.get_dag(f"{NAMESPACE}-import-open-data")
+    assert not {"clingen_dosage_gene", "clingen_dosage_region"} & set(gene_group_ids)
+    assert dag.get_task("insert_clingen_dosage_gene").upstream_task_ids == {"insert_hgnc_gene_lookup"}
+    assert dag.get_task("insert_clingen_dosage_region").upstream_task_ids == {"insert_clingen_dosage_gene"}
+
+
+@pytest.mark.parametrize("source", ["clingen_dosage_gene", "clingen_dosage_region"])
+def test_a_clingen_insert_is_skipped_when_its_source_is_held_back(dag_bag, source):
+    """No pre-contract table: held back, the insert has nothing to read, even when forced."""
+    task = dag_bag.get_dag(f"{NAMESPACE}-import-open-data").get_task(f"insert_{source}")
+    all_moved = dict.fromkeys((_CLINGEN_GENE_KEY, _CLINGEN_REGION_KEY, *_HGNC_KEYS), True)
+
+    assert _render_skip_if(task.skip_if, held_back=source, gates=all_moved) is True
+    assert _render_skip_if(task.skip_if, held_back="*", gates=all_moved, force_import=True) is True
+
+
+@pytest.mark.parametrize(
+    ("moved", "force_import", "skipped"),
+    [
+        ((), False, True),
+        ((_CLINGEN_GENE_KEY,), False, False),
+        (("iceberg_hgnc",), False, False),
+        (("iceberg_hgnc_withdrawn",), False, False),
+        (("iceberg_hgnc_xref",), False, False),
+        # The region list is not read by the gene insert.
+        ((_CLINGEN_REGION_KEY,), False, True),
+        ((), True, False),
+    ],
+)
+def test_the_clingen_gene_insert_is_rebuilt_when_clingen_or_hgnc_moves(dag_bag, moved, force_import, skipped):
+    task = dag_bag.get_dag(f"{NAMESPACE}-import-open-data").get_task("insert_clingen_dosage_gene")
+    gates = {key: key in moved for key in (_CLINGEN_GENE_KEY, _CLINGEN_REGION_KEY, *_HGNC_KEYS)}
+    assert _render_skip_if(task.skip_if, gates=gates, force_import=force_import) is skipped
+
+
+@pytest.mark.parametrize(
+    ("moved", "force_import", "skipped"),
+    [
+        ((), False, True),
+        ((_CLINGEN_REGION_KEY,), False, False),
+        ((_CLINGEN_GENE_KEY, *_HGNC_KEYS), False, True),
+        ((), True, False),
+    ],
+)
+def test_the_clingen_region_insert_is_rebuilt_only_when_its_source_moves(dag_bag, moved, force_import, skipped):
+    task = dag_bag.get_dag(f"{NAMESPACE}-import-open-data").get_task("insert_clingen_dosage_region")
+    gates = {key: key in moved for key in (_CLINGEN_GENE_KEY, _CLINGEN_REGION_KEY, *_HGNC_KEYS)}
+    assert _render_skip_if(task.skip_if, gates=gates, force_import=force_import) is skipped
+
+
+def test_the_clingen_sources_are_recorded_in_the_ledger_but_not_watched_by_the_reannotation():
+    """Nothing denormalises ClinGen: the reannotation gates must not open on its daily versions."""
+    from radiant.tasks.data.open_data import REANNOTATION_SOURCES, build_open_data_release_rows
+
+    conf = {"RADIANT_OPEN_DATA_USE_LEGACY_TABLES": ""}
+    refs = {key: {"snapshot": 7, "dataset_version": "2026-12-15"} for key in (_CLINGEN_GENE_KEY, _CLINGEN_REGION_KEY)}
+    rows = {row["source_name"]: row for row in build_open_data_release_rows(conf, refs=refs)}
+
+    assert rows["clingen_dosage_gene"]["table_name"] == "clingen_dosage_gene_v1"
+    assert rows["clingen_dosage_region"]["table_name"] == "clingen_dosage_region_v1"
+    assert rows["clingen_dosage_gene"]["imported_snapshot_id"] == "7"
+    assert not {_CLINGEN_GENE_KEY, _CLINGEN_REGION_KEY} & set().union(*REANNOTATION_SOURCES.values())
+
+
 def test_the_rcv_group_is_one_serial_chain(dag_bag):
     dag = dag_bag.get_dag(f"{NAMESPACE}-import-open-data")
     chain = ["insert_raw_from_open_data", "has_raw_filepaths", "load_raw_from_files", "insert_summary"]
 
     # The group's root hangs off the tail of the source chain, then it is one line to the summary.
-    assert dag.get_task(f"{_RCV}.{chain[0]}").upstream_task_ids == {"insert_hgnc_gene_lookup"}
+    assert dag.get_task(f"{_RCV}.{chain[0]}").upstream_task_ids == {"insert_clingen_dosage_region"}
     for upstream, downstream in zip(chain, chain[1:], strict=False):
         assert dag.get_task(f"{_RCV}.{upstream}").downstream_task_ids == {f"{_RCV}.{downstream}"}
 
