@@ -37,6 +37,7 @@ actions:
       - radiant-import-open-data
       - radiant/dags/sql/open_data/ucsc_simple_repeat_insert.sql
     check: >-
-      SELECT count(DISTINCT chromosome, `start`, `end`, period) FROM ucsc_simple_repeat in the base database returns
-      the contract's row count on chr1-22, X, Y and M (965,511 for version 2022-10-19), and the data_qa tests of the
-      table pass (radiant-data-integrity-starrocks).
+      An anti-join both ways between the rows of the contract table <odl_catalog>.<odl_database>.ucsc_simple_repeat_v1
+      on chr1-22, X, Y and M and SELECT DISTINCT chromosome, `start`, `end`, period, copy_number FROM
+      ucsc_simple_repeat in the base database returns 0 rows each way (965,510 distinct repeats for version
+      2022-10-19), and the data_qa tests of the table pass (radiant-data-integrity-starrocks).

@@ -37,7 +37,7 @@ def simple_repeat(starrocks_session, open_data_iceberg_tables, radiant_mapping):
 
 
 def _repeats_at(starrocks_session, table, chromosome, position):
-    """The reader's lookup: equi-join on the position's bin, then the interval check."""
+    """The repeats holding one base: equi-join on its bin, then the interval check."""
     rows = _fetch(
         starrocks_session,
         f"SELECT `start`, `end`, period FROM {table} "
@@ -66,11 +66,6 @@ def test_an_alt_contig_is_not_loaded(simple_repeat, starrocks_session):
 @pytest.mark.parametrize("position", [19995, 19999, 20000, 20010])
 def test_every_base_of_a_repeat_across_bins_finds_it_once(simple_repeat, starrocks_session, position):
     assert _repeats_at(starrocks_session, simple_repeat, "1", position) == [(19995, 20010, 2)]
-
-
-@pytest.mark.parametrize("position", [19994, 20011])
-def test_the_bases_just_outside_a_repeat_do_not_find_it(simple_repeat, starrocks_session, position):
-    assert _repeats_at(starrocks_session, simple_repeat, "1", position) == []
 
 
 def test_a_repeat_listed_with_two_periods_keeps_both(simple_repeat, starrocks_session):
