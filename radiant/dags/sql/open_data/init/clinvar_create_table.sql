@@ -30,7 +30,8 @@ CREATE TABLE IF NOT EXISTS {{ mapping.starrocks_clinvar }} (
   `conditions` array<varchar(1048576)> NULL COMMENT "",
   `inheritance` array<varchar(1048576)> NULL COMMENT "",
   `locus` varchar(1048576) NULL COMMENT "",
-  `locus_hash` varchar(1048576) NULL COMMENT ""
+  `locus_hash` varchar(1048576) NULL COMMENT "",
+  `hgnc_id` array<varchar(32)> NULL COMMENT "HGNC ids of the genes of geneinfo, from their NCBI gene ids through hgnc_gene_lookup. Sorted, not aligned with geneinfo."
 )
 ENGINE=OLAP
 DUPLICATE KEY(`locus_id`, `chromosome`)
