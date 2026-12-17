@@ -26,7 +26,6 @@ def member_row(case_id=1072, submitter_case_id="1KGP-1463", role="proband", aliq
         "case_id": case_id,
         "submitter_case_id": submitter_case_id,
         "tenant_code": "radiant",
-        "project_code": "N1",
         "role": role,
         "affected_status": "affected",
         "patient_id": 100,

@@ -25,7 +25,6 @@ candidate AS (
 SELECT pc.case_id                      AS case_id,
        pc.submitter_case_id            AS submitter_case_id,
        pc.tenant_code                  AS tenant_code,
-       pc.project_code                 AS project_code,
        cm.role                         AS role,
        cm.affected_status              AS affected_status,
        cm.patient_id                   AS patient_id,

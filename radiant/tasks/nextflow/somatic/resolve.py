@@ -7,7 +7,7 @@ exclusion:
 
 - a reason about the task (its experiments, its VCF, its aliquots) excludes the task from every
   case it belongs to: the pipeline runs once per task;
-- a reason about one case of it (no project code, tenant excluded) drops that case only. The task
+- a reason about one case of it (tenant excluded) drops that case only. The task
   still runs for its other cases, if it has any left.
 
 The pipeline DAG decides on `somatic_snv_facts_select.sql` with `decide_tasks`: one journal item per (case,
@@ -132,10 +132,7 @@ def decide_tasks(fact_rows: list[dict], excluded_tenants: list[str]) -> list[Ent
         for case_id in case_ids:
             # From the facts, not the rows' reasons: a task reason comes first there, and would hide a skip.
             first = rows_by_case[case_id][0]
-            case_reasons = [
-                *([Reason(code=ReasonCode.NO_PROJECT_CODE)] if first.project_code is None else []),
-                *([Reason(code=ReasonCode.TENANT_EXCLUDED)] if first.tenant_code in excluded_tenants else []),
-            ]
+            case_reasons = [Reason(code=ReasonCode.TENANT_EXCLUDED)] if first.tenant_code in excluded_tenants else []
             reasons = tuple(dict.fromkeys([*task_reasons, *case_reasons]))
             # An item runs until it is annotated: every run of it is its first, or a retry after a failure.
             decision = decision_of(reasons) if reasons else Decision.RUN
@@ -200,8 +197,6 @@ def _query_reason(row: CallingTaskRow, excluded_tenants: list[str]) -> str | Non
         return "no_ssnv"
     if row.ssnv_matches > 1:
         return "ambiguous_ssnv"
-    if row.project_code is None:
-        return "no_project_code"
     if row.tenant_code in excluded_tenants:
         return "tenant_excluded"
     return None
@@ -247,7 +242,6 @@ def _resolve(
                 case_id=case_id,
                 submitter_case_id=first.submitter_case_id,
                 tenant_code=first.tenant_code,
-                project_code=first.project_code,
             )
         )
     if not cases:

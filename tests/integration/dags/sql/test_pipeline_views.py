@@ -126,7 +126,6 @@ def test_pipeline_case_leaves_out_a_revoked_case(postgres_clinical_seeds, starro
     (trio,) = _view(starrocks_session, radiant_mapping, "pipeline_case", TRIO_CASE_ID)
     assert trio["case_type"] == "germline"
     assert trio["proband_id"] == 44
-    assert trio["project_code"] is not None
 
 
 def test_the_other_views_follow_pipeline_case(postgres_clinical_seeds, starrocks_session, radiant_mapping):
