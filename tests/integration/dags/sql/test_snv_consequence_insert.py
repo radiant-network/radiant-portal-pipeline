@@ -106,6 +106,7 @@ def _consequence_row(
     dna_change=None,
     cds_start=None,
     cds_end=None,
+    gene_id=None,
 ):
     """One Iceberg consequence row, with every non-nullable field of the merged schema filled."""
     return {
@@ -141,6 +142,7 @@ def _consequence_row(
         "impact_score": impact_score,
         "cds_start": cds_start,
         "cds_end": cds_end,
+        "gene_id": gene_id,
     }
 
 
@@ -162,6 +164,7 @@ _CONSEQUENCE_ROWS = [
         dna_change="c.227A>T",
         cds_start=227,
         cds_end=227,
+        gene_id="ENSG0001",
     ),
     # 2. Its RefSeq twin. Must end up with row 1's scores, from both source tables.
     _consequence_row(
@@ -172,6 +175,7 @@ _CONSEQUENCE_ROWS = [
         mane_select="ENST0001.2",
         mane_pair="ENST0001",
         is_mane=True,
+        gene_id="7157",
     ),
     # 3. Non-MANE RefSeq. `MANE_SELECT` is empty for these, so there is no pair and nothing to borrow.
     _consequence_row(
@@ -244,6 +248,7 @@ _CONSEQUENCE_ROWS = [
         mane_select="",
         mane_pair="",
         is_mane=False,
+        gene_id="",
     ),
 ]
 
@@ -519,6 +524,31 @@ def test_cds_position_is_loaded_and_survives_the_reannotation(seeded_consequence
 
     assert _cds_positions(loaded) == _EXPECTED_CDS_POSITIONS
     assert loaded["ENST0001"]["dna_change"] == "c.227A>T"
+
+    _run(starrocks_session, radiant_mapping, "radiant/snv_consequence_reannotate.sql")
+    reannotated = _fetch_by_transcript(starrocks_session, radiant_mapping["starrocks_snv_consequence"])
+
+    assert reannotated == loaded
+
+
+def test_gene_id_is_loaded_and_survives_the_reannotation(seeded_consequences, starrocks_session, radiant_mapping):
+    """The last column of two positional INSERTs: `cds_end`, just before it, is seeded on other rows, so a shift shows.
+
+    An empty VEP gene (intergenic) is stored NULL, as a row written before the column existed.
+    """
+    _run(starrocks_session, radiant_mapping, "radiant/snv_consequence_insert.sql", {"task_ids": [_TASK_ID]})
+    loaded = _fetch_by_transcript(starrocks_session, radiant_mapping["starrocks_snv_consequence"])
+
+    assert {transcript_id: row["gene_id"] for transcript_id, row in loaded.items()} == {
+        "ENST0001": "ENSG0001",
+        "NM_0001": "7157",
+        "NM_9999": None,
+        "NM_8888": None,
+        "ENST0002": None,
+        "NM_0002": None,
+        "NM_0003": None,
+        "": None,
+    }
 
     _run(starrocks_session, radiant_mapping, "radiant/snv_consequence_reannotate.sql")
     reannotated = _fetch_by_transcript(starrocks_session, radiant_mapping["starrocks_snv_consequence"])

@@ -55,7 +55,8 @@ SELECT
     c.aa_change,
     c.dna_change,
     c.cds_start,
-    c.cds_end
+    c.cds_end,
+    c.gene_id
 FROM (
     SELECT
         con.*,

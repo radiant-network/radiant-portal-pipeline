@@ -58,6 +58,7 @@ def test_one_sample():
         "dna_change": "c.227A>T",
         "end": 1000,
         "exon": {"rank": "2-3", "total": "8"},
+        "gene_id": "ENSG00000012048",
         "hgvsc": "c.227A>T",
         "hgvsg": "g.12345G>A",
         "hgvsp": "p.Lys76Asn",
@@ -101,6 +102,8 @@ def test_one_sample_second_consequence_is_refseq():
     assert consequences[0]["transcript_version"] == "5"
     # On a RefSeq row the MANE cross-reference points at the Ensembl twin.
     assert consequences[0]["mane_select"] == "ENST00000269305.9"
+    # The gene id of a RefSeq block is the NCBI one.
+    assert consequences[0]["gene_id"] == "7157"
 
 
 def test_source_absent_from_header_resolves_from_identifiers():
@@ -146,6 +149,7 @@ def test_a_non_merged_file_extracts_exactly_as_before():
         "dna_change": None,
         "end": 1000,
         "exon": None,
+        "gene_id": "ENSG00000186092",
         "hgvsc": "",
         "hgvsg": "chr1:g.64976C>T",
         "hgvsp": "",
@@ -209,6 +213,38 @@ def test_source_falls_back_to_feature_then_gene_identifiers():
         "RefSeq",
         None,
     ]
+
+
+def test_gene_id_is_stored_as_vep_gives_it():
+    # ENSG on Ensembl blocks, the NCBI id on RefSeq ones, empty where VEP names no gene
+    # (regulatory feature, intergenic).
+    v = variant("test_consequence_source_fallback.vcf")
+    with vcf("test_consequence_source_fallback.vcf") as vcf_file:
+        csq_header = parse_csq_header(vcf_file)
+
+    _, consequences = process_consequence(v, csq_header, common)
+
+    assert [c["gene_id"] for c in consequences] == [
+        "ENSG00000012048",
+        "ENSG00000012048",
+        "",
+        "7157",
+        "7157",
+        "7157",
+        "ENSG00000141510",
+        "7157",
+        "",
+    ]
+
+
+def test_gene_id_is_null_when_the_column_is_absent_from_the_header():
+    v = variant("test_consequence_one_sample.vcf")
+    with vcf("test_consequence_one_sample.vcf") as vcf_file:
+        csq_header = {k: i for k, i in parse_csq_header(vcf_file).items() if k != "gene"}
+
+    _, consequences = process_consequence(v, csq_header, common)
+
+    assert [c["gene_id"] for c in consequences] == [None]
 
 
 def test_intergenic_row_is_kept_with_no_source():

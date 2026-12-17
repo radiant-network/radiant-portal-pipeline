@@ -23,6 +23,8 @@ sources:
                 # is re-imported, so the test starts guarding the columns.
                 - cds_start
                 - cds_end
+                # NULL on every row loaded before the column existed, and on RefSeq rows after the backfill.
+                - gene_id
 
           # --- Should Not Contain Same Value ---------------------------------
           - should_not_contain_same_value:
@@ -135,3 +137,5 @@ sources:
             description: "INT"
           - name: cds_end
             description: "INT"
+          - name: gene_id
+            description: "VARCHAR(50). Gene id given by VEP: ENSG on Ensembl rows, NCBI gene id on RefSeq rows."
