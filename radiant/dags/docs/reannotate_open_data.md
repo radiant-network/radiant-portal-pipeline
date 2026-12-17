@@ -80,8 +80,8 @@ RADIANT_OPEN_DATA_USE_LEGACY_TABLES is read straight off the legacy Radiant cata
 and no snapshot, and cannot open a gate while it is held — so the gate gets narrower as an
 environment holds more back, never wrong. Cytoband cannot be watched at all: it is a broker load
 with no Iceberg source anywhere. **clinvar_rcv**, **ensembl_transcript**, **mane**, **hgnc**,
-**hgnc_withdrawn** and **hgnc_xref** have a contract but no re-annotation statement reads them, so they
-are deliberately absent.
+**hgnc_withdrawn**, **hgnc_xref** and **ucsc_simple_repeat** have a contract but no re-annotation statement
+reads them, so they are deliberately absent.
 
 ### The signal is the Iceberg snapshot, not dataset_version
 
@@ -131,7 +131,8 @@ published is not re-read into StarRocks either. **gene_reference_transcript** is
 sources, **ensembl_transcript** and **mane**: it is rebuilt when either moves, and skipped when
 either is held back, since neither has a pre-contract table to fall back to. **hgnc_gene_lookup** is
 the same kind of insert over three sources, **hgnc**, **hgnc_withdrawn** and **hgnc_xref**: rebuilt when any
-moves, skipped when any is held back. The override of both is
+moves, skipped when any is held back. **ucsc_simple_repeat** is rebuilt when it moves and skipped when it is
+held back: it has no pre-contract table. The override of all of them is
 **force_import** — set it after editing an insert statement, and after truncating or recreating a
 StarRocks open-data table, neither of which a snapshot comparison can see.
 

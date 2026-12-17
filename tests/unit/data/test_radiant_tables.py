@@ -176,6 +176,7 @@ def test_named_sources_are_held_back_and_the_rest_still_come_from_opendatalake()
         "iceberg_hpo_gene_set",
         "iceberg_hpo_term",
         "iceberg_mane",
+        "iceberg_ucsc_simple_repeat",
     }
 
 
@@ -203,8 +204,8 @@ def test_held_back_sources_read_their_pre_contract_table():
 def test_only_sources_whose_reader_skips_when_held_back_have_no_pre_contract_name():
     """A contract table with no pre-contract name resolves to no relation at all when held back --
     right for `clinvar_rcv` (broker-loaded, never in the Radiant catalog) and for the two sources of
-    `gene_reference_transcript` and the three HGNC sources of `hgnc_gene_lookup` (each build skips when one
-    is held back), a silent hole for any other source, whose statement would then render against an empty
+    `gene_reference_transcript`, the three HGNC sources of `hgnc_gene_lookup` and simpleRepeat (each build
+    skips when one is held back), a silent hole for any other source, whose statement would then render against an empty
     string."""
     missing = set(ICEBERG_OPEN_DATA_CONTRACT_MAPPING) - set(ICEBERG_OPEN_DATA_PRE_CONTRACT_MAPPING)
     assert missing == {
@@ -214,6 +215,7 @@ def test_only_sources_whose_reader_skips_when_held_back_have_no_pre_contract_nam
         "iceberg_hgnc_withdrawn",
         "iceberg_hgnc_xref",
         "iceberg_mane",
+        "iceberg_ucsc_simple_repeat",
     }
 
 

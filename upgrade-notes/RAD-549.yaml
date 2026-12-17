@@ -1,0 +1,42 @@
+actions:
+  - when: before
+    do: >-
+      Publish the UCSC simpleRepeat table in OpenDataLake, or hold it back. Deploy the OpenDataLake release that adds
+      the ucsc_simple_repeat source and wait for its first daily version. Where it cannot be published yet, add
+      ucsc_simple_repeat to RADIANT_OPEN_DATA_USE_LEGACY_TABLES (nothing to do while it is the default *). Otherwise
+      the preflight of radiant-reannotate-open-data fails on the missing contract table.
+    refs:
+      - radiant-hub docs/features/RAD-549-simple-repeat.md
+      - radiant/tasks/data/open_data.py
+    check: >-
+      SHOW TABLES in the OpenDataLake database lists ucsc_simple_repeat_v1, or RADIANT_OPEN_DATA_USE_LEGACY_TABLES is
+      * or names ucsc_simple_repeat.
+  - when: after
+    do: >-
+      Run radiant-init-starrocks-base-tables. It creates the ucsc_simple_repeat table in the base database, with IF
+      NOT EXISTS, so no migration is needed. Run it in every environment, including the ones that hold every source
+      back: the preflight of radiant-reannotate-open-data requires the table whatever the sources. Run it with the
+      udf_release_version in use, before the next radiant-reannotate-open-data run.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant-init-starrocks-base-tables
+      - radiant/dags/sql/open_data/init/ucsc_simple_repeat_create_table.sql
+    check: >-
+      radiant-init-starrocks-base-tables succeeds, and SHOW TABLES in the base database lists ucsc_simple_repeat.
+  - when: after
+    do: >-
+      Run radiant-import-open-data once to load the simpleRepeat table. Leave force_import off: the source has no row
+      in open_data_release yet, so the gate loads it and skips every source that did not move. Set skip_legacy_tables
+      to leave the held-back sources alone, as radiant-reannotate-open-data does. Skip this step to let the next
+      radiant-reannotate-open-data run load it. Where the source is held back, its table stays empty.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+      - The OpenDataLake contract table ucsc_simple_repeat_v1 is published and not held back.
+    refs:
+      - radiant-import-open-data
+      - radiant/dags/sql/open_data/ucsc_simple_repeat_insert.sql
+    check: >-
+      SELECT count(DISTINCT chromosome, `start`, `end`, period) FROM ucsc_simple_repeat in the base database returns
+      the contract's row count on chr1-22, X, Y and M (965,511 for version 2022-10-19), and the data_qa tests of the
+      table pass (radiant-data-integrity-starrocks).
