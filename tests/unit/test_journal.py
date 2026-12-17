@@ -72,6 +72,10 @@ def test_reasons_round_trip_through_json():
     assert load_reasons(None) == ()
 
 
+def test_a_retired_code_still_loads_from_the_journal():
+    assert load_reasons('[{"code": "no_project_code"}]') == (Reason(code=ReasonCode.NO_PROJECT_CODE),)
+
+
 class _Cursor:
     def __init__(self):
         self.calls = []

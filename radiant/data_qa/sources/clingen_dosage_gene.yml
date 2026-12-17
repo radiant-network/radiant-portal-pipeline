@@ -1,0 +1,30 @@
+version: 2
+
+sources:
+  - name: radiant
+    schema: "{{ env_var('SR_SCHEMA', 'radiant') }}"
+    tables:
+      - name: clingen_dosage_gene
+        tests:
+          # --- Should Not Be Empty -------------------------------------------
+          - should_not_be_empty:
+              name: clingen_dosage_gene__should_not_be_empty
+        columns:
+          - name: hgnc_id
+            description: "From hgnc_gene_lookup; null when the NCBI id does not resolve."
+          - name: hi_score
+            tests:
+              # --- Accepted Values -------------------------------------------
+              # values: dict_clingen_dosage_score(), see macros/dictionaries.sql
+              - accepted_values:
+                  name: clingen_dosage_gene__accepted_values_hi_score
+                  values: "{{ dict_clingen_dosage_score() }}"
+                  quote: false
+          - name: ts_score
+            tests:
+              # --- Accepted Values -------------------------------------------
+              # values: dict_clingen_dosage_score(), see macros/dictionaries.sql
+              - accepted_values:
+                  name: clingen_dosage_gene__accepted_values_ts_score
+                  values: "{{ dict_clingen_dosage_score() }}"
+                  quote: false

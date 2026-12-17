@@ -19,11 +19,11 @@ def tasks(body):
     return {t["type_code"]: t for t in body["cases"][0]["tasks"]}
 
 
-def test_a_case_is_addressed_by_project_and_submitter_id(body):
-    """That pair, not `cases.id`, is what the batch PATCH looks a case up by -- while the
-    output files are keyed on `CA<case id>`. The two keys are not interchangeable."""
+def test_a_case_is_addressed_by_its_submitter_id_alone(body):
+    """The submitter id, not `cases.id`, is what the batch PATCH looks a case up by -- while the
+    output files are keyed on `CA<case id>`. The two keys are not interchangeable. No study: a case may have none."""
     case = body["cases"][0]
-    assert case["project_code"] == "N1"
+    assert set(case) == {"submitter_case_id", "tasks"}
     assert case["submitter_case_id"] == "1KGP-1463"
 
 

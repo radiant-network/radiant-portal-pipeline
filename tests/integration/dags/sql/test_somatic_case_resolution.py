@@ -105,7 +105,7 @@ def shared_task_fixtures(postgres_clinical_seeds, postgres_instance):
     execute_clinical(
         postgres_instance,
         f"""
-        INSERT INTO cases (id, proband_id, project_id, status_code, primary_condition,
+        INSERT INTO cases (id, proband_id, study_id, status_code, primary_condition,
                            created_on, updated_on, case_type_code, submitter_case_id, tenant_code)
         VALUES (9520, 62, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'somatic', 'SHARED-SOMATIC', 'radiant');
         INSERT INTO case_has_sequencing_experiment (case_id, sequencing_experiment_id) VALUES (9520, 64);

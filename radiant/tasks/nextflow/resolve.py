@@ -186,8 +186,6 @@ def decide(
         blocking = [reason for reason, _ in validate(case_id, present)]
         # Case-level reasons count even when a member already has one: a tenant left out is a skip.
         first = case_members[0]
-        if first.project_code is None:
-            blocking.append(Reason(code=ReasonCode.NO_PROJECT_CODE))
         if first.tenant_code in excluded_tenants:
             blocking.append(Reason(code=ReasonCode.TENANT_EXCLUDED))
 
@@ -265,8 +263,6 @@ def query_reason(member: CaseMember, excluded_tenants: list[str], document: str,
         return f"no_{document}"
     if matches > 1:
         return f"ambiguous_{document}"
-    if member.project_code is None:
-        return "no_project_code"
     if member.tenant_code in excluded_tenants:
         return "tenant_excluded"
     return None
@@ -331,7 +327,6 @@ def _build(case_id: int, members: list[CaseMember], phenotypes: list[Phenotype])
         family_id=family_id(case_id),
         submitter_case_id=proband.submitter_case_id,
         tenant_code=proband.tenant_code,
-        project_code=proband.project_code,
         sequencing_type=SEQUENCING_TYPES.get(proband.strategy.lower(), proband.strategy.upper()),
         members=members,
         phenotypes=[p for p in phenotypes if p.case_id == case_id and p.patient_id == proband.patient_id],

@@ -46,7 +46,6 @@ def member_row(
         "submitter_case_id": submitter_case_id,
         "tenant_code": "radiant",
         "case_type": case_type,
-        "project_code": "N1",
         "role": role,
         "affected_status": affected_status,
         "patient_id": patient_id,

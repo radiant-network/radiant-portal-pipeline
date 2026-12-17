@@ -222,7 +222,6 @@ def _build(case_id: int, members: list[CnvMember], phenotypes: list[Phenotype]) 
         family_id=family_id(case_id),
         submitter_case_id=proband.submitter_case_id,
         tenant_code=proband.tenant_code,
-        project_code=proband.project_code,
         sequencing_type=SEQUENCING_TYPES.get(proband.strategy.lower(), proband.strategy.upper()),
         members=members,
         phenotypes=[p for p in phenotypes if p.case_id == case_id and p.patient_id == proband.patient_id],

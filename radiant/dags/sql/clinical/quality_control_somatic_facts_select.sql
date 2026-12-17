@@ -42,7 +42,6 @@ SELECT pc.case_id                              AS case_id,
        pc.submitter_case_id                    AS submitter_case_id,
        pc.tenant_code                          AS tenant_code,
        'somatic'                               AS case_type,
-       pc.project_code                         AS project_code,
        'proband'                               AS role,
        -- The family row, when the case has one, only gives the affected status.
        COALESCE(cm.affected_status, 'unknown') AS affected_status,

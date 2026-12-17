@@ -19,7 +19,6 @@ class CallingTaskRow(BaseModel):
     case_id: int
     submitter_case_id: str
     tenant_code: str
-    project_code: str | None = None
     calling_task_id: int
     calling_task_type: str
     seq_id: int
@@ -35,12 +34,11 @@ class CallingTaskRow(BaseModel):
 
 class SomaticCase(BaseModel):
     """A case the annotation is registered on. The batch PATCH looks it up by
-    `(project_code, submitter_case_id)`, in `tenant_code`."""
+    `submitter_case_id`, in `tenant_code`."""
 
     case_id: int
     submitter_case_id: str
     tenant_code: str
-    project_code: str
 
 
 class CallingTask(BaseModel):

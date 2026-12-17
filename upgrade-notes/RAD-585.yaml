@@ -1,0 +1,48 @@
+actions:
+  - when: before
+    do: >-
+      Publish the ClinGen dosage tables in OpenDataLake, or hold them back. Deploy the OpenDataLake release that
+      adds the clingen_dosage source and wait for its first daily version. Where it cannot be published yet, add
+      clingen_dosage_gene and clingen_dosage_region to RADIANT_OPEN_DATA_USE_LEGACY_TABLES (nothing to do while it
+      is the default *). Otherwise the preflight of radiant-reannotate-open-data fails on the missing contract
+      tables.
+    refs:
+      - radiant-hub docs/features/RAD-585-clingen-dosage.md
+      - radiant/tasks/data/open_data.py
+    check: >-
+      SHOW TABLES in the OpenDataLake database lists clingen_dosage_gene_v1 and clingen_dosage_region_v1, or
+      RADIANT_OPEN_DATA_USE_LEGACY_TABLES is * or names the two.
+  - when: after
+    do: >-
+      Run radiant-init-starrocks-base-tables. It creates the clingen_dosage_gene and clingen_dosage_region tables in
+      the base database, with IF NOT EXISTS, so no migration is needed. Run it in every environment, including the
+      ones that hold every source back: the preflight of radiant-reannotate-open-data requires the tables whatever
+      the sources. Run it with the udf_release_version in use, before the next radiant-reannotate-open-data run.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant-init-starrocks-base-tables
+      - radiant/dags/sql/open_data/init/clingen_dosage_gene_create_table.sql
+      - radiant/dags/sql/open_data/init/clingen_dosage_region_create_table.sql
+    check: >-
+      radiant-init-starrocks-base-tables succeeds, and SHOW TABLES in the base database lists clingen_dosage_gene
+      and clingen_dosage_region.
+  - when: after
+    do: >-
+      Run radiant-import-open-data once to load the ClinGen tables. Leave force_import off: the two sources have no
+      row in open_data_release yet, so the gate loads them and skips every source that did not move. Set
+      skip_legacy_tables to leave the held-back sources alone, as radiant-reannotate-open-data does. Skip this step
+      to let the next radiant-reannotate-open-data run load them. Where a ClinGen source is held back, its table
+      stays empty.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+      - The OpenDataLake contract tables clingen_dosage_gene_v1 and clingen_dosage_region_v1 are published and not
+        held back.
+      - hgnc_gene_lookup is built (RAD-584), or hgnc_id stays null on every gene until the next import.
+    refs:
+      - radiant-import-open-data
+      - radiant/dags/sql/open_data/clingen_dosage_gene_insert.sql
+      - radiant/dags/sql/open_data/clingen_dosage_region_insert.sql
+    check: >-
+      SELECT count(*), count(hgnc_id) FROM clingen_dosage_gene returns two close counts, SELECT count(*) FROM
+      clingen_dosage_region is not 0, and the data_qa tests of both tables pass (radiant-data-integrity-starrocks).
