@@ -88,9 +88,24 @@ _OMIM = pa.concat_tables(
     [_OMIM, pa.Table.from_pylist([{"symbols": ["PIGA"], "approved_symbol": "PIGA"}], schema=_OMIM.schema)]
 )
 
+# The pre-contract table has the contract columns, with the NCBI id as a number.
 _OMIM_LEGACY = pa.Table.from_pylist(
-    [{"symbols": ["PIGA", "GPI3"], "phenotype": _phenotype("PanelL"), "omim_gene_id": 1}],
-    schema=pa.schema([("symbols", _STRING_LIST), ("phenotype", _PHENOTYPE), ("omim_gene_id", pa.int32())]),
+    [
+        {"symbols": ["OLDNAME", "GPI3"], "phenotype": _phenotype("PanelL"), "entrez_gene_id": 84176},
+        {"symbols": ["DDI2X"], "phenotype": _phenotype("PanelM"), "ensembl_gene_id": "ENSG00000197312"},
+        {"symbols": ["PIGA", "GPI3"], "phenotype": _phenotype("PanelN"), "approved_symbol": "PIGA"},
+        {"symbols": ["GPI3"], "phenotype": _phenotype("PanelO"), "approved_symbol": "GPI3"},
+    ],
+    schema=pa.schema(
+        [
+            ("symbols", _STRING_LIST),
+            ("phenotype", _PHENOTYPE),
+            ("omim_gene_id", pa.int32()),
+            ("entrez_gene_id", pa.int32()),
+            ("ensembl_gene_id", pa.string()),
+            ("approved_symbol", pa.string()),
+        ]
+    ),
 )
 
 _HPO = pa.Table.from_pylist(
@@ -103,12 +118,14 @@ _HPO = pa.Table.from_pylist(
     schema=pa.schema([(name, pa.string()) for name in ("ncbi_gene_id", "gene_symbol", "hpo_id", "hpo_name")]),
 )
 
+# The pre-contract table names its columns differently, the NCBI id included.
 _HPO_LEGACY = pa.Table.from_pylist(
     [
+        {"entrez_gene_id": "84176", "symbol": "WRONGSYM", "hpo_term_id": "HP:0000001", "hpo_term_name": "A"},
         {"symbol": "PIGA", "hpo_term_id": "HP:0000003", "hpo_term_name": "C"},
         {"symbol": "GPI3", "hpo_term_id": "HP:0000004", "hpo_term_name": "D"},
     ],
-    schema=pa.schema([(name, pa.string()) for name in ("symbol", "hpo_term_id", "hpo_term_name")]),
+    schema=pa.schema([(name, pa.string()) for name in ("entrez_gene_id", "symbol", "hpo_term_id", "hpo_term_name")]),
 )
 
 _ORPHANET = pa.Table.from_pylist(
@@ -259,11 +276,17 @@ def test_omim_keeps_its_other_columns_in_place(starrocks_session, local):
     assert "AD" in rows[0][2] and "Autosomal dominant" in rows[0][3]
 
 
-def test_a_pre_contract_omim_table_resolves_by_symbol_only(starrocks_session, local):
-    """No id column is read: the pre-contract table is not known to have them."""
+def test_a_pre_contract_omim_table_resolves_by_its_gene_ids_too(starrocks_session, local):
     rows = _panel(starrocks_session, local, "omim_gene_panel", "iceberg_omim_gene_set", "omim_legacy", contract=False)
 
-    assert rows == {("PIGA", "PanelL"): _PIGA, ("GPI3", "PanelL"): None}
+    assert rows == {
+        ("OLDNAME", "PanelL"): _MYH16,
+        ("GPI3", "PanelL"): _MYH16,
+        ("DDI2X", "PanelM"): _DDI2,
+        ("PIGA", "PanelN"): _PIGA,
+        ("GPI3", "PanelN"): _PIGA,
+        ("GPI3", "PanelO"): None,
+    }
 
 
 def test_hpo_resolves_by_ncbi_gene_id_then_by_symbol(starrocks_session, local):
@@ -277,7 +300,7 @@ def test_hpo_resolves_by_ncbi_gene_id_then_by_symbol(starrocks_session, local):
     }
 
 
-def test_a_pre_contract_hpo_table_resolves_by_symbol_only(starrocks_session, local):
+def test_a_pre_contract_hpo_table_resolves_by_its_entrez_gene_id_then_by_symbol(starrocks_session, local):
     rows = _panel(
         starrocks_session,
         local,
@@ -288,7 +311,11 @@ def test_a_pre_contract_hpo_table_resolves_by_symbol_only(starrocks_session, loc
         key="hpo_term_id",
     )
 
-    assert rows == {("PIGA", "HP:0000003"): _PIGA, ("GPI3", "HP:0000004"): None}
+    assert rows == {
+        ("WRONGSYM", "HP:0000001"): _MYH16,
+        ("PIGA", "HP:0000003"): _PIGA,
+        ("GPI3", "HP:0000004"): None,
+    }
 
 
 def test_orphanet_resolves_by_hgnc_id_then_ensembl_id_then_symbol(starrocks_session, local):
@@ -313,20 +340,44 @@ def test_ddd_resolves_by_hgnc_id_in_both_forms_then_by_symbol(starrocks_session,
     }
 
 
-def test_cosmic_resolves_by_symbol(starrocks_session, local):
+def test_cosmic_resolves_by_the_ids_of_its_synonyms_then_by_symbol(starrocks_session, local):
     mapping, _ = local
+    genes = [
+        # (symbol, germline tumour types, synonyms)
+        ("WRONGSYM", "['t1']", "['84176', 'P12345']"),
+        # The census gives the versioned Ensembl id.
+        ("VERSIONED", "['t1']", "['ALIAS', 'ENSG00000197312.18']"),
+        ("BOTHIDS", "['t1']", "['ENSG00000197312.3', '84176']"),
+        # Two Entrez ids: none is taken, the Ensembl id is next.
+        ("TWOENTREZ", "['t1']", "['84176', '4508', 'ENSG00000197312.3']"),
+        ("TWOIDS", "['t1']", "['84176', '4508']"),
+        ("PIGA", "['t1', 't2']", "['GPI3']"),
+        ("GPI3", "['t1']", "NULL"),
+        ("NOGERMLINE", "NULL", "['84176']"),
+    ]
+    values = ", ".join(
+        f"('{symbol}', {panels != 'NULL'}, {panels == 'NULL'}, false, {panels}, {synonyms})"
+        for symbol, panels, synonyms in genes
+    )
     with starrocks_session.cursor() as cursor:
         cursor.execute(f"TRUNCATE TABLE {mapping['starrocks_cosmic_gene_set']}")
         cursor.execute(
             f"INSERT INTO {mapping['starrocks_cosmic_gene_set']} "
-            "(symbol, somatic, germline, other_germline_mutation, tumour_types_germline) VALUES "
-            "('PIGA', false, true, false, ['t1', 't2']), ('GPI3', false, true, false, ['t1']), "
-            "('NOGERMLINE', true, false, false, NULL)"
+            f"(symbol, germline, somatic, other_germline_mutation, tumour_types_germline, synonyms) VALUES {values}"
         )
         cursor.execute(_render(mapping, "cosmic_gene_panel_insert"))
     rows = _fetch(starrocks_session, f"SELECT symbol, panel, hgnc_id FROM {mapping['starrocks_cosmic_gene_panel']}")
 
-    assert sorted(rows) == [("GPI3", "t1", None), ("PIGA", "t1", _PIGA), ("PIGA", "t2", _PIGA)]
+    assert sorted(rows) == [
+        ("BOTHIDS", "t1", _MYH16),
+        ("GPI3", "t1", None),
+        ("PIGA", "t1", _PIGA),
+        ("PIGA", "t2", _PIGA),
+        ("TWOENTREZ", "t1", _DDI2),
+        ("TWOIDS", "t1", None),
+        ("VERSIONED", "t1", _DDI2),
+        ("WRONGSYM", "t1", _MYH16),
+    ]
 
 
 def test_ensembl_gene_resolves_by_gene_id_then_by_name(starrocks_session, local):
