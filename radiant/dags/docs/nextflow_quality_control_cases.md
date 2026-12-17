@@ -156,7 +156,6 @@ It logs them; grep for "excluded".
 | **missing_input:metrics** | A tumor's current alignment published no ssup / tgz tarball (its CRAM does not count): it has no CRAM-directory fallback | No, fix the data |
 | **proband_count** | Two different patients are marked proband on the case | No, fix the data |
 | **unsupported_strategy** | A strategy outside {wgs, wxs, wes} | No |
-| **no_project_code** | cases.project_id did not resolve, and the batch PATCH needs it | No |
 | **tenant_excluded** | The tenant is in **excluded_tenants** | No, by configuration |
 
 A germline member with no tarball is **not** excluded: it falls back to its CRAM's directory.

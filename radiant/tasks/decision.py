@@ -84,11 +84,11 @@ class ReasonCode(StrEnum):
         "its alignment caller ({detail}) is not DRAGEN, the only one the pipeline supports -- an unknown "
         "caller means the alignment task has no pipeline_name",
     )
+    # Never produced: kept so that journal rows that hold it still parse.
     NO_PROJECT_CODE = (
         "no_project_code",
         Decision.BLOCKED,
-        "the case has no project_code -- `cases.project_id` did not resolve to a row in `project`, "
-        "and the batch PATCH requires it to look the case up",
+        "retired: the case had no project_code, which the batch PATCH no longer needs",
     )
     TENANT_EXCLUDED = (
         "tenant_excluded",

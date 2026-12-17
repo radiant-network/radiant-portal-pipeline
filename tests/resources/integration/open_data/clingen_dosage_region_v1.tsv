@@ -1,0 +1,4 @@
+isca_id	name	cytoband	chromosome	start	end	hi_score	ts_score	date_last_evaluated
+ISCA-46304	Xq28 region (includes MECP2)	Xq28	X	154008529	154110279	0	3	2021-02-22
+ISCA-37446	22q11.2 recurrent (DGS) region (proximal, A-B, A-C, or A-D) (includes TBX1)	22q11.21	22	18924718	21111383	3	3	2025-07-19
+ISCA-46294	22q11.2 recurrent region (distal type III, D-G, D-H, E-H, F-H, or F-G) (includes SMARCB1)	22q11.23	22	23489015	24236853	3	1	2025-12-08

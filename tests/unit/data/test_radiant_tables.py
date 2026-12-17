@@ -164,6 +164,8 @@ def test_the_all_legacy_sentinel_is_whole_value_only():
 
 def test_named_sources_are_held_back_and_the_rest_still_come_from_opendatalake():
     assert get_open_data_contract_keys(_SUBSET) == {
+        "iceberg_clingen_dosage_gene",
+        "iceberg_clingen_dosage_region",
         "iceberg_clinvar",
         "iceberg_dbsnp",
         "iceberg_ddd_gene_set",
@@ -204,11 +206,13 @@ def test_held_back_sources_read_their_pre_contract_table():
 def test_only_sources_whose_reader_skips_when_held_back_have_no_pre_contract_name():
     """A contract table with no pre-contract name resolves to no relation at all when held back --
     right for `clinvar_rcv` (broker-loaded, never in the Radiant catalog) and for the two sources of
-    `gene_reference_transcript`, the three HGNC sources of `hgnc_gene_lookup` and simpleRepeat (each build
-    skips when one is held back), a silent hole for any other source, whose statement would then render against an empty
-    string."""
+    `gene_reference_transcript`, the three HGNC sources of `hgnc_gene_lookup`, the two ClinGen dosage lists and
+    simpleRepeat (each build skips when one is held back), a silent hole for any other source, whose statement would
+    then render against an empty string."""
     missing = set(ICEBERG_OPEN_DATA_CONTRACT_MAPPING) - set(ICEBERG_OPEN_DATA_PRE_CONTRACT_MAPPING)
     assert missing == {
+        "iceberg_clingen_dosage_gene",
+        "iceberg_clingen_dosage_region",
         "iceberg_clinvar_rcv",
         "iceberg_ensembl_transcript",
         "iceberg_hgnc",

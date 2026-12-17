@@ -6,7 +6,6 @@ from radiant.tasks.decision import Decision, Reason, ReasonCode, from_query
 _QUERY_CODES = {
     "pending_sequencing",
     "pending_alignment",
-    "no_project_code",
     "tenant_excluded",
     *(f"no_{document}" for document in ("gvcf", "gcnv", "cram", "metrics", "ssnv")),
     *(f"ambiguous_{document}" for document in ("gvcf", "gcnv", "cram", "dragen_metrics", "ssnv")),

@@ -57,15 +57,6 @@ def test_a_task_level_reason_excludes_the_task_from_every_case(reason):
     assert "calling task 70" in excluded.message
 
 
-@pytest.mark.parametrize("reason", ["no_project_code", "tenant_excluded"])
-def test_a_case_level_reason_drops_that_case_only(reason):
-    rows = calling_task_rows(case_id=23) + calling_task_rows(case_id=24, exclusion_reason=reason)
-    selection = select_tasks(rows)
-    assert [c.case_id for c in selection.tasks[0].cases] == [23]
-    [excluded] = selection.excluded
-    assert (excluded.case_ids, excluded.reason.code) == ([24], reason)
-
-
 def test_a_task_with_its_only_case_dropped_does_not_run():
     selection = select_tasks(calling_task_rows(exclusion_reason="tenant_excluded"))
     assert selection.tasks == []
@@ -172,10 +163,10 @@ def test_a_task_problem_blocks_the_task(facts, reason):
 
 
 def test_a_case_problem_drops_that_case_only():
-    rows = calling_task_rows(task_id=70, case_id=23) + calling_task_rows(task_id=70, case_id=24, project_code=None)
-    assert _decided(rows) == [
+    rows = calling_task_rows(task_id=70, case_id=23) + calling_task_rows(task_id=70, case_id=24, tenant_code="other")
+    assert _decided(rows, ["other"]) == [
         (23, "70", Decision.RUN, FIRST_RUN),
-        (24, "70", Decision.BLOCKED, (Reason(code=ReasonCode.NO_PROJECT_CODE),)),
+        (24, "70", Decision.SKIP, (Reason(code=ReasonCode.TENANT_EXCLUDED),)),
     ]
 
 

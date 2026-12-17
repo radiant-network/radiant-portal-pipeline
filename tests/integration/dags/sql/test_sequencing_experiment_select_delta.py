@@ -348,7 +348,7 @@ def cnv_trio(request, postgres_clinical_seeds, postgres_instance):
         VALUES (9620, 'PT-9620', 'CQGC', 'alive', 9670, 'radiant'),
                (9621, 'PT-9621', 'CQGC', 'alive', 9671, 'radiant'),
                (9622, 'PT-9622', 'CQGC', 'alive', 9672, 'radiant');
-        INSERT INTO cases (id, proband_id, project_id, status_code, primary_condition, created_on, updated_on,
+        INSERT INTO cases (id, proband_id, study_id, status_code, primary_condition, created_on, updated_on,
                            case_type_code, submitter_case_id, tenant_code)
         VALUES (9620, 9620, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'germline', 'CNV-TRIO', 'radiant');
         INSERT INTO family (id, case_id, family_member_id, relationship_to_proband_code, affected_status_code,
@@ -606,7 +606,7 @@ def shared_sequencing(postgres_clinical_seeds, postgres_instance):
         VALUES (9610, 'PT-9610', 'CQGC', 'alive', 9660, 'radiant'),
                (9611, 'PT-9611', 'CQGC', 'alive', 9661, 'radiant'),
                (9612, 'PT-9612', 'CQGC', 'alive', 9662, 'radiant');
-        INSERT INTO cases (id, proband_id, project_id, status_code, primary_condition, created_on, updated_on,
+        INSERT INTO cases (id, proband_id, study_id, status_code, primary_condition, created_on, updated_on,
                            case_type_code, submitter_case_id, tenant_code)
         VALUES (9610, 9610, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'germline', 'SHARED-TRIO', 'radiant'),
                (9611, 9610, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'germline', 'SHARED-SOLO', 'radiant');
@@ -889,7 +889,7 @@ def normal_shared_with_somatic_case(postgres_clinical_seeds, postgres_instance):
         INSERT INTO person (id, tenant_code, sex_code, date_of_birth) VALUES (9680, 'radiant', 'female', '2015-01-01');
         INSERT INTO patient (id, submitter_patient_id, organization_code, life_status_code, person_id, tenant_code)
         VALUES (9630, 'PT-9630', 'CQGC', 'alive', 9680, 'radiant');
-        INSERT INTO cases (id, proband_id, project_id, status_code, primary_condition, created_on, updated_on,
+        INSERT INTO cases (id, proband_id, study_id, status_code, primary_condition, created_on, updated_on,
                            case_type_code, submitter_case_id, tenant_code)
         VALUES (9630, 9630, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'germline', 'RAD266-G', 'radiant'),
                (9631, 9630, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'somatic',  'RAD266-S', 'radiant');
@@ -975,7 +975,7 @@ def somatic_case_in_the_revised_contract(postgres_clinical_seeds, postgres_insta
         INSERT INTO person (id, tenant_code, sex_code, date_of_birth) VALUES (9690, 'radiant', 'female', '2015-01-01');
         INSERT INTO patient (id, submitter_patient_id, organization_code, life_status_code, person_id, tenant_code)
         VALUES (9640, 'PT-9640', 'CQGC', 'alive', 9690, 'radiant');
-        INSERT INTO cases (id, proband_id, project_id, status_code, primary_condition, created_on, updated_on,
+        INSERT INTO cases (id, proband_id, study_id, status_code, primary_condition, created_on, updated_on,
                            case_type_code, submitter_case_id, tenant_code)
         VALUES (9640, 9640, 1, 'in_progress', 'MONDO:0700092', now(), now(), 'somatic', 'RAD272-S', 'radiant');
         INSERT INTO sample (id, type_code, histology_code, submitter_sample_id, patient_id, organization_code,
