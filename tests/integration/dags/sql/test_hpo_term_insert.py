@@ -1,4 +1,4 @@
-"""`hpo_term` copies the parents and alternate ids of `hpo_terms_v1` as published.
+"""`hpo_term` copies the parents, alternate ids and names of `hpo_terms_v1` as published.
 
 Fixture `tests/resources/integration/open_data/hpo_terms_v1.tsv`.
 """
@@ -23,9 +23,16 @@ def hpo_terms(starrocks_session, open_data_iceberg_tables, radiant_mapping):
         # The mapping value carries the ref clause, which REFRESH does not take.
         cursor.execute(f"REFRESH EXTERNAL TABLE {radiant_mapping['iceberg_hpo_term'].split(' VERSION AS OF ')[0]}")
         cursor.execute(sql)
-        cursor.execute(f"SELECT id, term, parents, alt_ids FROM {target}")
+        cursor.execute(f"SELECT id, term, parents, alt_ids, name, name_en, name_fr FROM {target}")
         rows = {
-            row[0]: {"term": row[1], "parents": json.loads(row[2]), "alt_ids": json.loads(row[3])}
+            row[0]: {
+                "term": row[1],
+                "parents": json.loads(row[2]),
+                "alt_ids": json.loads(row[3]),
+                "name": row[4],
+                "name_en": row[5],
+                "name_fr": row[6],
+            }
             for row in cursor.fetchall()
         }
 
@@ -53,3 +60,17 @@ def test_the_root_and_an_obsolete_term_get_empty_arrays_not_null(hpo_terms):
 def test_the_generated_term_is_unchanged(hpo_terms):
     assert hpo_terms["HP:0000118"]["term"] == "HP:0000118 Phenotypic abnormality"
     assert hpo_terms["HP:0000118"]["parents"] == ["HP:0000001"]
+
+
+def test_name_en_copies_the_english_name_and_name_keeps_it(hpo_terms):
+    assert all(row["name_en"] == row["name"] for row in hpo_terms.values())
+    assert hpo_terms["HP:0000118"]["name"] == "Phenotypic abnormality"
+
+
+def test_a_translated_term_gets_its_french_name_and_an_untranslated_one_none(hpo_terms):
+    assert hpo_terms["HP:0000118"]["name_fr"] == "Anomalie phénotypique"
+    assert hpo_terms["HP:0000008"]["name_fr"] is None
+
+
+def test_the_french_name_starts_with_a_capital_even_an_accented_one(hpo_terms):
+    assert hpo_terms["HP:0001698"]["name_fr"] == "Épanchement péricardique"
