@@ -40,7 +40,8 @@ SELECT
     c.aa_change,
     c.dna_change,
     c.cds_start,
-    c.cds_end
+    c.cds_end,
+    NULLIF(c.gene_id, '') AS gene_id
 FROM (
     SELECT
         locus_hash,
@@ -64,6 +65,7 @@ FROM (
         dna_change,
         cds_start,
         cds_end,
+        gene_id,
         -- A RefSeq row reads its scores under the Ensembl twin its MANE pair names.
         CASE
             WHEN source = 'RefSeq' THEN NULLIF(mane_pair_transcript_id, '')

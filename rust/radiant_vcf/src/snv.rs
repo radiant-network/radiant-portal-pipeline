@@ -743,6 +743,7 @@ pub struct ConsequenceCols {
     transcript_version: StringBuilder,
     cds_start: Int32Builder,
     cds_end: Int32Builder,
+    gene_id: StringBuilder,
 }
 
 fn exon_fields() -> Fields {
@@ -780,6 +781,7 @@ impl ConsequenceCols {
             transcript_version: StringBuilder::new(),
             cds_start: Int32Builder::new(),
             cds_end: Int32Builder::new(),
+            gene_id: StringBuilder::new(),
         }
     }
 
@@ -823,6 +825,7 @@ impl ConsequenceCols {
         self.transcript_version.append_option(q.transcript_version);
         self.cds_start.append_option(q.cds_start);
         self.cds_end.append_option(q.cds_end);
+        self.gene_id.append_option(q.gene_id);
     }
 
     pub fn finish(&mut self) -> Result<RecordBatch, String> {
@@ -855,6 +858,7 @@ impl ConsequenceCols {
         cols.push(("transcript_version", Arc::new(self.transcript_version.finish())));
         cols.push(("cds_start", Arc::new(self.cds_start.finish())));
         cols.push(("cds_end", Arc::new(self.cds_end.finish())));
+        cols.push(("gene_id", Arc::new(self.gene_id.finish())));
         batch(cols)
     }
 }

@@ -92,6 +92,7 @@ SCHEMA = merge_schemas(
         NestedField(225, "transcript_version", StringType(), required=False),
         NestedField(226, "cds_start", IntegerType(), required=False),
         NestedField(227, "cds_end", IntegerType(), required=False),
+        NestedField(228, "gene_id", StringType(), required=False),
     ),
 )
 
@@ -364,7 +365,7 @@ def process_consequence(
             # mean the same thing on both catalogues. See `strip_transcript_version`.
             feature = fields[i_feature] if i_feature is not None else None
             transcript_id = strip_transcript_version(feature)
-            # `Gene` is read only to resolve the source; it is not part of the schema.
+            # Stored raw: `ENSG…` on Ensembl blocks, the NCBI gene id on RefSeq ones, empty between genes.
             gene_id = fields[i_gene] if i_gene is not None else None
             # `MANE` carries the flag (`MANE_Select` / `MANE_Plus_Clinical`), `MANE_SELECT`
             # carries the paired transcript in the other catalogue. Deliberately kept
@@ -416,6 +417,7 @@ def process_consequence(
                 "impact_score": IMPACT_SCORE.get(vep_impact, 0),
                 "cds_start": cds_start,
                 "cds_end": cds_end,
+                "gene_id": gene_id,
             }
             if picked:
                 pick_consequence = consequence
