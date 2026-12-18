@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: radiant
+    schema: "{{ env_var('SR_SCHEMA', 'radiant') }}"
+    tables:
+      - name: ucsc_simple_repeat
+        tests:
+          # --- Should Not Be Empty -------------------------------------------
+          - should_not_be_empty:
+              name: ucsc_simple_repeat__should_not_be_empty
+        columns:
+          - name: chromosome
+            tests:
+              # --- Accepted Values -------------------------------------------
+              # values: dict_chromosome() — see macros/dictionaries.sql
+              - accepted_values:
+                  name: ucsc_simple_repeat__accepted_values_chromosome
+                  values: "{{ dict_chromosome() }}"

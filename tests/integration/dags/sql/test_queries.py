@@ -228,6 +228,7 @@ def test_queries_are_valid(
             "hgnc_gene_lookup",
             "clingen_dosage_gene",
             "clingen_dosage_region",
+            "ucsc_simple_repeat",
             "cytoband",
             "orphanet_gene_panel",
             "ddd_gene_panel",

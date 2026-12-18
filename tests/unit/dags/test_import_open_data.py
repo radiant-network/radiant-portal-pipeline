@@ -35,8 +35,8 @@ def test_dag_has_correct_number_of_tasks(dag_bag):
     # group's 4 + cytoband's load + the COSMIC gene-set group's 2 + the COSMIC mutation-set
     # group's 3 + cytoband's own short-circuit gate + the IGV tracks group's 2 + the reference
     # transcript build + the HGNC gene lookup build + the COSMIC panel rebuild that follows the lookup
-    # + the two ClinGen dosage inserts
-    assert len(dag.tasks) == 25 + len(gene_group_ids) + len(variant_group_ids) * 2
+    # + the two ClinGen dosage inserts + the simpleRepeat insert
+    assert len(dag.tasks) == 26 + len(gene_group_ids) + len(variant_group_ids) * 2
 
 
 def test_metadata_cache_is_refreshed_before_any_source_is_read(dag_bag):
@@ -62,7 +62,7 @@ def test_file_driven_loads_are_gated_on_their_params(dag_bag):
     # Separate branches: cytoband is not downstream of the RCV chain any more.
     assert "load_cytoband" not in dag.get_task(f"{_RCV}.insert_summary").downstream_task_ids
     # Every file-driven branch hangs off the end of the source chain, independently of the others.
-    last_source = dag.get_task("insert_clingen_dosage_region")
+    last_source = dag.get_task("insert_ucsc_simple_repeat")
     for head in (
         f"{_RCV}.insert_raw_from_open_data",
         "has_cytoband_filepath",
@@ -417,12 +417,53 @@ def test_the_clingen_sources_are_recorded_in_the_ledger_but_not_watched_by_the_r
     assert not {_CLINGEN_GENE_KEY, _CLINGEN_REGION_KEY} & set().union(*REANNOTATION_SOURCES.values())
 
 
+_SIMPLE_REPEAT_KEY = "iceberg_ucsc_simple_repeat"
+
+
+def test_the_simple_repeat_insert_is_a_serial_link_after_the_clingen_inserts(dag_bag):
+    from radiant.dags.import_open_data import gene_group_ids
+
+    dag = dag_bag.get_dag(f"{NAMESPACE}-import-open-data")
+    assert "ucsc_simple_repeat" not in gene_group_ids
+    assert dag.get_task("insert_ucsc_simple_repeat").upstream_task_ids == {"insert_clingen_dosage_region"}
+
+
+@pytest.mark.parametrize(
+    ("held_back", "moved", "force_import", "skipped"),
+    [
+        ("", (), False, True),
+        ("", (_SIMPLE_REPEAT_KEY,), False, False),
+        ("", _HGNC_KEYS, False, True),
+        ("", (), True, False),
+        # No pre-contract table: held back, there is nothing to read, even when forced.
+        ("ucsc_simple_repeat", (_SIMPLE_REPEAT_KEY,), True, True),
+    ],
+)
+def test_the_simple_repeat_insert_runs_only_when_its_source_moves(dag_bag, held_back, moved, force_import, skipped):
+    task = dag_bag.get_dag(f"{NAMESPACE}-import-open-data").get_task("insert_ucsc_simple_repeat")
+    gates = {key: key in moved for key in (_SIMPLE_REPEAT_KEY, *_HGNC_KEYS)}
+    assert _render_skip_if(task.skip_if, held_back=held_back, gates=gates, force_import=force_import) is skipped
+
+
+def test_simple_repeat_is_recorded_in_the_ledger_but_not_watched_by_the_reannotation():
+    """Nothing denormalises simpleRepeat: the reannotation gates must not open on its versions."""
+    from radiant.tasks.data.open_data import REANNOTATION_SOURCES, build_open_data_release_rows
+
+    conf = {"RADIANT_OPEN_DATA_USE_LEGACY_TABLES": ""}
+    refs = {_SIMPLE_REPEAT_KEY: {"snapshot": 5, "dataset_version": "2022-10-19"}}
+    rows = {row["source_name"]: row for row in build_open_data_release_rows(conf, refs=refs)}
+
+    assert rows["ucsc_simple_repeat"]["table_name"] == "ucsc_simple_repeat_v1"
+    assert rows["ucsc_simple_repeat"]["imported_snapshot_id"] == "5"
+    assert _SIMPLE_REPEAT_KEY not in set().union(*REANNOTATION_SOURCES.values())
+
+
 def test_the_rcv_group_is_one_serial_chain(dag_bag):
     dag = dag_bag.get_dag(f"{NAMESPACE}-import-open-data")
     chain = ["insert_raw_from_open_data", "has_raw_filepaths", "load_raw_from_files", "insert_summary"]
 
     # The group's root hangs off the tail of the source chain, then it is one line to the summary.
-    assert dag.get_task(f"{_RCV}.{chain[0]}").upstream_task_ids == {"insert_clingen_dosage_region"}
+    assert dag.get_task(f"{_RCV}.{chain[0]}").upstream_task_ids == {"insert_ucsc_simple_repeat"}
     for upstream, downstream in zip(chain, chain[1:], strict=False):
         assert dag.get_task(f"{_RCV}.{upstream}").downstream_task_ids == {f"{_RCV}.{downstream}"}
 

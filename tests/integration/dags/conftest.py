@@ -83,6 +83,7 @@ _OPEN_DATA_CONTRACT_TABLES = {
     "hpo_terms_v1": ["parents", "alt_ids"],
     "mondo_v1": None,
     "orphanet_v1": ["type_of_inheritance"],
+    "ucsc_simple_repeat_v1": None,
 }
 
 # `clinvar_rcv_v1` reuses the NDJSON the broker load is fed, so one file serves both ways into

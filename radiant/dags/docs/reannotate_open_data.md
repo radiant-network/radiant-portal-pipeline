@@ -80,8 +80,8 @@ RADIANT_OPEN_DATA_USE_LEGACY_TABLES is read straight off the legacy Radiant cata
 and no snapshot, and cannot open a gate while it is held — so the gate gets narrower as an
 environment holds more back, never wrong. Cytoband cannot be watched at all: it is a broker load
 with no Iceberg source anywhere. **clinvar_rcv**, **ensembl_transcript**, **mane**, **hgnc**,
-**hgnc_withdrawn**, **hgnc_xref**, **clingen_dosage_gene** and **clingen_dosage_region** have a contract
-but no re-annotation statement reads them, so they are deliberately absent.
+**hgnc_withdrawn**, **hgnc_xref**, **clingen_dosage_gene**, **clingen_dosage_region** and **ucsc_simple_repeat**
+have a contract but no re-annotation statement reads them, so they are deliberately absent.
 
 ### The signal is the Iceberg snapshot, not dataset_version
 
@@ -136,8 +136,9 @@ for their `hgnc_id`: the gene panels, **ensembl_gene**, **clinvar** and **splice
 rebuilt when its own source moves or when the lookup is rebuilt, so a new HGNC release reloads
 SpliceAI too. **cosmic_gene_panel** has no source here: its insert runs again after them, on the
 lookup alone. **clingen_dosage_gene** joins that lookup too: it runs after it, is rebuilt when its own
-source or any HGNC source moves, and is skipped when it is held back. **clingen_dosage_region** is
-skipped when held back too. Neither ClinGen list has a pre-contract table. The override of all of them is
+source or any HGNC source moves, and is skipped when it is held back. **clingen_dosage_region** and
+**ucsc_simple_repeat** are rebuilt when their source moves and skipped when it is held back. None of the
+three has a pre-contract table. The override of all of them is
 **force_import** — set it after editing an insert statement, and after truncating or recreating a
 StarRocks open-data table, neither of which a snapshot comparison can see.
 

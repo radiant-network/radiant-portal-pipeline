@@ -98,6 +98,7 @@ ICEBERG_OPEN_DATA_CONTRACT_MAPPING = {
     "iceberg_orphanet_gene_set": "orphanet_v1",
     "iceberg_spliceai": "spliceai_v1",
     "iceberg_topmed_bravo": "topmed_bravo_v1",
+    "iceberg_ucsc_simple_repeat": "ucsc_simple_repeat_v1",
 }
 
 ICEBERG_OPEN_DATA_PRE_CONTRACT_MAPPING = {
@@ -203,6 +204,7 @@ STARROCKS_OPEN_DATA_MAPPING = {
     "starrocks_hgnc_gene_lookup": "hgnc_gene_lookup",
     "starrocks_clingen_dosage_gene": "clingen_dosage_gene",
     "starrocks_clingen_dosage_region": "clingen_dosage_region",
+    "starrocks_ucsc_simple_repeat": "ucsc_simple_repeat",
     "starrocks_cytoband": "cytoband",
     "starrocks_hpo_term": "hpo_term",
     "starrocks_mondo_term": "mondo_term",
