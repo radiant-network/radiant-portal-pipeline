@@ -1,32 +1,33 @@
--- The SNV x CNV compound het pairs.
+-- RAD-626: the SNV x CNV compound het pairs. Two shared tables, then one pair table and three rule views per tenant.
 --
---   ensembl_cds                    shared, the CDS segments of the MANE transcripts, filled by radiant-import-open-data
---   ensembl_mane_transcript        shared, the MANE transcripts, filled by radiant-import-open-data
---   germline__snv_cnv__comphet     per tenant, the pairs, rebuilt whole by import_part and reannotate_open_data
---   germline__snv_cnv__comphet_*   per tenant, 3 views (cnv, snv, pair): the rules that the rebuild reads
+-- WHEN. Once per environment, BEFORE the deploy. Without the shared tables, every import fails. Without the pair
+-- table and views of a tenant, radiant-reannotate-open-data fails for that tenant (radiant-import creates them only
+-- for the tenants it imports).
 --
--- WHEN. Once per environment, BEFORE the deploy. radiant-import creates the pair table, but only in the databases of
--- the tenants it imports (the views too); radiant-reannotate-open-data rebuilds the pairs of every tenant and fails
--- on a tenant database that has no pair table or views. Every pair rebuild reads the two shared tables, so without them every import
--- fails. The tables stay empty and unread until the new DAGs run.
+-- WHERE.
+--   Section 1      once, in the base database             (USE <shared_db>)
+--   Sections 2, 3  in EVERY {tenant}_tenant database      (USE each in turn; single-tenant: the base database)
 --
--- WHERE. Step 1 runs ONCE in the base database (`USE <shared_db>`). Step 2 runs in EVERY {tenant}_tenant database
--- (`USE` each in turn; the pair table is per tenant, STARROCKS_RADIANT_PER_TENANT_MAPPING in
--- radiant/tasks/data/radiant_tables.py). A single-tenant deployment runs both in the base database.
+-- PLACEHOLDERS.
+--   <shared_db>       the base database
+--   <COLOCATE_GROUP>  the `colocate_with` of SHOW CREATE TABLE germline__snv__occurrence in the same tenant database
+--                     (`radiant_radiant.query_group` by default; another value works, but the join to the SNV
+--                     occurrences is no longer local)
 --
--- Substitute the placeholders before a run:
---   <shared_db>        the base database
---   <COLOCATE_GROUP>   the `colocate_with` value that `SHOW CREATE TABLE germline__snv__occurrence` shows in the same
---                      tenant database (`radiant_radiant.query_group` by default). Another value gives no error, but
---                      the join to the SNV occurrences is no longer local.
+-- RE-RUN. Every statement is IF NOT EXISTS, so a re-run does nothing. IF NOT EXISTS also keeps an old view
+-- definition: a later rule change drops the three views in a migration of its own.
 --
--- The statements are copies of init/germline_snv_cnv_comphet{,_*}_create_table.sql and
--- open_data/init/{ensembl_cds,ensembl_mane_transcript}_create_table.sql, with IF NOT EXISTS: a re-run, or a run on a
--- new deployment, does nothing. IF NOT EXISTS also keeps an old view definition: a later rule change drops the views
--- in a migration of its own.
+-- SOURCE. Copies of open_data/init/ensembl_{cds,mane_transcript}_create_table.sql and
+-- radiant/init/germline_snv_cnv_comphet{,_cnv,_snv,_pair}_create_table.sql.
 
--- Step 1, base database.
-CREATE TABLE IF NOT EXISTS ensembl_cds (
+
+-- ---------------------------------------------------------------------------------------------------
+-- 1. Base database: the CDS segments and the MANE transcripts, filled by radiant-import-open-data.
+-- ---------------------------------------------------------------------------------------------------
+
+-- The CDS segments of the MANE Select and MANE Plus Clinical transcripts, from the `ensembl_cds_v1` contract.
+-- Read by the SNV x CNV pair rules (view germline__snv_cnv__comphet_cnv), joined on gene and position.
+CREATE TABLE IF NOT EXISTS <shared_db>.ensembl_cds (
     `chromosome` varchar(10) NULL COMMENT "",
     `start` bigint(20) NULL COMMENT "",
     `end` bigint(20) NULL COMMENT "",
@@ -38,7 +39,9 @@ CREATE TABLE IF NOT EXISTS ensembl_cds (
     ) ENGINE=OLAP
     DUPLICATE KEY(`chromosome`, `start`);
 
-CREATE TABLE IF NOT EXISTS ensembl_mane_transcript (
+-- The MANE Select and MANE Plus Clinical transcripts (exons, UTRs and introns in one span), from the
+-- `ensembl_transcript_v1` contract. Read by the SNV x CNV pair rules (views germline__snv_cnv__comphet_cnv and _snv).
+CREATE TABLE IF NOT EXISTS <shared_db>.ensembl_mane_transcript (
     `chromosome` varchar(10) NULL COMMENT "",
     `start` bigint(20) NULL COMMENT "",
     `end` bigint(20) NULL COMMENT "",
@@ -50,7 +53,14 @@ CREATE TABLE IF NOT EXISTS ensembl_mane_transcript (
     ) ENGINE=OLAP
     DUPLICATE KEY(`chromosome`, `start`);
 
--- Step 2, every {tenant}_tenant database.
+
+-- ---------------------------------------------------------------------------------------------------
+-- 2. Each tenant database: the pairs, rebuilt whole by radiant-import-part and the re-annotation.
+-- ---------------------------------------------------------------------------------------------------
+
+-- One row per eligible SNV x CNV x gene of a proband sequencing, with its status and the rule that gave it.
+-- Rebuilt whole by germline_snv_cnv_comphet_insert.sql. Laid out like germline__snv__comphet: one part and one
+-- sequencing are read through the sort key, and the join to the SNV occurrences on locus_id stays local.
 CREATE TABLE IF NOT EXISTS germline__snv_cnv__comphet
 (
     part         INT          NOT NULL,
@@ -72,12 +82,21 @@ PROPERTIES (
     "colocate_with" = "<COLOCATE_GROUP>"
 );
 
--- Step 2, continued: the rules of the pairs, in three views, in this order (each reads the ones before): the CNV
--- sides, the SNV sides, the pairs with their status. Copies of
--- sql/radiant/init/germline_snv_cnv_comphet_{cnv,snv,pair}_create_table.sql, whose comments explain each rule.
 
+-- ---------------------------------------------------------------------------------------------------
+-- 3a. Each tenant database: rule view 1 of 3, the CNV sides that can pair.
+-- ---------------------------------------------------------------------------------------------------
+
+-- SNV x CNV compound hets (RAD-605), view 1 of 3: the CNV sides that can pair, one row per CNV x gene of a proband in
+-- a case. Every CNV rule (P2, C1 to C4, Q1, X1) is here, one CTE per step: run a CTE alone to see what it keeps.
+-- germline__snv_cnv__comphet_snv reads it, then germline__snv_cnv__comphet_pair, then
+-- germline_snv_cnv_comphet_insert.sql. A NULL frequency (absent from gnomAD, no non-affected patient for the strategy)
+-- passes its rule, like 0.
 CREATE VIEW IF NOT EXISTS germline__snv_cnv__comphet_cnv AS
 WITH
+-- The germline tasks of the probands, one row per case and task. A sequencing can be in several cases, with another
+-- role or other parents in each: a pair never mixes two cases. The staging table is shared: the tenant's occurrences
+-- keep its own (a seq_id belongs to one tenant).
 proband_task AS (
     SELECT tenant_code, case_id, seq_id, task_id, task_type, experimental_strategy, sex
     FROM <shared_db>.staging_sequencing_experiment
@@ -85,6 +104,8 @@ proband_task AS (
       AND family_role = 'proband'
       AND NOT deleted
 ),
+-- The CNV set of each proband in each case: the slivar set (CNV annotation task, with the parental origin) when the
+-- case has one, else the DRAGEN set. The latest task when there are several.
 cnv_set AS (
     SELECT *
     FROM (
@@ -98,6 +119,9 @@ cnv_set AS (
     ) ranked
     WHERE set_rank = 1
 ),
+-- X1: the probands with one chrX only (45,X): their PASS CN = 1 calls cover at least 0.9 of it (156 040 895 bases in
+-- GRCh38). They have one allele of each chrX gene, PARs included, so no compound het. `covered_to` is the furthest
+-- end of the calls before this one: overlapping calls count once.
 x_loss AS (
     SELECT case_id, seq_id
     FROM (
@@ -110,6 +134,8 @@ x_loss AS (
     GROUP BY case_id, seq_id
     HAVING SUM(GREATEST(`end` - GREATEST(`start`, COALESCE(covered_to, 0)), 0)) >= 0.9 * 156040895
 ),
+-- C1 (CN = 1, or CN >= 3: the breakpoint part is checked per gene at the end), C2 (CN = 0 fails C1), C3, C4, Q1, and
+-- no pair on chrY, nor on chrX for an X-wide loss (X1).
 cnv AS (
     SELECT o.tenant_code, o.case_id, o.seq_id, o.task_id, o.cnv_id, o.chromosome, o.`start`, o.`end`, o.cn, o.cipos,
            o.ciend, o.parental_origin, o.sex
@@ -124,6 +150,8 @@ cnv AS (
       AND COALESCE(CASE o.experimental_strategy WHEN 'wgs' THEN f.pf_wgs_not_affected
                                                  WHEN 'wxs' THEN f.pf_wxs_not_affected END, 0) < 0.05
 ),
+-- P1 and P2: the region G of each gene, its MANE transcripts (exons, UTRs, introns) merged, with the 5 kb upstream of
+-- their start (VEP's default upstream_gene_variant distance).
 gene_region AS (
     SELECT gene_id, chromosome,
            MIN(CASE WHEN strand = '+' THEN `start` - 5000 ELSE `start` END) AS `start`,
@@ -131,6 +159,10 @@ gene_region AS (
     FROM <shared_db>.ensembl_mane_transcript
     GROUP BY gene_id, chromosome
 ),
+-- P2 is a range join: both sides get one row per 1 Mb bin they cover, so a CNV meets only the genes of its own
+-- bins (as in the nb_snv count of the CNV occurrence insert). A gene over a bin edge can match twice: the GROUP BY
+-- removes it. X1: on chrX, a male or `unknown` sex proband keeps a gene only when the CNV overlaps it inside PAR1 or
+-- PAR2 (GRCh38).
 cnv_gene AS (
     SELECT c.case_id, c.seq_id, c.task_id, c.cnv_id, r.gene_id,
            ANY_VALUE(c.tenant_code) AS tenant_code, ANY_VALUE(c.chromosome) AS chromosome,
@@ -151,6 +183,7 @@ cnv_gene AS (
        OR LEAST(c.`end`, r.`end`, 156030895) >= GREATEST(c.`start`, r.`start`, 155701383)
     GROUP BY c.case_id, c.seq_id, c.task_id, c.cnv_id, r.gene_id
 ),
+-- T0 input: the CNVs that overlap a CDS segment of a MANE transcript of the gene.
 cds_hit AS (
     SELECT DISTINCT c.seq_id, c.task_id, c.cnv_id, c.gene_id
     FROM cnv_gene c
@@ -158,6 +191,8 @@ cds_hit AS (
          AND x.`start` <= c.`end` AND x.`end` >= c.`start`
     WHERE x.is_mane_select OR x.is_mane_plus_clinical
 )
+-- C1 for a gain: at least one breakpoint inside G. A gain that contains all of G has none, so it fails (C2). A gain
+-- with only one breakpoint inside G usually leaves a whole copy of G: T5a, not T5, in the pair view.
 SELECT c.tenant_code, c.case_id, c.seq_id, c.task_id, c.cnv_id, c.gene_id, c.chromosome, c.`start`, c.`end`, c.cn,
        c.cipos, c.ciend, c.parental_origin, c.gene_start, c.gene_end,
        h.cnv_id IS NOT NULL                              AS on_cds,
@@ -166,8 +201,17 @@ FROM cnv_gene c
 LEFT JOIN cds_hit h ON h.seq_id = c.seq_id AND h.task_id = c.task_id AND h.cnv_id = c.cnv_id AND h.gene_id = c.gene_id
 WHERE c.cn = 1 OR c.`start` > c.gene_start OR c.`end` < c.gene_end;
 
+
+-- ---------------------------------------------------------------------------------------------------
+-- 3b. Each tenant database: rule view 2 of 3, the SNV sides that can pair. Reads 3a.
+-- ---------------------------------------------------------------------------------------------------
+
+-- SNV x CNV compound hets (RAD-605), view 2 of 3: the SNV sides that can pair, one row per SNV x gene of a proband in
+-- a case. Every SNV rule (P1, S1, S2, Q1, X1) is here, one CTE per step. Only the probands with a CNV side in
+-- germline__snv_cnv__comphet_cnv. A NULL frequency passes its rule, like 0.
 CREATE VIEW IF NOT EXISTS germline__snv_cnv__comphet_snv AS
 WITH
+-- The germline tasks of the probands, as in germline__snv_cnv__comphet_cnv.
 proband_task AS (
     SELECT tenant_code, case_id, seq_id, task_id, experimental_strategy, sex
     FROM <shared_db>.staging_sequencing_experiment
@@ -175,6 +219,8 @@ proband_task AS (
       AND family_role = 'proband'
       AND NOT deleted
 ),
+-- Q1 (the quality gate of the frequencies), S2, X1, on the probands that have a CNV side only. Occurrence, variant
+-- and consequence are colocated on locus_id.
 snv AS (
     SELECT p.tenant_code, p.case_id, o.part, o.seq_id, o.task_id, o.locus_id, o.ad_ratio, o.ad_total, o.zygosity,
            o.parental_origin, v.`start`
@@ -193,6 +239,10 @@ snv AS (
       AND COALESCE(CASE p.experimental_strategy WHEN 'wgs' THEN v.germline_pf_wgs_not_affected
                                                  WHEN 'wxs' THEN v.germline_pf_wxs_not_affected END, 0) < 0.05
 )
+-- P1 and S1, one row per gene even when both of its MANE transcripts match. vep_impact is the impact of the most
+-- severe term of the consequence, so HIGH or MODERATE means it holds a HIGH or MODERATE term. The four splice terms
+-- are LOW in VEP. A synonymous variant needs SpliceAI. spliceai_ds is FLOAT: a stored 0.2 reads 0.2000000030, so it is
+-- rounded back before the comparison.
 SELECT s.tenant_code, s.case_id, s.part, s.seq_id, s.task_id, s.locus_id, m.gene_id,
        ANY_VALUE(c.symbol) AS symbol,
        ANY_VALUE(s.ad_ratio) AS ad_ratio, ANY_VALUE(s.ad_total) AS ad_total, ANY_VALUE(s.zygosity) AS zygosity,
@@ -207,6 +257,15 @@ WHERE (c.is_mane_select OR c.is_mane_plus)
        OR ROUND(c.spliceai_ds, 6) > 0.2)
 GROUP BY s.tenant_code, s.case_id, s.part, s.seq_id, s.task_id, s.locus_id, m.gene_id;
 
+
+-- ---------------------------------------------------------------------------------------------------
+-- 3c. Each tenant database: rule view 3 of 3, the pairs and their status. Reads 3a, 3b.
+-- ---------------------------------------------------------------------------------------------------
+
+-- SNV x CNV compound hets (RAD-605), view 3 of 3: every pair of a SNV side and a CNV side of the same case and gene,
+-- with the first status row (T0 to T6) that matches. T6 (cis) stays here, for tracking:
+-- germline_snv_cnv_comphet_insert.sql leaves it out. ad_ratio is FLOAT: a stored 0.9 reads 0.8999999762, so it is
+-- rounded back before the comparison.
 CREATE VIEW IF NOT EXISTS germline__snv_cnv__comphet_pair AS
 SELECT tenant_code, case_id, part, seq_id, snv_task_id, locus_id, cnv_task_id, cnv_id, gene_id, symbol,
        CASE WHEN status_rule IN ('T1', 'T5') THEN 'HC' ELSE 'HC_CANDIDATE' END AS status,
@@ -245,18 +304,18 @@ FROM (
 
 
 -- ---------------------------------------------------------------------------------------------------
--- Post-checks, read-only.
+-- 4. Post-checks, read-only.
 -- ---------------------------------------------------------------------------------------------------
+
+-- Base database:
+--   SHOW TABLES LIKE 'ensembl_cds';                        -- one row
+--   SHOW TABLES LIKE 'ensembl_mane_transcript';            -- one row
 --
---   SHOW TABLES LIKE 'ensembl_cds';                  -- in the base database: one row
---   SHOW TABLES LIKE 'ensembl_mane_transcript';      -- in the base database: one row
---   SHOW TABLES LIKE 'germline__snv_cnv__comphet';   -- in each tenant database: one row
---   SHOW CREATE TABLE germline__snv_cnv__comphet;    -- in each tenant database: the same `colocate_with` as
---                                                    -- SHOW CREATE TABLE germline__snv__occurrence
---   SHOW TABLES LIKE 'germline__snv_cnv__comphet_%'; -- in each tenant database: three rows
---   SELECT count(*) FROM germline__snv_cnv__comphet_pair;  -- in each tenant database: succeeds
+-- Each tenant database:
+--   SHOW TABLES LIKE 'germline__snv_cnv__comphet%';        -- four rows: the table and the three views
+--   SHOW CREATE TABLE germline__snv_cnv__comphet;          -- same `colocate_with` as germline__snv__occurrence
+--   SELECT count(*) FROM germline__snv_cnv__comphet_pair;  -- succeeds
 --
--- After the next radiant-import-open-data run (its gate runs a source with no ledger row, so no force_import):
---
---   SELECT count(*) FROM ensembl_cds;                -- more than 0
---   SELECT count(*) FROM ensembl_mane_transcript;    -- more than 0
+-- Base database, after the next radiant-import-open-data run (no force_import: a source with no ledger row runs):
+--   SELECT count(*) FROM ensembl_cds;                      -- more than 0
+--   SELECT count(*) FROM ensembl_mane_transcript;          -- more than 0

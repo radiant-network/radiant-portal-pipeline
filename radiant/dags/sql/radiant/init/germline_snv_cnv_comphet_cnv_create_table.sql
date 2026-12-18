@@ -70,9 +70,10 @@ gene_region AS (
     FROM {{ mapping.starrocks_ensembl_mane_transcript }}
     GROUP BY gene_id, chromosome
 ),
--- P2 is a range join: both sides get one row per 1 Mb bin they cover, so a CNV meets only the genes of its own bins (as
--- in the nb_snv count of the CNV occurrence insert). A gene over a bin edge can match twice: the GROUP BY removes it.
--- X1: on chrX, a male or `unknown` sex proband keeps a gene only when the CNV overlaps it inside PAR1 or PAR2 (GRCh38).
+-- P2 is a range join: both sides get one row per 1 Mb bin they cover, so a CNV meets only the genes of its own
+-- bins (as in the nb_snv count of the CNV occurrence insert). A gene over a bin edge can match twice: the GROUP BY
+-- removes it. X1: on chrX, a male or `unknown` sex proband keeps a gene only when the CNV overlaps it inside PAR1 or
+-- PAR2 (GRCh38).
 cnv_gene AS (
     SELECT c.case_id, c.seq_id, c.task_id, c.cnv_id, r.gene_id,
            ANY_VALUE(c.tenant_code) AS tenant_code, ANY_VALUE(c.chromosome) AS chromosome,
