@@ -103,6 +103,9 @@ def _snapshot_literal(snapshot: int | str | None) -> str:
     return "" if snapshot in (None, LEGACY) else str(snapshot)
 
 
+# hgnc_gene_lookup is built from these. Both SNV statements compute `hgnc_id` from it and join on the result.
+HGNC_SOURCES = ("iceberg_hgnc", "iceberg_hgnc_withdrawn", "iceberg_hgnc_xref")
+
 REANNOTATION_SOURCES = {
     # snv_staging_variant_reannotate.sql:42-47
     "snv_variant": {
@@ -112,12 +115,14 @@ REANNOTATION_SOURCES = {
         "iceberg_gnomad_joint",
         "iceberg_omim_gene_set",
         "iceberg_topmed_bravo",
+        *HGNC_SOURCES,
     },
     # snv_consequence_reannotate.sql:66-72
     "snv_consequence": {
         "iceberg_dbnsfp",
         "iceberg_gnomad_constraint",
         "iceberg_spliceai",
+        *HGNC_SOURCES,
     },
     # {germline,somatic}_cnv_occurrence_reannotate_partition.sql -- cytoband is a broker load with
     # no Iceberg source at all, so it cannot be watched here and never gates anything.

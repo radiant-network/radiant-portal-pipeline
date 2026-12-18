@@ -66,8 +66,8 @@ anything new to annotate against. Each statement in a gated-out branch skips its
 
 | Branch | Watches | Statements it gates |
 |:--|:--|:--|
-| **snv_variant** | 1000_genomes, clinvar, dbsnp, gnomad_joint, omim_gene_set, topmed_bravo | The staging-variant re-annotation and both snv\_\_variant inserts. **recompute_frequencies** also opens the two inserts |
-| **snv_consequence** | dbnsfp, gnomad_constraint, spliceai | The consequence re-annotation and both consequence-filter inserts |
+| **snv_variant** | 1000_genomes, clinvar, dbsnp, gnomad_joint, omim_gene_set, topmed_bravo, hgnc, hgnc_withdrawn, hgnc_xref | The staging-variant re-annotation and both snv\_\_variant inserts. **recompute_frequencies** also opens the two inserts |
+| **snv_consequence** | dbnsfp, gnomad_constraint, spliceai, hgnc, hgnc_withdrawn, hgnc_xref | The consequence re-annotation and both consequence-filter inserts |
 | **cnv_occurrence** | ensembl_gene, gnomad_sv | Germline then somatic CNV occurrences. **recompute_frequencies** also opens them |
 
 The watch lists live in **REANNOTATION_SOURCES** in radiant.tasks.data.open_data and are copied
@@ -79,9 +79,13 @@ A watched source only moves a gate if it has an OpenDataLake contract. A source 
 RADIANT_OPEN_DATA_USE_LEGACY_TABLES is read straight off the legacy Radiant catalog, carries no ref
 and no snapshot, and cannot open a gate while it is held — so the gate gets narrower as an
 environment holds more back, never wrong. Cytoband cannot be watched at all: it is a broker load
-with no Iceberg source anywhere. **clinvar_rcv**, **ensembl_transcript**, **mane**, **hgnc**,
-**hgnc_withdrawn**, **hgnc_xref**, **clingen_dosage_gene**, **clingen_dosage_region** and **ucsc_simple_repeat**
+with no Iceberg source anywhere. **clinvar_rcv**, **ensembl_transcript**, **mane**,
+**clingen_dosage_gene**, **clingen_dosage_region** and **ucsc_simple_repeat**
 have a contract but no re-annotation statement reads them, so they are deliberately absent.
+
+The three HGNC sources are watched through **hgnc_gene_lookup**, which is built from them: both SNV
+re-annotations compute `hgnc_id` from it, then match SpliceAI and the OMIM inheritance on the result. A new
+HGNC release therefore opens both SNV branches, and the CNV one with them.
 
 ### The signal is the Iceberg snapshot, not dataset_version
 

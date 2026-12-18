@@ -13,6 +13,9 @@
 -- directly; that would silently drop every RefSeq row's scores and flip `scores_from_mane_pair`, so the
 -- ingest rule wins.
 --
+-- `hgnc_id` is computed again from the current lookup, by the ingest rule, so every row reflects one HGNC
+-- release. The SpliceAI join reads the new value, not the stored one.
+--
 INSERT INTO {{ mapping.starrocks_snv_consequence }}
 SELECT
     c.locus_id,
@@ -56,7 +59,8 @@ SELECT
     c.dna_change,
     c.cds_start,
     c.cds_end,
-    c.gene_id
+    c.gene_id,
+    COALESCE(by_gene.hgnc_id, by_symbol.hgnc_id) AS hgnc_id
 FROM (
     SELECT
         con.*,
@@ -69,7 +73,12 @@ FROM (
 LEFT JOIN {{ mapping.starrocks_dbnsfp }} d
     ON d.locus_id = c.locus_id
    AND d.ensembl_transcript_id = c.score_transcript_id
+LEFT JOIN [BROADCAST] {{ mapping.starrocks_hgnc_gene_lookup }} by_gene
+       ON by_gene.id_type IN ('ensembl', 'entrez') AND by_gene.id = c.gene_id
+LEFT JOIN [BROADCAST] {{ mapping.starrocks_hgnc_gene_lookup }} by_symbol
+       ON by_symbol.id_type = 'symbol' AND by_symbol.id = c.symbol AND by_symbol.matched_by IN ('current', 'previous')
 LEFT JOIN {{ mapping.starrocks_spliceai }} sp
-    ON sp.locus_id = c.locus_id AND sp.symbol = c.symbol
+    ON sp.locus_id = c.locus_id
+   AND COALESCE(sp.hgnc_id, sp.symbol) = COALESCE(by_gene.hgnc_id, by_symbol.hgnc_id, c.symbol)
 LEFT JOIN [BROADCAST] {{ mapping.starrocks_gnomad_constraint }} gc
     ON gc.transcript_id = c.score_transcript_id
