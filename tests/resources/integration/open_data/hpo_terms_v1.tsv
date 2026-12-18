@@ -1,7 +1,8 @@
-id	name	parents	alt_ids
-HP:0000001	All	[]	[]
-HP:0000118	Phenotypic abnormality	"[""HP:0000001""]"	[]
-HP:0000002	Abnormality of body height	"[""HP:0001507""]"	[]
-HP:0000003	Multicystic kidney dysplasia	"[""HP:0000107"", ""HP:0012210""]"	"[""HP:0004715""]"
+id	name	parents	alt_ids	name_fr
+HP:0000001	All	[]	[]	Tous
+HP:0000118	Phenotypic abnormality	"[""HP:0000001""]"	[]	Anomalie phénotypique
+HP:0000002	Abnormality of body height	"[""HP:0001507""]"	[]	Anomalie de la taille corporelle
+HP:0000003	Multicystic kidney dysplasia	"[""HP:0000107"", ""HP:0012210""]"	"[""HP:0004715""]"	Polykystose rénale
 HP:0000004	obsolete Onset and clinical course	[]	[]
 HP:0000008	Abnormal morphology of female internal genitalia	"[""HP:0000812""]"	"[""HP:0000013"", ""HP:0000015""]"
+HP:0001698	Pericardial effusion	"[""HP:0001697""]"	[]	épanchement péricardique

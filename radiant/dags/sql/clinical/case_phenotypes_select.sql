@@ -14,7 +14,7 @@
 SELECT oc.case_id,
        oc.patient_id,
        oc.code_value          AS hpo_id,
-       h.name                 AS hpo_label,
+       h.name_en              AS hpo_label,
        oc.onset_code,
        oc.interpretation_code
 FROM {{ mapping.clinical_obs_categorical }} oc
