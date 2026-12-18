@@ -92,6 +92,17 @@ def test_a_variant_rebuild_drags_the_cnv_rebuild_with_it(state):
     assert gates["snv_consequence"] is False
 
 
+@pytest.mark.parametrize("hgnc_source", ["iceberg_hgnc", "iceberg_hgnc_withdrawn", "iceberg_hgnc_xref"])
+def test_an_hgnc_source_opens_both_snv_branches(state, hgnc_source):
+    """Both SNV statements compute `hgnc_id` from the lookup these three build, and join on the result."""
+    state(_all_contract() | {hgnc_source: 101}, _recorded_at())
+
+    gates = branches_to_reannotate(_CONF)
+    assert gates["snv_variant"] is True
+    assert gates["snv_consequence"] is True
+    assert gates["cnv_occurrence"] is True
+
+
 def test_a_cnv_source_alone_leaves_the_snv_branches_alone(state):
     state(_all_contract() | {_CNV_SOURCE: 101}, _recorded_at())
 
