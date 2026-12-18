@@ -28,17 +28,6 @@ CREATE TABLE IF NOT EXISTS ${shared_db}.snv__consequence (
 PRIMARY KEY (locus_id, symbol, transcript_id)
 DISTRIBUTED BY HASH(locus_id) BUCKETS 10;
 
-CREATE TABLE IF NOT EXISTS ${shared_db}.dbnsfp_v1 (
-    chromosome VARCHAR(10) NOT NULL,
-    start BIGINT NOT NULL,
-    reference VARCHAR(1000) NOT NULL,
-    alternate VARCHAR(1000) NOT NULL,
-    ensembl_transcript_id VARCHAR(128) NULL,
-    BayesDel_noAF_score DOUBLE NULL
-)
-DUPLICATE KEY (chromosome, start)
-DISTRIBUTED BY HASH(start) BUCKETS 1;
-
 CREATE TABLE IF NOT EXISTS ${shared_db}.gnomad_joint_v1 (
     chromosome VARCHAR(10) NOT NULL,
     start BIGINT NOT NULL,
@@ -52,7 +41,8 @@ DISTRIBUTED BY HASH(start) BUCKETS 1;
 CREATE TABLE IF NOT EXISTS ${shared_db}.dbnsfp (
     locus_id BIGINT NOT NULL,
     ensembl_transcript_id VARCHAR(128) NOT NULL,
-    revel_score FLOAT NULL
+    revel_score FLOAT NULL,
+    bayesdel_noaf_score DOUBLE NULL
 )
 DUPLICATE KEY (locus_id)
 DISTRIBUTED BY HASH(locus_id) BUCKETS 1;
@@ -185,12 +175,12 @@ DUPLICATE KEY (symbol, panel)
 DISTRIBUTED BY HASH(symbol) BUCKETS 1;
 
 CREATE TABLE IF NOT EXISTS ${shared_db}.gnomad_constraint (
-    transcript VARCHAR(128) NULL,
+    transcript_id VARCHAR(128) NULL,
     cds_length BIGINT NULL,
-    mis_z_score DOUBLE NULL
+    mis_z DOUBLE NULL
 )
-DUPLICATE KEY (transcript)
-DISTRIBUTED BY HASH(transcript) BUCKETS 1;
+DUPLICATE KEY (transcript_id)
+DISTRIBUTED BY HASH(transcript_id) BUCKETS 1;
 
 CREATE TABLE IF NOT EXISTS ${shared_db}.ensembl_exon_by_gene (
     gene_id VARCHAR(128) NULL,
@@ -205,3 +195,11 @@ CREATE TABLE IF NOT EXISTS ${shared_db}.ensembl_exon_by_gene (
 )
 DUPLICATE KEY (gene_id, exon_id)
 DISTRIBUTED BY HASH(gene_id) BUCKETS 1;
+
+CREATE TABLE IF NOT EXISTS ${shared_db}.hpo_term (
+    id VARCHAR(16) NULL,
+    parents ARRAY<VARCHAR(16)> NULL,
+    alt_ids ARRAY<VARCHAR(16)> NULL
+)
+DUPLICATE KEY (id)
+DISTRIBUTED BY HASH(id) BUCKETS 1;

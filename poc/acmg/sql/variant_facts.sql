@@ -262,14 +262,11 @@ gene_revel AS (
 -- BayesDel noAF of each classified missense, from dbNSFP: the classified transcript's, else the locus's best.
 bayesdel AS (
     SELECT k.locus_id, k.transcript_id,
-        coalesce(max(IF(d.ensembl_transcript_id = k.transcript_id, d.BayesDel_noAF_score, NULL)),
-            max(d.BayesDel_noAF_score)) AS score
+        coalesce(max(IF(d.ensembl_transcript_id = k.transcript_id, d.bayesdel_noaf_score, NULL)),
+            max(d.bayesdel_noaf_score)) AS score
     FROM classified k
     JOIN ${shared_db}.snv__consequence c ON c.locus_id = k.locus_id AND c.transcript_id = k.transcript_id
-    JOIN ${tenant_db}.snv__variant v ON v.locus_id = k.locus_id
-    JOIN ${dbnsfp_table} d
-        ON d.start = v.start AND d.reference = v.reference AND d.alternate = v.alternate
-        AND replace(d.chromosome, 'chr', '') = replace(v.chromosome, 'chr', '')
+    JOIN ${shared_db}.dbnsfp d ON d.locus_id = k.locus_id
     WHERE array_contains(c.consequences, 'missense_variant')
     GROUP BY k.locus_id, k.transcript_id
 ),
@@ -285,10 +282,10 @@ gnomad_faf AS (
 ),
 -- CDS length and missense Z of each classified transcript, from the gnomAD constraint metrics.
 cds AS (
-    SELECT transcript AS transcript_id, max(cds_length) AS cds_length, max(mis_z_score) AS mis_z
-    FROM ${constraint_table}
-    WHERE transcript IN (SELECT transcript_id FROM classified)
-    GROUP BY transcript
+    SELECT transcript_id, max(cds_length) AS cds_length, max(mis_z) AS mis_z
+    FROM ${shared_db}.gnomad_constraint
+    WHERE transcript_id IN (SELECT transcript_id FROM classified)
+    GROUP BY transcript_id
 )
 SELECT
     c.locus_id,

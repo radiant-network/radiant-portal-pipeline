@@ -121,12 +121,6 @@ def scope(args, rs: Ruleset) -> dict:
     for key in ("shared_db", "tenant_db", "output_db", "tenant_code", "clinical_db"):
         if not IDENTIFIERS[key].fullmatch(getattr(args, key)):
             raise ValueError(f"invalid {key}: {getattr(args, key)!r}")
-    constraint_table = getattr(args, "constraint_table", None) or f"{args.shared_db}.gnomad_constraint"
-    if not IDENTIFIERS["constraint_table"].fullmatch(constraint_table):
-        raise ValueError(f"invalid constraint_table: {constraint_table!r}")
-    dbnsfp_table = getattr(args, "dbnsfp_table", None) or f"{args.shared_db}.dbnsfp_v1"
-    if not IDENTIFIERS["dbnsfp_table"].fullmatch(dbnsfp_table):
-        raise ValueError(f"invalid dbnsfp_table: {dbnsfp_table!r}")
     gnomad_joint_table = getattr(args, "gnomad_joint_table", None) or f"{args.shared_db}.gnomad_joint_v1"
     if not IDENTIFIERS["gnomad_joint_table"].fullmatch(gnomad_joint_table):
         raise ValueError(f"invalid gnomad_joint_table: {gnomad_joint_table!r}")
@@ -169,8 +163,6 @@ def scope(args, rs: Ruleset) -> dict:
         "output_db": args.output_db,
         "tenant_code": args.tenant_code,
         "clinical_db": args.clinical_db,
-        "constraint_table": constraint_table,
-        "dbnsfp_table": dbnsfp_table,
         "gnomad_joint_table": gnomad_joint_table,
         "gnomad_frequency": GNOMAD_FREQUENCY[rs.frequency.gnomad_metric],
         "ruleset_version": rs.version,
@@ -378,7 +370,11 @@ def load_phenotype(params: dict, rs: Ruleset, prefix: str, s3, symbols: pl.DataF
     with connect() as conn, conn.cursor() as cur:
         cur.execute(sql("phenotype_facts.sql", **params))
         patients = pl.DataFrame(cur.fetchall(), schema={"case": pl.Int64, "hpo_id": pl.String}, orient="row")
-    closure, alt = hpo.ontology(read_text(s3, hpo.ONTOLOGY))
+        cur.execute(f"SELECT id, parents, alt_ids FROM {params['shared_db']}.hpo_term")
+        rows = cur.fetchall()
+    # StarRocks returns arrays as JSON text.
+    closure, alt = hpo.closure({t: json.loads(p) for t, p, _ in rows},
+                               [(a, t) for t, _, alts in rows for a in json.loads(alts)])
     terms = hpo.gene_terms(closure, hgnc.normalize(hpo.annotations(read_text(s3, hpo.GENES)), symbols))
     genes = (
         hpo.similarity(hpo.normalize(patients, alt), closure, terms)
@@ -519,10 +515,6 @@ def main() -> None:
     parser.add_argument("--tenant-db", default="acmg_poc")
     parser.add_argument("--tenant-code", default="acmg_poc", help="tenant_code of staging_sequencing_experiment")
     parser.add_argument("--clinical-db", default="radiant_jdbc.public", help="catalog.database of obs_categorical")
-    parser.add_argument("--constraint-table", help="gnomAD constraint metrics with transcript and cds_length"
-                        " (default: <shared-db>.gnomad_constraint), an Iceberg one may end with VERSION AS OF '<ref>'")
-    parser.add_argument("--dbnsfp-table", help="dbNSFP with coordinates, ensembl_transcript_id and BayesDel_noAF_score"
-                        " (default: <shared-db>.dbnsfp_v1), an Iceberg one may end with VERSION AS OF '<ref>'")
     parser.add_argument("--gnomad-joint-table", help="gnomAD joint with coordinates and faf95_max_joint"
                         " (default: <shared-db>.gnomad_joint_v1), an Iceberg one may end with VERSION AS OF '<ref>'")
     args = parser.parse_args()

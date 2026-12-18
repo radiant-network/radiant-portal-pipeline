@@ -1,4 +1,5 @@
-"""Phenotype similarity of a patient to each gene, from the two HPO downloads copied under s3://<bucket>/hpo/ (see
+"""Phenotype similarity of a patient to each gene, from the HPO ontology (radiant.hpo_term, or hp.obo for the simulation)
+and the gene annotations copied under s3://<bucket>/hpo/ (see
 README): Resnik, best-match average from the patient's terms to the gene's (Köhler 2009, Phenomizer)."""
 
 import math
@@ -31,7 +32,11 @@ def ontology(text: str) -> tuple[pl.DataFrame, pl.DataFrame]:
         elif line.strip() == "is_obsolete: true":
             obsolete = True
             parents.pop(term, None)
+    return closure(parents, alt_ids)
 
+
+def closure(parents: dict[str, list[str]], alt_ids: list[tuple[str, str]]) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """ontology() from each term's direct parents and its (alt_id, term) pairs, obsolete terms left out."""
     ancestors: dict[str, set[str]] = {}
 
     def up(t: str) -> set[str]:
@@ -41,9 +46,9 @@ def ontology(text: str) -> tuple[pl.DataFrame, pl.DataFrame]:
 
     phenotypic = {t for t in parents if PHENOTYPIC_ABNORMALITY in up(t)}
     pairs = [(t, a) for t in phenotypic for a in up(t) if a in phenotypic]
-    closure = pl.DataFrame(pairs, schema=["term", "ancestor"], orient="row")
+    closed = pl.DataFrame(pairs, schema=["term", "ancestor"], orient="row")
     alt = pl.DataFrame(alt_ids, schema=["alt_id", "term"], orient="row").filter(pl.col("term").is_in(list(parents)))
-    return closure, alt
+    return closed, alt
 
 
 def annotations(text: str) -> pl.DataFrame:

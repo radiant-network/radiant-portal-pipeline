@@ -28,7 +28,6 @@ def test_exon_3p_nt_follows_the_strand():
     classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence"
     query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
                 clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2, critical_min_stars=2,
-                constraint_table=f"{DB}.gnomad_constraint", dbnsfp_table=f"{DB}.dbnsfp_v1",
                 gnomad_joint_table=f"{DB}.gnomad_joint_v1", gnomad_frequency="g.af")
     with connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT locus_id, exon_3p_nt FROM ({query}) f ORDER BY locus_id")
@@ -47,7 +46,6 @@ def test_in_repeat_flags_in_frame_indels_overlapping_a_repeat():
     classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence"
     query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
                 clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2, critical_min_stars=2,
-                constraint_table=f"{DB}.gnomad_constraint", dbnsfp_table=f"{DB}.dbnsfp_v1",
                 gnomad_joint_table=f"{DB}.gnomad_joint_v1", gnomad_frequency="g.af")
     with connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT locus_id, in_repeat FROM ({query}) f ORDER BY locus_id")
@@ -74,7 +72,6 @@ def test_stop_codon_splice_exon_critical_region_and_functional_repeat():
     classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence"
     query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
                 clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2, critical_min_stars=2,
-                constraint_table=f"{DB}.gnomad_constraint", dbnsfp_table=f"{DB}.dbnsfp_v1",
                 gnomad_joint_table=f"{DB}.gnomad_joint_v1", gnomad_frequency="g.af")
     with connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT locus_id, ptc_exons_from_end, ptc_3p_nt, splice_exons_from_end, plp_lof_3p, in_repeat,"
@@ -92,7 +89,7 @@ def test_stop_codon_splice_exon_critical_region_and_functional_repeat():
 
 def test_removed_fraction_from_the_first_changed_residue():
     # T1: 300 nt of CDS (100 codons).
-    execute(f"INSERT INTO {DB}.gnomad_constraint (transcript, cds_length) VALUES ('T1', 300)")
+    execute(f"INSERT INTO {DB}.gnomad_constraint (transcript_id, cds_length) VALUES ('T1', 300)")
     execute(f"INSERT INTO {DB}.snv__variant (locus_id, chromosome, start) VALUES (1, '1', 10), (2, '1', 20), (3, '1', 30)")
     execute(f"INSERT INTO {DB}.snv__consequence (locus_id, symbol, transcript_id, consequences, aa_change) VALUES"
             f" (1, 'G1', 'T1', ['stop_gained'], 'p.Gln84Ter'), (2, 'G1', 'T1', ['frameshift_variant'], 'p.Arg10GlyfsTer60'),"
@@ -100,7 +97,6 @@ def test_removed_fraction_from_the_first_changed_residue():
     classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence"
     query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
                 clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2, critical_min_stars=2,
-                constraint_table=f"{DB}.gnomad_constraint", dbnsfp_table=f"{DB}.dbnsfp_v1",
                 gnomad_joint_table=f"{DB}.gnomad_joint_v1", gnomad_frequency="g.af")
     with connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT locus_id, round(removed_fraction, 2) FROM ({query}) f ORDER BY locus_id")
@@ -125,7 +121,6 @@ def test_clinvar_plp_submitters_and_pmids():
     classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence"
     query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
                 clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2, critical_min_stars=2,
-                constraint_table=f"{DB}.gnomad_constraint", dbnsfp_table=f"{DB}.dbnsfp_v1",
                 gnomad_joint_table=f"{DB}.gnomad_joint_v1", gnomad_frequency="g.af")
     with connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT locus_id, clinvar_plp_submitters, clinvar_pmids FROM ({query}) f ORDER BY locus_id")
@@ -143,7 +138,6 @@ def test_revel_from_another_transcript_of_the_same_gene():
     classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence WHERE transcript_id = 'T1'"
     query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
                 clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2, critical_min_stars=2,
-                constraint_table=f"{DB}.gnomad_constraint", dbnsfp_table=f"{DB}.dbnsfp_v1",
                 gnomad_joint_table=f"{DB}.gnomad_joint_v1", gnomad_frequency="g.af")
     with connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT locus_id, round(revel_score, 2), revel_other_transcript FROM ({query}) f ORDER BY locus_id")
@@ -167,7 +161,6 @@ def test_gene_missense_submitted_plp_counts_conflicts_with_a_plp_submission():
     classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence"
     query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
                 clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2, critical_min_stars=2,
-                constraint_table=f"{DB}.gnomad_constraint", dbnsfp_table=f"{DB}.dbnsfp_v1",
                 gnomad_joint_table=f"{DB}.gnomad_joint_v1", gnomad_frequency="g.af")
     with connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT gene_missense_submitted_plp FROM ({query}) f")
@@ -179,13 +172,11 @@ def test_bayesdel_from_dbnsfp_prefers_the_classified_transcript():
             f" (1, '1', 10, 'A', 'G'), (2, '1', 20, 'C', 'T')")
     execute(f"INSERT INTO {DB}.snv__consequence (locus_id, symbol, transcript_id, consequences) VALUES"
             f" (1, 'G1', 'T1', ['missense_variant']), (2, 'G1', 'T1', ['missense_variant'])")
-    execute(f"INSERT INTO {DB}.dbnsfp_v1 (chromosome, start, reference, alternate, ensembl_transcript_id,"
-            f" BayesDel_noAF_score) VALUES ('1', 10, 'A', 'G', 'T1', 0.3), ('1', 10, 'A', 'G', 'T9', 0.6),"
-            f" ('1', 20, 'C', 'T', 'T9', -0.4)")
+    execute(f"INSERT INTO {DB}.dbnsfp (locus_id, ensembl_transcript_id, bayesdel_noaf_score) VALUES"
+            f" (1, 'T1', 0.3), (1, 'T9', 0.6), (2, 'T9', -0.4)")
     classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence"
     query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
                 clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2, critical_min_stars=2,
-                constraint_table=f"{DB}.gnomad_constraint", dbnsfp_table=f"{DB}.dbnsfp_v1",
                 gnomad_joint_table=f"{DB}.gnomad_joint_v1", gnomad_frequency="g.af")
     with connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT locus_id, round(bayesdel_score, 2) FROM ({query}) f ORDER BY locus_id")
@@ -203,7 +194,6 @@ def test_gnomad_faf_replaces_the_af_and_falls_back_on_it():
     classified = f"SELECT locus_id, transcript_id FROM {DB}.snv__consequence"
     query = sql("variant_facts.sql", shared_db=DB, tenant_db=DB, output_db=DB, classified=classified,
                 clinvar_min_stars=0, pm1_window_bp=10, expert_min_stars=2, critical_min_stars=2,
-                constraint_table=f"{DB}.gnomad_constraint", dbnsfp_table=f"{DB}.dbnsfp_v1",
                 gnomad_joint_table=f"{DB}.gnomad_joint_v1", gnomad_frequency="coalesce(gf.faf, g.af)")
     with connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT locus_id, round(gnomad_af, 3) FROM ({query}) f ORDER BY locus_id")

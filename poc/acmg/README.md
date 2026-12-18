@@ -210,6 +210,8 @@ phenotypic HPO terms. Reads a classification run (`--output-db`) and the HPO fil
 | `hp.obo` | https://purl.obolibrary.org/obo/hp.obo |
 | `genes_to_phenotype.txt` | https://github.com/obophenotype/human-phenotype-ontology/releases/latest/download/genes_to_phenotype.txt |
 
+The classification takes the ontology from `<shared-db>.hpo_term` (parents, alt_ids: ETL 1.4.0), the simulation from `hp.obo`.
+
 The simulation is optimistic: a disease's terms are the gene's own annotations (circular). `--cases` takes the
 phenotypes of published cases instead (phenopacket-store, one TSV row per case, gene and observed term), scored against
 an older `--genes-file` release than the cases, so that no case fed the annotations; one simulation per case, the
