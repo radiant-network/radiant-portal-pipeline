@@ -6,6 +6,10 @@ sources:
     tables:
       - name: ensembl_gene
         tests:
+          # --- Report (warning) ----------------------------------------------
+          - should_report_genes_without_hgnc_id:
+              name: ensembl_gene__report_genes_without_hgnc_id
+              gene_column: gene_id
           # --- Should Not Be Empty -------------------------------------------
           - should_not_be_empty:
               name: ensembl_gene__should_not_be_empty

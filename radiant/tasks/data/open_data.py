@@ -103,6 +103,8 @@ def _snapshot_literal(snapshot: int | str | None) -> str:
     return "" if snapshot in (None, LEGACY) else str(snapshot)
 
 
+HGNC_SOURCES = ("iceberg_hgnc", "iceberg_hgnc_withdrawn", "iceberg_hgnc_xref")
+
 REANNOTATION_SOURCES = {
     # snv_staging_variant_reannotate.sql:42-47
     "snv_variant": {
@@ -124,6 +126,8 @@ REANNOTATION_SOURCES = {
     "cnv_occurrence": {
         "iceberg_ensembl_gene",
         "iceberg_gnomad_sv",
+        # ensembl_gene.hgnc_id is read from hgnc_gene_lookup.
+        *HGNC_SOURCES,
     },
 }
 

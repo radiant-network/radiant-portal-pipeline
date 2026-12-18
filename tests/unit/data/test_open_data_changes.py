@@ -101,6 +101,14 @@ def test_a_cnv_source_alone_leaves_the_snv_branches_alone(state):
     assert gates["snv_consequence"] is False
 
 
+@pytest.mark.parametrize("hgnc_source", ["iceberg_hgnc", "iceberg_hgnc_withdrawn", "iceberg_hgnc_xref"])
+def test_an_hgnc_source_opens_the_cnv_branch(state, hgnc_source):
+    """The CNV statements read `ensembl_gene.hgnc_id`, rebuilt from the lookup these three build."""
+    state(_all_contract() | {hgnc_source: 101}, _recorded_at())
+
+    assert branches_to_reannotate(_CONF)["cnv_occurrence"] is True
+
+
 def test_a_source_never_recorded_counts_as_changed(state):
     """The first run, and any source added to the mapping since the last one."""
     recorded = _recorded_at()
