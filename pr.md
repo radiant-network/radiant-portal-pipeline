@@ -18,17 +18,16 @@ flowchart LR
         PAIRS["germline__snv_cnv__comphet<br/>(new)"]
     end
     CSQ["SNV consequences<br/>(shared)"]
-    CDS --> F["facts SQL<br/>(20 probands at a time)"]
-    MANE --> F
-    SNV --> F
-    CNV --> F
-    CSQ --> F
-    F --> R{{"rules in Python<br/>(Airflow worker)"}}
-    R -- "temporary table,<br/>then INSERT OVERWRITE" --> PAIRS
+    CDS --> V["rule views<br/>(CNV sides, SNV sides, pairs)"]
+    MANE --> V
+    SNV --> V
+    CNV --> V
+    CSQ --> V
+    V -- "async INSERT OVERWRITE<br/>(SUBMIT TASK)" --> PAIRS
 ```
 
 - **Pair table:** one row per SNV, CNV and gene, with `status` and `status_rule`.
-- **SQL gets the facts, Python applies the rules.** `snv_cnv_comphet_*_select.sql` read the facts. All the rules are pure functions in `radiant/tasks/snv_cnv_comphet/rules.py`. `rebuild.py` reads 20 probands at a time, and only the SNVs of the genes their CNVs affect. Then it fills a temporary table and replaces the pairs with one `INSERT OVERWRITE`, so a reader never sees a part of them. `RadiantSnvCnvComphetOperator` runs it.
+- **Rules in three views.** Each tenant database gets `germline__snv_cnv__comphet_cnv` (the CNV sides that can pair: P2, C1 to C4, Q1, X1), `_snv` (the SNV sides: P1, S1, S2, Q1, X1) and `_pair` (the status rules T0 to T6). Each view has one CTE per step and reads the views before it. To see why a pair is there or not, query the three views. `pair` keeps `case_id`, `gene_id` and the cis pairs (`T6`) that the table leaves out. `germline_snv_cnv_comphet_insert.sql` only copies `pair` for the tenant, with one `INSERT OVERWRITE`. It runs as a StarRocks async task (`RadiantStarRocksOperator`), so the connection `read_timeout` does not apply, and a reader never sees a part of the pairs.
 - **Rebuild:** last StarRocks insert of `import_part` phase 5, and last rebuild of `reannotate_open_data`. It covers the whole tenant, because a frequency that crosses 5 % changes pairs in every part.
 - **Open data:** two new tables hold the MANE transcripts and their coding segments (CDS).
 - **Data QA:** dbt tests for the three new tables.
@@ -56,16 +55,14 @@ flowchart TD
 ## ☑️ TO-DOs
 
 - [x] Full integration suite passes on the merged branch (283 passed, `-m "not slow"`)
-- [ ] Check the time of the facts queries on the largest tenant: `starrocks_conn` has `read_timeout` 60 s
 - [ ] Align the RAD-605 spec with the code: the CNV cohort frequency matches on 80 % overlap only, without the shared MANE exon
 - [ ] Measure the rebuild time on the largest tenant (limit: 4 h)
 
 ## 🧪 Tests
 
 - **Integration (StarRocks):** `test_germline_snv_cnv_comphet.py` has one gene per rule, with values just inside and outside the limits. It also covers WXS, a sequencing shared by two cases, deleted tasks and re-imports.
-- **Unit:** one test per rule in `tests/unit/snv_cnv_comphet/test_rules.py`, with values just inside and outside each limit; the operator, DAG order, gates and table mapping. 2388 passed, 6 skipped.
-- **Integration:** the same pairs one proband at a time, a tenant with no proband left, and a failed rebuild that keeps the old pairs.
-- **Speed (synthetic, 1,000 probands, 4 M rows):** about 9 s of Python. Polars was tried and not kept: it saves a few seconds and adds a dependency to every Airflow worker.
+- **Unit:** DAG order, gates, table mapping (every per-tenant key, the views included, has its create file).
+- **Integration:** a tenant with no proband left, and the `pair` view that shows a cis pair (`T6`) the table leaves out. `test_queries.py` creates the views and EXPLAINs the insert.
 
 ```sh
 make test-unit
@@ -76,7 +73,7 @@ USE_DOCKER_FIXTURES=true pytest tests/integration/dags/sql/test_germline_snv_cnv
 
 - [x] Note added in `upgrade-notes/` (`RAD-626.yaml`)
 
-1. **Before the deploy:** create the three tables with the migration file. Without the two shared tables, every import fails.
+1. **Before the deploy:** create the three tables and the 3 views with the migration file. Without the two shared tables, every import fails.
 2. **After the deploy:** run `radiant-import-open-data` once. Until then, no pair is found.
 
 No backfill: each tenant gets its pairs at its next import or weekly re-annotation.
@@ -92,9 +89,10 @@ No backfill: each tenant gets its pairs at its next import or weekly re-annotati
 
 ## 👀 Notes for Reviewers
 
-- **Start with** `radiant/tasks/snv_cnv_comphet/rules.py`, then `rebuild.py`. The rest is wiring.
-- **Volume filter in SQL:** the SNV query drops `MODIFIER` rows with SpliceAI at most 0.2. It is not a rule: Python applies the full impact rule (S1) to what is left.
-- **Temporary table:** made with `CREATE ... AS SELECT`, not `LIKE`. StarRocks 4.0 fails to create a partition in a temporary copy of a partitioned table.
+- **Start with** the views `radiant/dags/sql/radiant/init/germline_snv_cnv_comphet_{cnv,snv,pair}_create_table.sql`, in that order. The rest is wiring.
+- **View order:** the views are last in `STARROCKS_RADIANT_PER_TENANT_MAPPING`, in dependency order, because `prepare_tenants_tables` creates them in that order.
+- **A rule change needs a migration:** `CREATE VIEW IF NOT EXISTS` keeps an old definition, as for `pipeline_case` (RAD-521).
+- **Tenant scope:** the staging table is shared, so the insert keeps the cases of the tenant only (`tenant_code` of the `pair` view).
 - **Shared sequencing:** a pair never mixes the tasks of two cases. The table has no `case_id`, so a reader must filter on the task ids.
 - **Parental origin of a CNV** exists only in the slivar set. A case with only DRAGEN CNVs never gets T4 to T6.
 

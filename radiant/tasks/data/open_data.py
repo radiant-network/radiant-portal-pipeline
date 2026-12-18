@@ -125,7 +125,7 @@ REANNOTATION_SOURCES = {
         "iceberg_ensembl_gene",
         "iceberg_gnomad_sv",
     },
-    # The pair rebuild (radiant/tasks/snv_cnv_comphet/) reads these two directly, and what the three branches above
+    # The pair rule views (germline__snv_cnv__comphet_*) read these two directly, and what the three branches above
     # rebuild.
     "snv_cnv_comphet": {
         "iceberg_ensembl_cds",

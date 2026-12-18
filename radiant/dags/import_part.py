@@ -18,7 +18,6 @@ from radiant.tasks.locking import IMPORT_MUTEX_LOCK_NAME, acquire_lock, release_
 from radiant.tasks.starrocks.operator import (
     RadiantLoadExomiserOperator,
     RadiantLoadGeneCoverageOperator,
-    RadiantSnvCnvComphetOperator,
     RadiantStarRocksOperator,
     RadiantStarRocksPartitionSwapOperator,
     SubmitTaskOptions,
@@ -384,10 +383,13 @@ def import_part():
 
     # The SNV x CNV pairs, rebuilt for the whole tenant once both frequencies they read are up to date. Runs
     # whether this part changed SNVs, CNVs or both, and after a skipped CNV group too (NONE_FAILED).
-    insert_germline_snv_cnv_comphet = RadiantSnvCnvComphetOperator.partial(
+    insert_germline_snv_cnv_comphet = RadiantStarRocksOperator.partial(
         task_id="insert_germline_snv_cnv_comphet",
-        task_display_name="[PyOp/StarRocks] Rebuild all Germline SNV x CNV Compound Hets",
+        task_display_name="[StarRocks] Rebuild all Germline SNV x CNV Compound Hets",
+        sql="./sql/radiant/germline_snv_cnv_comphet_insert.sql",
         map_index_template="{{ task.tenant_code }}",
+        submit_task_options=cnv_submit_task_opts,
+        parameters={"tenant_code": "{{ tenant_code }}"},
         trigger_rule=TriggerRule.NONE_FAILED,
         max_active_tis_per_dagrun=1,
     ).expand(tenant_code=tenants)
