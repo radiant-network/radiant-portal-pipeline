@@ -26,6 +26,7 @@ derived from them. Design: design/SJRA-1811-opendatalake-integration.md, section
 | 7 | P3a | **snv_consequence** | snv\_\_consequence_filter into its partitioned copy |
 | | | *CHECKPOINT* | SNV consequences rebuilt |
 | 8 | P3b | **cnv_occurrence** | Germline then somatic, per tenant and part |
+| | P3b | **snv_cnv_comphet** | Germline SNV x CNV compound het pairs, rebuilt whole, per tenant |
 | | | *CHECKPOINT* | Every rebuild done |
 | 9 | P4 | **record_open_data_release** | Promotes what P1 imported to annotated. One UPDATE |
 | 10 | | **release_import_lock** | Gives the mutex back |
@@ -52,6 +53,7 @@ Only some of that order is a data dependency:
 - A partitioned table is a partitioned copy of the unpartitioned one above it.
 - P3b joins snv\_\_variant to count the quality-passing SNVs in each segment (**nb_snv**),
   which P3a rebuilds with INSERT OVERWRITE.
+- **snv_cnv_comphet** reads snv\_\_variant, snv\_\_consequence, and the germline CNV occurrences.
 
 The rest is deliberate serialisation and can be reordered, as long as nothing ends up running
 two statements at once.
@@ -69,6 +71,7 @@ anything new to annotate against. Each statement in a gated-out branch skips its
 | **snv_variant** | 1000_genomes, clinvar, dbsnp, gnomad_joint, omim_gene_set, topmed_bravo | The staging-variant re-annotation and both snv\_\_variant inserts. **recompute_frequencies** also opens the two inserts |
 | **snv_consequence** | dbnsfp, gnomad_constraint, spliceai | The consequence re-annotation and both consequence-filter inserts |
 | **cnv_occurrence** | ensembl_gene, gnomad_sv | Germline then somatic CNV occurrences. **recompute_frequencies** also opens them |
+| **snv_cnv_comphet** | ensembl_cds, ensembl_transcript | The SNV x CNV pairs. Opens with any other branch, and with **recompute_frequencies** |
 
 The watch lists live in **REANNOTATION_SOURCES** in radiant.tasks.data.open_data and are copied
 by hand from the FROM and JOIN lists of the statements. **Change a statement's joins and you have
@@ -79,7 +82,7 @@ A watched source only moves a gate if it has an OpenDataLake contract. A source 
 RADIANT_OPEN_DATA_USE_LEGACY_TABLES is read straight off the legacy Radiant catalog, carries no ref
 and no snapshot, and cannot open a gate while it is held — so the gate gets narrower as an
 environment holds more back, never wrong. Cytoband cannot be watched at all: it is a broker load
-with no Iceberg source anywhere. **clinvar_rcv**, **ensembl_transcript**, **mane**, **hgnc**,
+with no Iceberg source anywhere. **clinvar_rcv**, **mane**, **hgnc**,
 **hgnc_withdrawn**, **hgnc_xref**, **clingen_dosage_gene** and **clingen_dosage_region** have a contract
 but no re-annotation statement reads them, so they are deliberately absent.
 
@@ -129,7 +132,9 @@ an unmigrated environment.
 **import-open-data** carries the same kind of gate on its own inserts, so a source that has not
 published is not re-read into StarRocks either. **gene_reference_transcript** is built from two
 sources, **ensembl_transcript** and **mane**: it is rebuilt when either moves, and skipped when
-either is held back, since neither has a pre-contract table to fall back to. **hgnc_gene_lookup** is
+either is held back, since neither has a pre-contract table to fall back to. **ensembl_cds** has none
+either: skipped when held back. **ensembl_mane_transcript** holds the MANE rows of **ensembl_transcript**:
+rebuilt when that source or **ensembl_cds** moves (same Ensembl release), skipped when it is held back. **hgnc_gene_lookup** is
 the same kind of insert over three sources, **hgnc**, **hgnc_withdrawn** and **hgnc_xref**: rebuilt when any
 moves, skipped when any is held back. It is the first insert of the chain, because eight tables read it
 for their `hgnc_id`: the gene panels, **ensembl_gene**, **clinvar** and **spliceai**. Each of them is
@@ -284,6 +289,7 @@ does, over every tenant and part:
    param even when the gate is closed.
 3. **cnv_occurrence**: opened too, because **nb_snv** counts rows of the rebuilt snv\_\_variant (see
    above).
+4. **snv_cnv_comphet**: opened too, because the pairs read the cohort frequencies.
 
 The staging-variant and consequence re-annotations stay on their gates: the recompute reads
 neither.
@@ -295,7 +301,7 @@ Use it after any change to a frequency statement. Run config:
 ```
 
 Like any run of this DAG it takes the import mutex, so no import runs meanwhile. It is as long as
-re-importing the frequencies of every part, plus the snv\_\_variant and CNV rebuilds. Run it on QA
+re-importing the frequencies of every part, plus the snv\_\_variant, CNV and SNV x CNV pair rebuilds. Run it on QA
 first and time it before prod.
 
 
@@ -327,7 +333,7 @@ Two.
 - **force_reannotation**, default false — rebuild every branch whether or not its sources
   moved. Set it after editing a re-annotation statement; see the gate section above.
 - **recompute_frequencies**, default false — recompute the SNV frequencies of every tenant and
-  part, then rebuild snv\_\_variant and the CNV occurrences. See the section above.
+  part, then rebuild snv\_\_variant, the CNV occurrences and the SNV x CNV pairs. See the section above.
 
 Tenants and parts take no parameter: they are discovered from **staging_sequencing_experiment**
 at run time (radiant.tasks.data.tenants), so the fan-out follows the data rather than a
