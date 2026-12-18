@@ -54,7 +54,8 @@ CREATE TABLE IF NOT EXISTS {{ mapping.starrocks_germline_cnv_occurrence }} (
      exomiser_gene_combined_score FLOAT NULL COMMENT "",
      exomiser_moi varchar(10) NULL COMMENT "",
      exomiser_acmg_classification varchar(300) NULL COMMENT "",
-     exomiser_acmg_evidence array<varchar(10)> NULL COMMENT ""
+     exomiser_acmg_evidence array<varchar(10)> NULL COMMENT "",
+     hgnc_id array<varchar(32)> NULL COMMENT "HGNC id of each gene of `symbol`, same order. NULL element when the gene has no HGNC id."
 ) ENGINE=OLAP
 DUPLICATE KEY(part, seq_id, task_id, cnv_id)
 PARTITION BY (part);
