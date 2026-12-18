@@ -1,5 +1,5 @@
 -- The MANE Select and MANE Plus Clinical transcripts (exons, UTRs and introns in one span), from the
--- `ensembl_transcript_v1` contract. Read by the SNV x CNV pair rebuild (germline_snv_cnv_comphet_insert.sql).
+-- `ensembl_transcript_v1` contract. Read by the SNV x CNV pair rebuild (radiant/tasks/snv_cnv_comphet/).
 CREATE TABLE IF NOT EXISTS {{ mapping.starrocks_ensembl_mane_transcript }} (
     `chromosome` varchar(10) NULL COMMENT "",
     `start` bigint(20) NULL COMMENT "",

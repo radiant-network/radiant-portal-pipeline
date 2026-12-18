@@ -1,5 +1,5 @@
 -- One row per eligible SNV x CNV x gene of a proband sequencing, with its status and the rule that gave it.
--- Rebuilt whole by germline_snv_cnv_comphet_insert.sql. Laid out like germline__snv__comphet: one part and one
+-- Rebuilt whole by radiant/tasks/snv_cnv_comphet/. Laid out like germline__snv__comphet: one part and one
 -- sequencing are read through the sort key, and the join to the SNV occurrences on locus_id stays local.
 CREATE TABLE IF NOT EXISTS {{ mapping.starrocks_germline_snv_cnv_comphet }}
 (

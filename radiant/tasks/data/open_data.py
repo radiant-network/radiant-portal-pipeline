@@ -125,7 +125,8 @@ REANNOTATION_SOURCES = {
         "iceberg_ensembl_gene",
         "iceberg_gnomad_sv",
     },
-    # germline_snv_cnv_comphet_insert.sql reads these two directly, and what the three branches above rebuild.
+    # The pair rebuild (radiant/tasks/snv_cnv_comphet/) reads these two directly, and what the three branches above
+    # rebuild.
     "snv_cnv_comphet": {
         "iceberg_ensembl_cds",
         "iceberg_ensembl_transcript",

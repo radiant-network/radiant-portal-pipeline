@@ -200,12 +200,12 @@ def _starrocks_tasks(dag):
     """Every task that runs a statement on StarRocks, mapped ones included."""
     from airflow.sdk.definitions.mappedoperator import MappedOperator
 
-    from radiant.tasks.starrocks.operator import RadiantStarRocksOperator
+    from radiant.tasks.starrocks.operator import RadiantStarRocksBaseOperator
 
     out = []
     for task in dag.tasks:
         cls = task.operator_class if isinstance(task, MappedOperator) else type(task)
-        if isinstance(cls, type) and issubclass(cls, RadiantStarRocksOperator):
+        if isinstance(cls, type) and issubclass(cls, RadiantStarRocksBaseOperator):
             out.append(task)
     return out
 

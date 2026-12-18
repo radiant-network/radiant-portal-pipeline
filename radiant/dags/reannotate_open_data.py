@@ -13,6 +13,7 @@ from radiant.dags import DEFAULT_ARGS, NAMESPACE, RADIANT_LOCK_S3_BUCKET, load_d
 from radiant.tasks.locking import IMPORT_MUTEX_LOCK_NAME, acquire_lock, release_lock
 from radiant.tasks.starrocks.operator import (
     STARROCKS_INSERT_POOL,
+    RadiantSnvCnvComphetOperator,
     RadiantStarRocksOperator,
     SubmitTaskOptions,
 )
@@ -408,14 +409,11 @@ def reannotate_open_data():
 
     # The SNV x CNV pairs of each tenant, last: they read the variants, consequences and CNV occurrences.
     with TaskGroup(group_id="snv_cnv_comphet") as tg_snv_cnv_comphet:
-        RadiantStarRocksOperator.partial(
+        RadiantSnvCnvComphetOperator.partial(
             task_id="insert_germline_snv_cnv_comphet",
-            task_display_name="[StarRocks] Rebuild all Germline SNV x CNV Compound Hets",
-            sql="./sql/radiant/germline_snv_cnv_comphet_insert.sql",
+            task_display_name="[PyOp/StarRocks] Rebuild all Germline SNV x CNV Compound Hets",
             skip_if=gated("snv_cnv_comphet", opened_by=RECOMPUTE_FREQUENCIES),
             map_index_template="{{ task.tenant_code }}",
-            parameters={"tenant_code": "{{ tenant_code }}"},
-            submit_task_options=std_submit_task_opts,
             trigger_rule=TriggerRule.NONE_FAILED,
             pool=STARROCKS_INSERT_POOL,
         ).expand(tenant_code=all_tenants)

@@ -3,10 +3,11 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
-from airflow.exceptions import AirflowException, TaskDeferred
+from airflow.exceptions import AirflowException, AirflowSkipException, TaskDeferred
 
 from radiant.tasks.starrocks.operator import (
     RadiantLoadExomiserOperator,
+    RadiantSnvCnvComphetOperator,
     RadiantStarRocksBaseOperator,
     RadiantStarRocksOperator,
     RadiantStarRocksPartitionSwapOperator,
@@ -562,3 +563,24 @@ def test_exomiser_load_rejects_an_empty_batch_size():
             tasks=[],
             files_per_load=0,
         )
+
+
+@pytest.mark.parametrize("skip_if", [True, "True"])
+def test_snv_cnv_comphet_operator_skips_on_a_closed_gate(skip_if):
+    op = RadiantSnvCnvComphetOperator(task_id="t", tenant_code="chop", skip_if=skip_if)
+    with patch.object(op, "get_db_hook") as hook, pytest.raises(AirflowSkipException):
+        op.execute(_ctx(_SHARED_CONF))
+    hook.assert_not_called()
+
+
+def test_snv_cnv_comphet_operator_rebuilds_the_tables_of_its_tenant():
+    op = RadiantSnvCnvComphetOperator(task_id="t", tenant_code="chop", skip_if="False")
+    with (
+        patch.object(op, "get_db_hook", return_value=MagicMock()) as hook,
+        patch("radiant.tasks.starrocks.operator.rebuild_snv_cnv_comphet") as rebuild,
+    ):
+        op.execute(_ctx(_SHARED_CONF))
+    _, mapping, tenant_code = rebuild.call_args.args
+    assert tenant_code == "chop"
+    assert mapping["starrocks_germline_snv_cnv_comphet"] == "chop_tenant.germline__snv_cnv__comphet"
+    hook.return_value.get_conn.return_value.close.assert_called_once()

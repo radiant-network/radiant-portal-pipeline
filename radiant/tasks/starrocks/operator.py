@@ -4,6 +4,7 @@ import time
 import uuid
 from abc import abstractmethod
 from collections.abc import MutableMapping, Sequence
+from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
@@ -13,6 +14,7 @@ from airflow.exceptions import AirflowException, AirflowSkipException
 from airflow.providers.common.sql.operators.sql import BaseSQLOperator, SQLExecuteQueryOperator
 
 from radiant.tasks.data.radiant_tables import get_radiant_mapping
+from radiant.tasks.snv_cnv_comphet.rebuild import rebuild as rebuild_snv_cnv_comphet
 from radiant.tasks.starrocks.trigger import (
     StarRocksTaskCompleteTrigger,
 )
@@ -190,6 +192,15 @@ def rows_output_processor(results: list[Any], descriptions: list[Sequence[Sequen
     return [[dict(zip(column_names, row, strict=False)) for row in results[0]]]
 
 
+def raise_if_skipped(skip_if: bool | str | None) -> None:
+    """Skip the task when its rendered `skip_if` is truthy."""
+    skip = skip_if
+    if isinstance(skip, str):
+        skip = skip.strip().lower() not in ("", "false", "none", "0")
+    if skip:
+        raise AirflowSkipException(f"skip_if resolved truthy ({skip_if!r}) -- nothing to execute.")
+
+
 class RadiantStarRocksOperator(RadiantStarRocksBaseOperator, SQLExecuteQueryOperator):
     """
     Custom Airflow operator to execute SQL queries on StarRocks with task submission and polling capabilities.
@@ -221,11 +232,7 @@ class RadiantStarRocksOperator(RadiantStarRocksBaseOperator, SQLExecuteQueryOper
         Args:
             context (dict): The execution context.
         """
-        skip = self.skip_if
-        if isinstance(skip, str):
-            skip = skip.strip().lower() not in ("", "false", "none", "0")
-        if skip:
-            raise AirflowSkipException(f"skip_if resolved truthy ({self.skip_if!r}) -- nothing to execute.")
+        raise_if_skipped(self.skip_if)
 
         if self.submit_task_options:
             self.submit_query(context, sql=self.sql, method_name="_is_complete", parameters=self.parameters)
@@ -246,6 +253,26 @@ class RadiantStarRocksOperator(RadiantStarRocksBaseOperator, SQLExecuteQueryOper
             raise AirflowException(f"Submit task failed with error: {err}")
 
         return
+
+
+class RadiantSnvCnvComphetOperator(RadiantStarRocksBaseOperator):
+    """Rebuild the SNV x CNV compound hets of a tenant (RAD-605). The worker reads the facts and applies the rules in
+    Python (`radiant/tasks/snv_cnv_comphet/`), so the task never defers."""
+
+    template_fields = RadiantStarRocksBaseOperator.template_fields + ("skip_if",)
+
+    def __init__(self, *, skip_if: bool | str | None = None, **kwargs):
+        super().__init__(**kwargs)
+        self.skip_if = skip_if
+
+    def execute(self, context):
+        raise_if_skipped(self.skip_if)
+        mapping = self.prepare_template_context(context)["mapping"]
+        hook = self.get_db_hook()
+        with closing(hook.get_conn()) as conn:
+            hook.set_autocommit(conn, True)
+            with conn.cursor() as cursor:
+                rebuild_snv_cnv_comphet(cursor, mapping, self.tenant_code)
 
 
 class SwapPartition:

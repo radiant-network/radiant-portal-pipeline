@@ -53,6 +53,9 @@ _MOCK_PARAMS = {
     "reasons": None,
     "output_task_id": None,
     "case_ids": [1],
+    "parts": [0],
+    "transcript_ids": ["ENST00000000001"],
+    "min_spliceai_ds": 0.2,
 }
 
 # `open_data_release_insert.sql` builds its VALUES from a row list; with none it renders `VALUES ;`.

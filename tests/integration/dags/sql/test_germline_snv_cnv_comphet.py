@@ -16,6 +16,8 @@ import jinja2
 import pytest
 
 from radiant.dags import DAGS_DIR
+from radiant.tasks.snv_cnv_comphet import rebuild as rebuild_module
+from radiant.tasks.snv_cnv_comphet.rebuild import rebuild
 
 _SQL_DIR = os.path.join(DAGS_DIR, "sql")
 
@@ -488,11 +490,6 @@ def _create(cursor, subdir, table_name, mapping):
         cursor.execute(jinja2.Template(f_in.read()).render({"mapping": mapping}))
 
 
-def _render(sql_file, mapping):
-    with open(os.path.join(_SQL_DIR, "radiant", sql_file)) as f_in:
-        return jinja2.Template(f_in.read()).render({"mapping": mapping})
-
-
 def _cds_rows():
     rows = [(k, _transcript(k), True, False) for k in _GENES] + _EXTRA_CDS
     return [
@@ -550,7 +547,7 @@ def _cleanup(cursor, mapping):
 
 
 def _run(cursor, mapping):
-    cursor.execute(_render("germline_snv_cnv_comphet_insert.sql", mapping), {"tenant_code": _TENANT})
+    rebuild(cursor, mapping, _TENANT)
     cursor.execute(
         "SELECT seq_id, snv_task_id, locus_id, cnv_task_id, cnv_id, symbol, status, status_rule, part "
         f"FROM {mapping['starrocks_germline_snv_cnv_comphet']}"
@@ -675,3 +672,35 @@ def test_a_task_flagged_deleted_loses_its_pairs(seeded):
     expected = {pair for pair in _EXPECTED if pair[3] != _SHARED_TRIO_SLIVAR}
     assert len(expected) == len(_EXPECTED) - 1
     assert {row[:8] for row in _run(cursor, mapping)} == expected
+
+
+def test_the_batches_and_the_lists_do_not_change_the_pairs(seeded, monkeypatch):
+    """One proband at a time, one value per list and per insert: more queries, the same pairs."""
+    monkeypatch.setattr(rebuild_module, "PROBANDS_PER_BATCH", 1)
+    monkeypatch.setattr(rebuild_module, "MAX_LIST_VALUES", 1)
+    rows = _run(*seeded)
+    assert {row[:8] for row in rows} == _EXPECTED
+    assert len(rows) == len(_EXPECTED)
+
+
+def test_a_tenant_with_no_proband_left_loses_every_pair(seeded):
+    cursor, mapping = seeded
+    _run(cursor, mapping)
+    cursor.execute(
+        f"UPDATE {mapping['starrocks_staging_sequencing_experiment']} SET deleted = TRUE "
+        f"WHERE tenant_code = '{_TENANT}'"
+    )
+    assert _run(cursor, mapping) == ()
+
+
+def test_a_rebuild_that_fails_keeps_the_old_pairs(seeded, monkeypatch):
+    cursor, mapping = seeded
+    before = set(_run(cursor, mapping))
+    monkeypatch.setattr(rebuild_module, "find_pairs", lambda *_: {("not", "a", "pair")})
+    with pytest.raises(Exception):  # noqa: B017
+        rebuild(cursor, mapping, _TENANT)
+    cursor.execute(
+        "SELECT seq_id, snv_task_id, locus_id, cnv_task_id, cnv_id, symbol, status, status_rule, part "
+        f"FROM {mapping['starrocks_germline_snv_cnv_comphet']}"
+    )
+    assert set(cursor.fetchall()) == before
