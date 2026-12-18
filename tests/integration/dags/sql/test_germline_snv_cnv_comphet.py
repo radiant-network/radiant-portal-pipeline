@@ -566,63 +566,65 @@ def _run(cursor, mapping):
     return cursor.fetchall()
 
 
+def seed(cursor, mapping):
+    """Create the tables and the rule views, and load every scenario. Shared by the fixture and `__main__`."""
+    for subdir, table in (
+        ("radiant", "staging_sequencing_experiment"),
+        ("radiant", "germline_snv_occurrence"),
+        ("radiant", "snv_variant"),
+        ("radiant", "snv_consequence"),
+        ("radiant", "germline_cnv_occurrence"),
+        ("radiant", "germline_cnv_variant_frequency"),
+        ("radiant", "germline_snv_cnv_comphet"),
+        ("open_data", "ensembl_cds"),
+        ("open_data", "ensembl_mane_transcript"),
+    ):
+        _create(cursor, subdir, table, mapping)
+    # The rule chain, in the order import_radiant creates it.
+    for view in _VIEWS:
+        _create(cursor, "radiant", view, mapping)
+    _cleanup(cursor, mapping)
+
+    _insert(
+        cursor,
+        mapping["starrocks_staging_sequencing_experiment"],
+        [
+            {
+                "case_id": case_id,
+                "seq_id": seq_id,
+                "task_id": task_id,
+                "task_type": task_type,
+                "part": _PART,
+                "analysis_type": "germline",
+                "patient_id": f"p{seq_id}",
+                "experimental_strategy": "wxs" if seq_id == _WXS else "wgs",
+                "sex": sex,
+                "family_role": role,
+                "affected_status": "affected",
+                "tenant_code": tenant,
+            }
+            for case_id, seq_id, task_id, task_type, sex, role, tenant in _STAGING
+        ],
+    )
+    _insert(cursor, mapping["starrocks_germline_snv_occurrence"], [occurrence for occurrence, _ in _SNVS])
+    _insert(cursor, mapping["starrocks_snv_variant"], [variant for _, variant in _SNVS])
+    _insert(cursor, mapping["starrocks_snv_consequence"], _CONSEQUENCES)
+    _insert(cursor, mapping["starrocks_germline_cnv_occurrence"], _CNVS)
+    _insert(
+        cursor,
+        mapping["starrocks_germline_cnv_variant_frequency"],
+        [_cnv_frequency(*row) for row in _CNV_FREQUENCIES],
+    )
+    _insert(cursor, mapping["starrocks_ensembl_cds"], _cds_rows())
+    _insert(cursor, mapping["starrocks_ensembl_mane_transcript"], _transcript_rows())
+
+
 @pytest.fixture
 def seeded(starrocks_session, radiant_mapping):
-    mapping = radiant_mapping
     with starrocks_session.cursor() as cursor:
-        for subdir, table in (
-            ("radiant", "staging_sequencing_experiment"),
-            ("radiant", "germline_snv_occurrence"),
-            ("radiant", "snv_variant"),
-            ("radiant", "snv_consequence"),
-            ("radiant", "germline_cnv_occurrence"),
-            ("radiant", "germline_cnv_variant_frequency"),
-            ("radiant", "germline_snv_cnv_comphet"),
-            ("open_data", "ensembl_cds"),
-            ("open_data", "ensembl_mane_transcript"),
-        ):
-            _create(cursor, subdir, table, mapping)
-        # The rule chain, in the order import_radiant creates it.
-        for view in _VIEWS:
-            _create(cursor, "radiant", view, mapping)
-        _cleanup(cursor, mapping)
-
-        _insert(
-            cursor,
-            mapping["starrocks_staging_sequencing_experiment"],
-            [
-                {
-                    "case_id": case_id,
-                    "seq_id": seq_id,
-                    "task_id": task_id,
-                    "task_type": task_type,
-                    "part": _PART,
-                    "analysis_type": "germline",
-                    "patient_id": f"p{seq_id}",
-                    "experimental_strategy": "wxs" if seq_id == _WXS else "wgs",
-                    "sex": sex,
-                    "family_role": role,
-                    "affected_status": "affected",
-                    "tenant_code": tenant,
-                }
-                for case_id, seq_id, task_id, task_type, sex, role, tenant in _STAGING
-            ],
-        )
-        _insert(cursor, mapping["starrocks_germline_snv_occurrence"], [occurrence for occurrence, _ in _SNVS])
-        _insert(cursor, mapping["starrocks_snv_variant"], [variant for _, variant in _SNVS])
-        _insert(cursor, mapping["starrocks_snv_consequence"], _CONSEQUENCES)
-        _insert(cursor, mapping["starrocks_germline_cnv_occurrence"], _CNVS)
-        _insert(
-            cursor,
-            mapping["starrocks_germline_cnv_variant_frequency"],
-            [_cnv_frequency(*row) for row in _CNV_FREQUENCIES],
-        )
-        _insert(cursor, mapping["starrocks_ensembl_cds"], _cds_rows())
-        _insert(cursor, mapping["starrocks_ensembl_mane_transcript"], _transcript_rows())
-
-        yield cursor, mapping
-
-        _cleanup(cursor, mapping)
+        seed(cursor, radiant_mapping)
+        yield cursor, radiant_mapping
+        _cleanup(cursor, radiant_mapping)
 
 
 def test_every_pair_and_only_those_with_the_status_of_its_rule(seeded):
@@ -707,3 +709,58 @@ def test_the_rule_chain_shows_a_pair_that_is_not_reported(seeded):
     )
     assert cursor.fetchall() == ((6051, "T6"),)
     assert _locus_id(3) not in {row[2] for row in _run(cursor, mapping)}
+
+
+# --- Local load, for manual inspection -------------------------------------------------------------------------------
+# python -m tests.integration.dags.sql.test_germline_snv_cnv_comphet [--host 127.0.0.1] [--port 9030] [--database ...]
+# Loads every scenario above into one database of a local StarRocks, creates the rule views again from the current
+# SQL, runs the insert, and writes _EXPECTED to germline__snv_cnv__comphet_expected to compare with the table. Gene k
+# is the symbol RADGk; its scenario is the comment above its rows.
+
+if __name__ == "__main__":
+    import argparse
+
+    import pymysql
+
+    from radiant.tasks.data.radiant_tables import RadiantConfigKeys, get_radiant_mapping
+
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=9030)
+    parser.add_argument("--user", default="root")
+    parser.add_argument("--database", default="rad605_demo")
+    args = parser.parse_args()
+
+    demo_mapping = get_radiant_mapping({RadiantConfigKeys.RADIANT_DATABASE.value[0]: args.database})
+    connection = pymysql.connect(host=args.host, port=args.port, user=args.user, autocommit=True)
+    with connection.cursor() as demo_cursor:
+        demo_cursor.execute(f"CREATE DATABASE IF NOT EXISTS {args.database}")
+        # CREATE VIEW IF NOT EXISTS keeps an old definition: drop the chain, last view first.
+        for demo_view in reversed(_VIEWS):
+            demo_cursor.execute(f"DROP VIEW IF EXISTS {demo_mapping['starrocks_' + demo_view]}")
+        seed(demo_cursor, demo_mapping)
+        demo_rows = _run(demo_cursor, demo_mapping)
+
+        demo_expected = f"{args.database}.germline__snv_cnv__comphet_expected"
+        demo_cursor.execute(
+            f"CREATE TABLE IF NOT EXISTS {demo_expected} (seq_id INT, snv_task_id INT, locus_id BIGINT, "
+            "cnv_task_id INT, cnv_id BIGINT, symbol VARCHAR(200), status VARCHAR(20), status_rule VARCHAR(5)) "
+            "DUPLICATE KEY(seq_id)"
+        )
+        demo_cursor.execute(f"TRUNCATE TABLE {demo_expected}")
+        demo_columns = (
+            "seq_id",
+            "snv_task_id",
+            "locus_id",
+            "cnv_task_id",
+            "cnv_id",
+            "symbol",
+            "status",
+            "status_rule",
+        )
+        _insert(demo_cursor, demo_expected, [dict(zip(demo_columns, pair, strict=True)) for pair in _EXPECTED])
+
+    print(f"{args.database}: {len(demo_rows)} pairs in germline__snv_cnv__comphet, {len(_EXPECTED)} expected.")
+    demo_select = f"SELECT {', '.join(demo_columns)} FROM"
+    print(f"Missing: {demo_select} {demo_expected} EXCEPT {demo_select} {args.database}.germline__snv_cnv__comphet;")
+    print(f"Extra:   {demo_select} {args.database}.germline__snv_cnv__comphet EXCEPT {demo_select} {demo_expected};")

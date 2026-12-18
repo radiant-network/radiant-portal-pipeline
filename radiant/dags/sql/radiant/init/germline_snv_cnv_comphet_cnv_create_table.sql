@@ -1,8 +1,8 @@
--- SNV x CNV compound hets (RAD-605), view 1 of 3: the CNV sides that can pair, one row per CNV x gene of a proband in
--- a case. Every CNV rule (P2, C1 to C4, Q1, X1) is here, one CTE per step: run a CTE alone to see what it keeps.
--- germline__snv_cnv__comphet_snv reads it, then germline__snv_cnv__comphet_pair, then
--- germline_snv_cnv_comphet_insert.sql. A NULL frequency (absent from gnomAD, no non-affected patient for the strategy)
--- passes its rule, like 0.
+-- SNV x CNV compound hets (RAD-605), view 2 of 3: the CNV sides that can pair, one row per CNV x gene of a proband in
+-- a case. Every CNV rule (P2, C1 to C4, Q1, X1) is here, one CTE per step: run a CTE alone to see what it keeps. A CNV
+-- is only checked against the genes of the SNV sides of its sequencing (germline__snv_cnv__comphet_snv): a gene with
+-- no SNV side cannot pair. germline__snv_cnv__comphet_pair reads it, then germline_snv_cnv_comphet_insert.sql. A NULL
+-- frequency (absent from gnomAD, no non-affected patient for the strategy) passes its rule, like 0.
 CREATE VIEW IF NOT EXISTS {{ mapping.starrocks_germline_snv_cnv_comphet_cnv }} AS
 WITH
 -- The germline tasks of the probands, one row per case and task. A sequencing can be in several cases, with another
@@ -61,43 +61,33 @@ cnv AS (
       AND COALESCE(CASE o.experimental_strategy WHEN 'wgs' THEN f.pf_wgs_not_affected
                                                  WHEN 'wxs' THEN f.pf_wxs_not_affected END, 0) < 0.05
 ),
--- P1 and P2: the region G of each gene, its MANE transcripts (exons, UTRs, introns) merged, with the 5 kb upstream of
--- their start (VEP's default upstream_gene_variant distance).
-gene_region AS (
-    SELECT gene_id, chromosome,
-           MIN(CASE WHEN strand = '+' THEN `start` - 5000 ELSE `start` END) AS `start`,
-           MAX(CASE WHEN strand = '-' THEN `end` + 5000 ELSE `end` END)     AS `end`
-    FROM {{ mapping.starrocks_ensembl_mane_transcript }}
-    GROUP BY gene_id, chromosome
+-- P2: the CNV overlaps the region G of a gene of an SNV side of the same case and sequencing. The join key is the
+-- case, the sequencing and the chromosome, so the overlap test runs inside one sequencing and one chromosome.
+snv_gene AS (
+    SELECT DISTINCT case_id, seq_id, gene_id, chromosome, gene_start, gene_end
+    FROM {{ mapping.starrocks_germline_snv_cnv_comphet_snv }}
 ),
--- P2 is a range join: both sides get one row per 1 Mb bin they cover, so a CNV meets only the genes of its own
--- bins (as in the nb_snv count of the CNV occurrence insert). A gene over a bin edge can match twice: the GROUP BY
--- removes it. X1: on chrX, a male or `unknown` sex proband keeps a gene only when the CNV overlaps it inside PAR1 or
--- PAR2 (GRCh38).
 cnv_gene AS (
-    SELECT c.case_id, c.seq_id, c.task_id, c.cnv_id, r.gene_id,
-           ANY_VALUE(c.tenant_code) AS tenant_code, ANY_VALUE(c.chromosome) AS chromosome,
-           ANY_VALUE(c.`start`) AS `start`, ANY_VALUE(c.`end`) AS `end`, ANY_VALUE(c.cn) AS cn,
-           ANY_VALUE(c.cipos) AS cipos, ANY_VALUE(c.ciend) AS ciend, ANY_VALUE(c.parental_origin) AS parental_origin,
-           ANY_VALUE(r.`start`) AS gene_start, ANY_VALUE(r.`end`) AS gene_end
-    FROM (
-        SELECT c.*, b.bin
-        FROM cnv c, unnest(array_generate(c.`start` DIV 1000000, c.`end` DIV 1000000)) AS b(bin)
-    ) c
-    JOIN [BROADCAST] (
-        SELECT r.*, b.bin
-        FROM gene_region r, unnest(array_generate(r.`start` DIV 1000000, r.`end` DIV 1000000)) AS b(bin)
-    ) r ON r.chromosome = c.chromosome AND r.bin = c.bin AND r.`start` <= c.`end` AND r.`end` >= c.`start`
-    WHERE c.chromosome <> 'X'
-       OR COALESCE(c.sex, '') = 'female'
-       OR LEAST(c.`end`, r.`end`, 2781479) >= GREATEST(c.`start`, r.`start`, 10001)
-       OR LEAST(c.`end`, r.`end`, 156030895) >= GREATEST(c.`start`, r.`start`, 155701383)
-    GROUP BY c.case_id, c.seq_id, c.task_id, c.cnv_id, r.gene_id
+    SELECT c.tenant_code, c.case_id, c.seq_id, c.task_id, c.cnv_id, c.chromosome, c.`start`, c.`end`, c.cn, c.cipos,
+           c.ciend, c.parental_origin, c.sex, g.gene_id, g.gene_start, g.gene_end
+    FROM cnv c
+    JOIN snv_gene g ON g.case_id = c.case_id AND g.seq_id = c.seq_id AND g.chromosome = c.chromosome
+         AND g.gene_start <= c.`end` AND g.gene_end >= c.`start`
+),
+-- X1: on chrX, a male or `unknown` sex proband keeps a gene only when the CNV overlaps it inside a PAR (GRCh38):
+-- PAR1 X:10 001-2 781 479, PAR2 X:155 701 383-156 030 895. LEAST(ends) >= GREATEST(starts): CNV, gene and PAR overlap.
+cnv_gene_x1 AS (
+    SELECT *
+    FROM cnv_gene
+    WHERE chromosome <> 'X'
+       OR COALESCE(sex, '') = 'female'
+       OR LEAST(`end`, gene_end, 2781479) >= GREATEST(`start`, gene_start, 10001)
+       OR LEAST(`end`, gene_end, 156030895) >= GREATEST(`start`, gene_start, 155701383)
 ),
 -- T0 input: the CNVs that overlap a CDS segment of a MANE transcript of the gene.
 cds_hit AS (
     SELECT DISTINCT c.seq_id, c.task_id, c.cnv_id, c.gene_id
-    FROM cnv_gene c
+    FROM cnv_gene_x1 c
     JOIN {{ mapping.starrocks_ensembl_cds }} x ON x.gene_id = c.gene_id AND x.chromosome = c.chromosome
          AND x.`start` <= c.`end` AND x.`end` >= c.`start`
     WHERE x.is_mane_select OR x.is_mane_plus_clinical
@@ -108,6 +98,6 @@ SELECT c.tenant_code, c.case_id, c.seq_id, c.task_id, c.cnv_id, c.gene_id, c.chr
        c.cipos, c.ciend, c.parental_origin, c.gene_start, c.gene_end,
        h.cnv_id IS NOT NULL                              AS on_cds,
        c.`start` > c.gene_start AND c.`end` < c.gene_end AS both_breakpoints_in_gene
-FROM cnv_gene c
+FROM cnv_gene_x1 c
 LEFT JOIN cds_hit h ON h.seq_id = c.seq_id AND h.task_id = c.task_id AND h.cnv_id = c.cnv_id AND h.gene_id = c.gene_id
 WHERE c.cn = 1 OR c.`start` > c.gene_start OR c.`end` < c.gene_end;

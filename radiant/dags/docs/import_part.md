@@ -247,9 +247,40 @@ part, it rebuilds the whole **germline\_\_snv\_cnv\_\_comphet** table with one *
 one row per SNV, CNV and gene of a proband, with the status of the pair (**HC** or
 **HC_CANDIDATE**) and the rule that gave it (**T0** to **T5a**).
 
+A pair is listed only when the SNV and the CNV pass every eligibility rule. G is the gene: the span of
+its MANE Select and MANE Plus Clinical transcripts (exons, UTRs, introns), plus 5 kb upstream.
+
+| Rule | Side | Eligibility rule (all must pass) | View |
+|:--|:--|:--|:--|
+| **P1** | SNV | A consequence on a MANE transcript of G (MANE Select or MANE Plus Clinical) | **germline\_\_snv\_cnv\_\_comphet\_snv** |
+| **P2** | CNV | Overlaps G; a partial overlap is enough. Off the MANE CDS of G, the pair gets **T0** | **germline\_\_snv\_cnv\_\_comphet\_cnv** |
+| **C1** | CNV | CN = 1 (heterozygous deletion), or CN ≥ 3 with at least one breakpoint inside G | **germline\_\_snv\_cnv\_\_comphet\_cnv** |
+| **C2** | CNV | Not eligible: CN = 0, or a gain that contains all of G | **germline\_\_snv\_cnv\_\_comphet\_cnv** |
+| **C3** | CNV | Frequency < 5 % in the non-affected patients of the cohort (match: 80 % reciprocal overlap and a shared MANE exon) | **germline\_\_snv\_cnv\_\_comphet\_cnv** |
+| **C4** | CNV | Frequency < 5 % in gnomAD-SV | **germline\_\_snv\_cnv\_\_comphet\_cnv** |
+| **S1** | SNV | A retained coding or splice consequence, or SpliceAI > 0.2 | **germline\_\_snv\_cnv\_\_comphet\_snv** |
+| **S2** | SNV | Frequency < 5 % in the non-affected patients of the cohort and < 5 % in gnomAD | **germline\_\_snv\_cnv\_\_comphet\_snv** |
+| **X1** | Both | No pair on chrX for a male or unknown-sex proband, except in PAR1 and PAR2. No pair on chrY. A proband with an X-wide loss (45,X) gets no chrX pair, PARs included | **germline\_\_snv\_cnv\_\_comphet\_cnv**, **germline\_\_snv\_cnv\_\_comphet\_snv** |
+| **Q1** | Both | The quality gate: for SNVs the same as the frequencies; for CNVs, filter PASS | **germline\_\_snv\_cnv\_\_comphet\_cnv**, **germline\_\_snv\_cnv\_\_comphet\_snv** |
+
+The status of a pair is the first row that matches, in the **germline\_\_snv\_cnv\_\_comphet\_pair** view. HC comes only from **T1**
+and **T5**.
+
+| Rule | Condition | Status |
+|:--|:--|:--|
+| **T0** | CNV off the MANE CDS of G (promoter, UTR or intron only) | HC_CANDIDATE: effect to check in IGV |
+| **T1** | Deletion (CN = 1), SNV inside, VAF ≥ 0.9, HOM, depth ≥ 15, away from the breakpoints | HC: phase proven |
+| **T2** | Deletion (CN = 1), SNV inside, any other case | HC_CANDIDATE: VAF to check in IGV |
+| **T3** | No trio phase for the SNV or the CNV (a DRAGEN-only CNV set has none) | HC_CANDIDATE: no trio |
+| **T4** | Trio: the SNV or the CNV is de novo, or its origin is uncertain | HC_CANDIDATE: phase to check in IGV |
+| **T5a** | Trio, in trans, gain with one breakpoint only inside G | HC_CANDIDATE: gene disruption to check in IGV |
+| **T5** | Trio, inherited from different parents (in trans) | HC: trans proven |
+| **T6** | Trio, inherited from the same parent (in cis) | Not reported: only in the **germline\_\_snv\_cnv\_\_comphet\_pair** view |
+
 - The rules are in three views of the tenant database, each read by the next:
-  **germline\_\_snv\_cnv\_\_comphet\_cnv** (the CNVs that can pair, per gene),
-  **germline\_\_snv\_cnv\_\_comphet\_snv** (the SNVs that can pair, per gene) and
+  **germline\_\_snv\_cnv\_\_comphet\_snv** (the SNVs that can pair, per gene),
+  **germline\_\_snv\_cnv\_\_comphet\_cnv** (the CNVs that can pair, per gene: a CNV is only checked against
+  the genes of the SNV sides of its sequencing) and
   **germline\_\_snv\_cnv\_\_comphet\_pair** (each pair with its status rule). To see why a pair is there
   or not, query them. The last one also lists the cis pairs (**T6**) that the table leaves out.
 - It runs after both CNV groups, also when they are skipped: a part with only SNVs changes pairs too.

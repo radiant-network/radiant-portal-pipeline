@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS <shared_db>.ensembl_cds (
     DUPLICATE KEY(`chromosome`, `start`);
 
 -- The MANE Select and MANE Plus Clinical transcripts (exons, UTRs and introns in one span), from the
--- `ensembl_transcript_v1` contract. Read by the SNV x CNV pair rules (views germline__snv_cnv__comphet_cnv and _snv).
+-- `ensembl_transcript_v1` contract. Read by the SNV x CNV pair rules (view germline__snv_cnv__comphet_snv).
 CREATE TABLE IF NOT EXISTS <shared_db>.ensembl_mane_transcript (
     `chromosome` varchar(10) NULL COMMENT "",
     `start` bigint(20) NULL COMMENT "",
@@ -84,14 +84,86 @@ PROPERTIES (
 
 
 -- ---------------------------------------------------------------------------------------------------
--- 3a. Each tenant database: rule view 1 of 3, the CNV sides that can pair.
+-- 3a. Each tenant database: rule view 1 of 3, the SNV sides that can pair.
 -- ---------------------------------------------------------------------------------------------------
 
--- SNV x CNV compound hets (RAD-605), view 1 of 3: the CNV sides that can pair, one row per CNV x gene of a proband in
--- a case. Every CNV rule (P2, C1 to C4, Q1, X1) is here, one CTE per step: run a CTE alone to see what it keeps.
--- germline__snv_cnv__comphet_snv reads it, then germline__snv_cnv__comphet_pair, then
--- germline_snv_cnv_comphet_insert.sql. A NULL frequency (absent from gnomAD, no non-affected patient for the strategy)
--- passes its rule, like 0.
+-- SNV x CNV compound hets (RAD-605), view 1 of 3: the SNV sides that can pair, one row per SNV x gene of a proband in
+-- a case, with the region G of the gene. Every SNV rule (P1, S1, S2, Q1, X1) is here, one CTE per step: run a CTE
+-- alone to see what it keeps. germline__snv_cnv__comphet_cnv reads it (a CNV is only checked against the genes of
+-- these SNVs), then germline__snv_cnv__comphet_pair, then germline_snv_cnv_comphet_insert.sql. A NULL frequency
+-- (absent from gnomAD, no non-affected patient for the strategy) passes its rule, like 0.
+CREATE VIEW IF NOT EXISTS germline__snv_cnv__comphet_snv AS
+WITH
+-- The germline tasks of the probands, one row per case and task. A sequencing can be in several cases, with another
+-- role or other parents in each: a pair never mixes two cases. The staging table is shared: the tenant's occurrences
+-- keep its own (a seq_id belongs to one tenant).
+proband_task AS (
+    SELECT tenant_code, case_id, seq_id, task_id, experimental_strategy, sex
+    FROM <shared_db>.staging_sequencing_experiment
+    WHERE analysis_type = 'germline'
+      AND family_role = 'proband'
+      AND NOT deleted
+),
+-- Q1 (the quality gate of the frequencies), S2, and X1: no pair on chrY, and on chrX for a male or `unknown` sex
+-- proband only inside PAR1 or PAR2 (GRCh38). Occurrence, variant and consequence are colocated on locus_id.
+snv AS (
+    SELECT p.tenant_code, p.case_id, o.part, o.seq_id, o.task_id, o.locus_id, o.ad_ratio, o.ad_total, o.zygosity,
+           o.parental_origin, v.chromosome, v.`start`
+    FROM germline__snv__occurrence o
+    JOIN snv__variant v ON v.locus_id = o.locus_id
+    JOIN proband_task p ON p.seq_id = o.seq_id AND p.task_id = o.task_id
+    WHERE o.gq >= 20 AND o.filter = 'PASS' AND o.ad_alt >= 3
+      AND v.chromosome <> 'Y'
+      AND (v.chromosome <> 'X'
+           OR COALESCE(p.sex, '') = 'female'
+           OR v.`start` BETWEEN 10001 AND 2781479
+           OR v.`start` BETWEEN 155701383 AND 156030895)
+      AND COALESCE(v.gnomad_af, 0) < 0.05
+      AND COALESCE(CASE p.experimental_strategy WHEN 'wgs' THEN v.germline_pf_wgs_not_affected
+                                                 WHEN 'wxs' THEN v.germline_pf_wxs_not_affected END, 0) < 0.05
+),
+-- P1 and S1, one row per gene even when both of its MANE transcripts match. vep_impact is the impact of the most
+-- severe term of the consequence, so HIGH or MODERATE means it holds a HIGH or MODERATE term. The four splice terms
+-- are LOW in VEP. A synonymous variant needs SpliceAI. spliceai_ds is FLOAT: a stored 0.2 reads 0.2000000030, so it is
+-- rounded back before the comparison.
+snv_gene AS (
+    SELECT s.tenant_code, s.case_id, s.part, s.seq_id, s.task_id, s.locus_id, m.gene_id,
+           ANY_VALUE(c.symbol) AS symbol, ANY_VALUE(s.chromosome) AS chromosome,
+           ANY_VALUE(s.ad_ratio) AS ad_ratio, ANY_VALUE(s.ad_total) AS ad_total, ANY_VALUE(s.zygosity) AS zygosity,
+           ANY_VALUE(s.parental_origin) AS parental_origin, ANY_VALUE(s.`start`) AS `start`
+    FROM snv s
+    JOIN <shared_db>.snv__consequence c ON c.locus_id = s.locus_id
+    JOIN [BROADCAST] <shared_db>.ensembl_mane_transcript m ON m.transcript_id = c.transcript_id
+    WHERE (c.is_mane_select OR c.is_mane_plus)
+      AND (c.vep_impact IN ('HIGH', 'MODERATE')
+           OR arrays_overlap(c.consequences, ['splice_region_variant', 'splice_donor_5th_base_variant',
+                                              'splice_donor_region_variant', 'splice_polypyrimidine_tract_variant'])
+           OR ROUND(c.spliceai_ds, 6) > 0.2)
+    GROUP BY s.tenant_code, s.case_id, s.part, s.seq_id, s.task_id, s.locus_id, m.gene_id
+),
+-- P2 input: the region G of each gene, its MANE transcripts (exons, UTRs, introns) merged, with the 5 kb upstream of
+-- their start (VEP's default upstream_gene_variant distance).
+gene_region AS (
+    SELECT gene_id, chromosome,
+           MIN(CASE WHEN strand = '+' THEN `start` - 5000 ELSE `start` END) AS `start`,
+           MAX(CASE WHEN strand = '-' THEN `end` + 5000 ELSE `end` END)     AS `end`
+    FROM <shared_db>.ensembl_mane_transcript
+    GROUP BY gene_id, chromosome
+)
+SELECT s.*, r.`start` AS gene_start, r.`end` AS gene_end
+FROM snv_gene s
+JOIN [BROADCAST] gene_region r ON r.gene_id = s.gene_id AND r.chromosome = s.chromosome;
+
+
+-- ---------------------------------------------------------------------------------------------------
+-- 3b. Each tenant database: rule view 2 of 3, the CNV sides that can pair. Reads 3a.
+-- ---------------------------------------------------------------------------------------------------
+
+-- SNV x CNV compound hets (RAD-605), view 2 of 3: the CNV sides that can pair, one row per CNV x gene of a proband in
+-- a case. Every CNV rule (P2, C1 to C4, Q1, X1) is here, one CTE per step: run a CTE alone to see what it keeps. A CNV
+-- is only checked against the genes of the SNV sides of its sequencing (germline__snv_cnv__comphet_snv): a gene with
+-- no SNV side cannot pair. germline__snv_cnv__comphet_pair reads it, then germline_snv_cnv_comphet_insert.sql. A NULL
+-- frequency (absent from gnomAD, no non-affected patient for the strategy) passes its rule, like 0.
 CREATE VIEW IF NOT EXISTS germline__snv_cnv__comphet_cnv AS
 WITH
 -- The germline tasks of the probands, one row per case and task. A sequencing can be in several cases, with another
@@ -150,43 +222,33 @@ cnv AS (
       AND COALESCE(CASE o.experimental_strategy WHEN 'wgs' THEN f.pf_wgs_not_affected
                                                  WHEN 'wxs' THEN f.pf_wxs_not_affected END, 0) < 0.05
 ),
--- P1 and P2: the region G of each gene, its MANE transcripts (exons, UTRs, introns) merged, with the 5 kb upstream of
--- their start (VEP's default upstream_gene_variant distance).
-gene_region AS (
-    SELECT gene_id, chromosome,
-           MIN(CASE WHEN strand = '+' THEN `start` - 5000 ELSE `start` END) AS `start`,
-           MAX(CASE WHEN strand = '-' THEN `end` + 5000 ELSE `end` END)     AS `end`
-    FROM <shared_db>.ensembl_mane_transcript
-    GROUP BY gene_id, chromosome
+-- P2: the CNV overlaps the region G of a gene of an SNV side of the same case and sequencing. The join key is the
+-- case, the sequencing and the chromosome, so the overlap test runs inside one sequencing and one chromosome.
+snv_gene AS (
+    SELECT DISTINCT case_id, seq_id, gene_id, chromosome, gene_start, gene_end
+    FROM germline__snv_cnv__comphet_snv
 ),
--- P2 is a range join: both sides get one row per 1 Mb bin they cover, so a CNV meets only the genes of its own
--- bins (as in the nb_snv count of the CNV occurrence insert). A gene over a bin edge can match twice: the GROUP BY
--- removes it. X1: on chrX, a male or `unknown` sex proband keeps a gene only when the CNV overlaps it inside PAR1 or
--- PAR2 (GRCh38).
 cnv_gene AS (
-    SELECT c.case_id, c.seq_id, c.task_id, c.cnv_id, r.gene_id,
-           ANY_VALUE(c.tenant_code) AS tenant_code, ANY_VALUE(c.chromosome) AS chromosome,
-           ANY_VALUE(c.`start`) AS `start`, ANY_VALUE(c.`end`) AS `end`, ANY_VALUE(c.cn) AS cn,
-           ANY_VALUE(c.cipos) AS cipos, ANY_VALUE(c.ciend) AS ciend, ANY_VALUE(c.parental_origin) AS parental_origin,
-           ANY_VALUE(r.`start`) AS gene_start, ANY_VALUE(r.`end`) AS gene_end
-    FROM (
-        SELECT c.*, b.bin
-        FROM cnv c, unnest(array_generate(c.`start` DIV 1000000, c.`end` DIV 1000000)) AS b(bin)
-    ) c
-    JOIN [BROADCAST] (
-        SELECT r.*, b.bin
-        FROM gene_region r, unnest(array_generate(r.`start` DIV 1000000, r.`end` DIV 1000000)) AS b(bin)
-    ) r ON r.chromosome = c.chromosome AND r.bin = c.bin AND r.`start` <= c.`end` AND r.`end` >= c.`start`
-    WHERE c.chromosome <> 'X'
-       OR COALESCE(c.sex, '') = 'female'
-       OR LEAST(c.`end`, r.`end`, 2781479) >= GREATEST(c.`start`, r.`start`, 10001)
-       OR LEAST(c.`end`, r.`end`, 156030895) >= GREATEST(c.`start`, r.`start`, 155701383)
-    GROUP BY c.case_id, c.seq_id, c.task_id, c.cnv_id, r.gene_id
+    SELECT c.tenant_code, c.case_id, c.seq_id, c.task_id, c.cnv_id, c.chromosome, c.`start`, c.`end`, c.cn, c.cipos,
+           c.ciend, c.parental_origin, c.sex, g.gene_id, g.gene_start, g.gene_end
+    FROM cnv c
+    JOIN snv_gene g ON g.case_id = c.case_id AND g.seq_id = c.seq_id AND g.chromosome = c.chromosome
+         AND g.gene_start <= c.`end` AND g.gene_end >= c.`start`
+),
+-- X1: on chrX, a male or `unknown` sex proband keeps a gene only when the CNV overlaps it inside a PAR (GRCh38):
+-- PAR1 X:10 001-2 781 479, PAR2 X:155 701 383-156 030 895. LEAST(ends) >= GREATEST(starts): CNV, gene and PAR overlap.
+cnv_gene_x1 AS (
+    SELECT *
+    FROM cnv_gene
+    WHERE chromosome <> 'X'
+       OR COALESCE(sex, '') = 'female'
+       OR LEAST(`end`, gene_end, 2781479) >= GREATEST(`start`, gene_start, 10001)
+       OR LEAST(`end`, gene_end, 156030895) >= GREATEST(`start`, gene_start, 155701383)
 ),
 -- T0 input: the CNVs that overlap a CDS segment of a MANE transcript of the gene.
 cds_hit AS (
     SELECT DISTINCT c.seq_id, c.task_id, c.cnv_id, c.gene_id
-    FROM cnv_gene c
+    FROM cnv_gene_x1 c
     JOIN <shared_db>.ensembl_cds x ON x.gene_id = c.gene_id AND x.chromosome = c.chromosome
          AND x.`start` <= c.`end` AND x.`end` >= c.`start`
     WHERE x.is_mane_select OR x.is_mane_plus_clinical
@@ -197,65 +259,9 @@ SELECT c.tenant_code, c.case_id, c.seq_id, c.task_id, c.cnv_id, c.gene_id, c.chr
        c.cipos, c.ciend, c.parental_origin, c.gene_start, c.gene_end,
        h.cnv_id IS NOT NULL                              AS on_cds,
        c.`start` > c.gene_start AND c.`end` < c.gene_end AS both_breakpoints_in_gene
-FROM cnv_gene c
+FROM cnv_gene_x1 c
 LEFT JOIN cds_hit h ON h.seq_id = c.seq_id AND h.task_id = c.task_id AND h.cnv_id = c.cnv_id AND h.gene_id = c.gene_id
 WHERE c.cn = 1 OR c.`start` > c.gene_start OR c.`end` < c.gene_end;
-
-
--- ---------------------------------------------------------------------------------------------------
--- 3b. Each tenant database: rule view 2 of 3, the SNV sides that can pair. Reads 3a.
--- ---------------------------------------------------------------------------------------------------
-
--- SNV x CNV compound hets (RAD-605), view 2 of 3: the SNV sides that can pair, one row per SNV x gene of a proband in
--- a case. Every SNV rule (P1, S1, S2, Q1, X1) is here, one CTE per step. Only the probands with a CNV side in
--- germline__snv_cnv__comphet_cnv. A NULL frequency passes its rule, like 0.
-CREATE VIEW IF NOT EXISTS germline__snv_cnv__comphet_snv AS
-WITH
--- The germline tasks of the probands, as in germline__snv_cnv__comphet_cnv.
-proband_task AS (
-    SELECT tenant_code, case_id, seq_id, task_id, experimental_strategy, sex
-    FROM <shared_db>.staging_sequencing_experiment
-    WHERE analysis_type = 'germline'
-      AND family_role = 'proband'
-      AND NOT deleted
-),
--- Q1 (the quality gate of the frequencies), S2, X1, on the probands that have a CNV side only. Occurrence, variant
--- and consequence are colocated on locus_id.
-snv AS (
-    SELECT p.tenant_code, p.case_id, o.part, o.seq_id, o.task_id, o.locus_id, o.ad_ratio, o.ad_total, o.zygosity,
-           o.parental_origin, v.`start`
-    FROM germline__snv__occurrence o
-    JOIN snv__variant v ON v.locus_id = o.locus_id
-    JOIN proband_task p ON p.seq_id = o.seq_id AND p.task_id = o.task_id
-    LEFT SEMI JOIN germline__snv_cnv__comphet_cnv e
-        ON e.case_id = p.case_id AND e.seq_id = p.seq_id
-    WHERE o.gq >= 20 AND o.filter = 'PASS' AND o.ad_alt >= 3
-      AND v.chromosome <> 'Y'
-      AND (v.chromosome <> 'X'
-           OR COALESCE(p.sex, '') = 'female'
-           OR v.`start` BETWEEN 10001 AND 2781479
-           OR v.`start` BETWEEN 155701383 AND 156030895)
-      AND COALESCE(v.gnomad_af, 0) < 0.05
-      AND COALESCE(CASE p.experimental_strategy WHEN 'wgs' THEN v.germline_pf_wgs_not_affected
-                                                 WHEN 'wxs' THEN v.germline_pf_wxs_not_affected END, 0) < 0.05
-)
--- P1 and S1, one row per gene even when both of its MANE transcripts match. vep_impact is the impact of the most
--- severe term of the consequence, so HIGH or MODERATE means it holds a HIGH or MODERATE term. The four splice terms
--- are LOW in VEP. A synonymous variant needs SpliceAI. spliceai_ds is FLOAT: a stored 0.2 reads 0.2000000030, so it is
--- rounded back before the comparison.
-SELECT s.tenant_code, s.case_id, s.part, s.seq_id, s.task_id, s.locus_id, m.gene_id,
-       ANY_VALUE(c.symbol) AS symbol,
-       ANY_VALUE(s.ad_ratio) AS ad_ratio, ANY_VALUE(s.ad_total) AS ad_total, ANY_VALUE(s.zygosity) AS zygosity,
-       ANY_VALUE(s.parental_origin) AS parental_origin, ANY_VALUE(s.`start`) AS `start`
-FROM snv s
-JOIN <shared_db>.snv__consequence c ON c.locus_id = s.locus_id
-JOIN [BROADCAST] <shared_db>.ensembl_mane_transcript m ON m.transcript_id = c.transcript_id
-WHERE (c.is_mane_select OR c.is_mane_plus)
-  AND (c.vep_impact IN ('HIGH', 'MODERATE')
-       OR arrays_overlap(c.consequences, ['splice_region_variant', 'splice_donor_5th_base_variant',
-                                          'splice_donor_region_variant', 'splice_polypyrimidine_tract_variant'])
-       OR ROUND(c.spliceai_ds, 6) > 0.2)
-GROUP BY s.tenant_code, s.case_id, s.part, s.seq_id, s.task_id, s.locus_id, m.gene_id;
 
 
 -- ---------------------------------------------------------------------------------------------------

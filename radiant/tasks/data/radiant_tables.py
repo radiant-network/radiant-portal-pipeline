@@ -184,11 +184,11 @@ STARROCKS_RADIANT_PER_TENANT_MAPPING = {
     "starrocks_somatic_cnv_variant_frequency": "somatic__cnv__variant_frequency",
     "starrocks_somatic_snv_occurrence": "somatic__snv__occurrence",
     "starrocks_somatic_snv_variant_frequency": "somatic__snv__variant_frequency",
-    # The rules of the SNV x CNV pairs, in three views: the CNV sides, the SNV sides, the pairs with their status
+    # The rules of the SNV x CNV pairs, in three views: the SNV sides, the CNV sides, the pairs with their status
     # (germline_snv_cnv_comphet_insert.sql reads the last). Last, and in this order: import_radiant creates the
     # per-tenant relations in the order of this dict, and each view reads the tables above and the views before it.
-    "starrocks_germline_snv_cnv_comphet_cnv": "germline__snv_cnv__comphet_cnv",
     "starrocks_germline_snv_cnv_comphet_snv": "germline__snv_cnv__comphet_snv",
+    "starrocks_germline_snv_cnv_comphet_cnv": "germline__snv_cnv__comphet_cnv",
     "starrocks_germline_snv_cnv_comphet_pair": "germline__snv_cnv__comphet_pair",
 }
 
