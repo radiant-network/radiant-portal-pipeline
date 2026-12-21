@@ -1,0 +1,8 @@
+version: 2
+
+sources:
+  - name: radiant
+    schema: "{{ env_var('SR_SCHEMA', 'radiant') }}"
+    tables:
+      # Declared for snv_consequence__validate_spliceai_kept_on_same_symbol only.
+      - name: spliceai
