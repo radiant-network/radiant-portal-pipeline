@@ -18,6 +18,7 @@ sources:
                 - name
                 - parents
                 - alt_ids
+                - name_en
 
           # --- Should Not Contain Same Value ---------------------------------
           - should_not_contain_same_value:
@@ -47,3 +48,7 @@ sources:
             tests:
               - not_null:
                   name: hpo_term__should_not_contain_null__alt_ids
+          - name: name_en
+            tests:
+              - not_null:
+                  name: hpo_term__should_not_contain_null__name_en

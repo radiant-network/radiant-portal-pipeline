@@ -187,13 +187,15 @@ def test_hgnc_gene_lookup_reads_each_contract_table_once():
         assert len(re.findall(rf"\.{table} VERSION AS OF", sql)) == 1, table
 
 
-def test_hpo_term_reads_parents_and_alt_ids_from_the_contract_only():
+def test_hpo_term_reads_parents_alt_ids_and_name_fr_from_the_contract_only():
     path = _OPEN_DATA_SQL / "hpo_term_insert.sql"
-    assert "coalesce(parents, []), coalesce(alt_ids, [])" in _statement(_render(path))
+    sql = _statement(_render(path))
+    assert "coalesce(parents, []), coalesce(alt_ids, [])" in sql
+    assert "substr(name_fr, 1, 1)" in sql
 
     held_back = get_radiant_mapping({**_CONF, "RADIANT_OPEN_DATA_USE_LEGACY_TABLES": "hpo_term"})
     sql = _statement(jinja2.Template(path.read_text()).render(mapping=held_back))
-    assert not re.search(r"\b(parents|alt_ids)\b", sql.split("SELECT", 1)[1])
+    assert not re.search(r"\b(parents|alt_ids|name_fr)\b", sql.split("SELECT", 1)[1])
 
 
 _EXON_LEGACY_ONLY_COLUMNS = ("phase", "alias", "description", "external_name", "logic_name")

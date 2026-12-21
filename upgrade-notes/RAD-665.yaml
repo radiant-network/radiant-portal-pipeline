@@ -1,0 +1,32 @@
+actions:
+  - when: before
+    do: >-
+      Check that OpenDataLake publishes the French HPO names. The latest hpo_terms_v1 must have a name_fr column
+      (contract 1.1): where hpo_term is not held back, the hpo_term import of the new DAGs reads it, and fails
+      without it.
+    refs:
+      - opendatalake-download-hpo_terms
+    check: >-
+      SELECT count(name_fr) FROM hpo_terms_v1 VERSION AS OF 'latest' in the OpenDataLake catalog returns the
+      translated count that the OpenDataLake import logged (about 12,300), not 0 or an error.
+  - when: before
+    do: >-
+      Add name_en and name_fr to hpo_term. Run the two ALTERs of the migration file in the base database, one at a
+      time, each until FINISHED, before the deploy. Against an unmigrated table, the hpo_term import of the new DAGs
+      fails. The old DAGs keep working on the migrated table. New deployments must not run it.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant/dags/sql/radiant/migrations/RAD-665_hpo_term_add_name_en_name_fr.sql
+    check: SHOW ALTER TABLE COLUMN gives State = FINISHED, and DESC hpo_term lists name_en then name_fr between alt_ids and term.
+  - when: after
+    do: >-
+      Fill the new columns. Trigger radiant-import-open-data with force_import true. It re-imports every open-data
+      source, so it takes as long as a full open-data import. Without force_import, hpo_term waits for the next
+      OpenDataLake publish of hpo_terms. Until it ends, name_en is NULL, so the phenopackets of the SNV
+      post-processing label the HPO terms with their ids. Run it before the next radiant-case-scheduler run.
+    refs:
+      - radiant-import-open-data
+    check: >-
+      hpo_term has no row with a null name_en, and the count of rows with a name_fr is close to the count of
+      translated terms that the OpenDataLake import logged (about 12,300).

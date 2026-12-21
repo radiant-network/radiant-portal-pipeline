@@ -340,6 +340,21 @@ with DAG(
         )
     )
 
+    # No pre-contract table: nothing to read when it is held back.
+    data_tasks.append(
+        RadiantStarRocksOperator(
+            task_id="insert_ucsc_simple_repeat",
+            task_display_name="ucsc_simple_repeat Insert Data",
+            sql="./sql/open_data/ucsc_simple_repeat_insert.sql",
+            submit_task_options=SubmitTaskOptions(max_query_timeout=3600, poll_interval=30),
+            trigger_rule="none_failed",
+            skip_if=(
+                "{{ (not mapping.get('iceberg_ucsc_simple_repeat_is_contract'))"
+                f" or ({skip_unchanged('ucsc_simple_repeat')}) }}}}"
+            ),
+        )
+    )
+
     @task.short_circuit(
         task_id="has_cytoband_filepath",
         task_display_name="[PyOp] Cytoband Filepath Provided?",
