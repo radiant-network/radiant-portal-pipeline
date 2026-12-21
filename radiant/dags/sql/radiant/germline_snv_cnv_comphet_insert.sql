@@ -1,6 +1,6 @@
 -- The SNV x CNV compound het pairs of the tenant's probands, one row per SNV x CNV x gene, with the status of the pair
--- and the rule that gave it. Every rule is in three views of the tenant database (sql/radiant/init/): the CNV sides
--- (germline__snv_cnv__comphet_cnv), the SNV sides (_snv) and the pairs with their status (_pair). Query them to see
+-- and the rule that gave it. Every rule is in three views of the tenant database (sql/radiant/init/): the SNV sides
+-- (germline__snv_cnv__comphet_snv), the CNV sides (_cnv) and the pairs with their status (_pair). Query them to see
 -- why a pair is there or not.
 --
 -- A full rebuild of the tenant, like the CNV frequencies it reads: a re-imported task replaces its pairs, a deleted
