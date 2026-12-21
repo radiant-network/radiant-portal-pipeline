@@ -93,8 +93,8 @@ def test_a_variant_rebuild_drags_the_cnv_rebuild_with_it(state):
 
 
 @pytest.mark.parametrize("hgnc_source", ["iceberg_hgnc", "iceberg_hgnc_withdrawn", "iceberg_hgnc_xref"])
-def test_an_hgnc_source_opens_both_snv_branches(state, hgnc_source):
-    """Both SNV statements compute `hgnc_id` from the lookup these three build, and join on the result."""
+def test_an_hgnc_source_opens_every_branch(state, hgnc_source):
+    """Every `hgnc_id` the re-annotations write comes from the lookup these three build."""
     state(_all_contract() | {hgnc_source: 101}, _recorded_at())
 
     gates = branches_to_reannotate(_CONF)

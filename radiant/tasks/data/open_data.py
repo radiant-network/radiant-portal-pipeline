@@ -103,7 +103,7 @@ def _snapshot_literal(snapshot: int | str | None) -> str:
     return "" if snapshot in (None, LEGACY) else str(snapshot)
 
 
-# hgnc_gene_lookup is built from these. Both SNV statements compute `hgnc_id` from it and join on the result.
+# hgnc_gene_lookup is built from these. Every `hgnc_id` a re-annotation writes comes from it.
 HGNC_SOURCES = ("iceberg_hgnc", "iceberg_hgnc_withdrawn", "iceberg_hgnc_xref")
 
 REANNOTATION_SOURCES = {
@@ -129,6 +129,8 @@ REANNOTATION_SOURCES = {
     "cnv_occurrence": {
         "iceberg_ensembl_gene",
         "iceberg_gnomad_sv",
+        # ensembl_gene.hgnc_id is read from hgnc_gene_lookup.
+        *HGNC_SOURCES,
     },
 }
 

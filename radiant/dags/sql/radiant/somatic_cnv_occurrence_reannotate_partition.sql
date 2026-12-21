@@ -7,7 +7,9 @@ WITH cytoband AS (SELECT o.name, o.seq_id, array_agg(c.cytoband) AS cytoband
                   JOIN {{ mapping.starrocks_cytoband }} c ON c.chromosome = o.chromosome AND c.start <= o.end AND c.end >= o.start
                   WHERE o.part = %(part)s
                   GROUP BY o.name, o.seq_id),
-     genes AS (SELECT o.name, o.seq_id, array_agg(g.name) AS symbol
+     genes AS (SELECT o.name, o.seq_id, array_agg(g.name ORDER BY g.name, g.gene_id) AS symbol,
+                                        -- Same order as `symbol`: the two arrays are aligned. NULL where the gene has no HGNC id.
+                                        array_agg(g.hgnc_id ORDER BY g.name, g.gene_id) AS hgnc_id
                FROM {{ mapping.starrocks_somatic_cnv_occurrence }} o
                JOIN {{ mapping.starrocks_ensembl_gene }} g ON g.chromosome = o.chromosome AND g.start <= o.end
                     AND g.end >= o.start
@@ -111,7 +113,9 @@ SELECT o.part,
        gnomad_ranked.sf AS gnomad_sf,
        gnomad_ranked.sc_hom AS gnomad_sc_hom,
        gnomad_ranked.sc_het AS gnomad_sc_het,
-       gnomad_ranked.ac AS gnomad_ac
+       gnomad_ranked.ac AS gnomad_ac,
+       -- Last, as in the table: the insert is positional.
+       genes.hgnc_id
 FROM {{ mapping.starrocks_somatic_cnv_occurrence }} o
          LEFT JOIN cytoband ON cytoband.seq_id = o.seq_id AND o.name = cytoband.name
          LEFT JOIN genes ON genes.seq_id = o.seq_id AND o.name = genes.name

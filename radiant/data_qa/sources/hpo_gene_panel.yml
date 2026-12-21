@@ -6,6 +6,10 @@ sources:
     tables:
       - name: hpo_gene_panel
         tests:
+          # --- Report (warning) ----------------------------------------------
+          - should_report_genes_without_hgnc_id:
+              name: hpo_gene_panel__report_genes_without_hgnc_id
+              gene_column: symbol
           # --- Should Not Be Empty -------------------------------------------
           - should_not_be_empty:
               name: hpo_gene_panel__should_not_be_empty
