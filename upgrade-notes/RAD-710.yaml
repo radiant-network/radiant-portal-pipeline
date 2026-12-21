@@ -1,0 +1,18 @@
+actions:
+  - when: before
+    do: >-
+      Deploy the launcher image that runs snv-post-processing f72ceec. That revision drops the DRAGEN targeted caller
+      records (INFO/TARGETED: RHCE, LPA, CYP2D6, GBA, CYP21A2) before the family merge, and removes TargetedConflict from
+      FILTER and FORMAT/FT. Before it, a locus called by both callers gave two germline SNV occurrences of one task,
+      and LPA KIV-2 calls had one GT allele per copy, read as WT. It also changes the slivar X-linked de novo and
+      parental-origin tags (BIOINFO-269, BIOINFO-270). The pipeline configuration is the same as for a18f14e, so the
+      nextflow-snv-cfg ConfigMap needs no change. Tasks already annotated stay as they are.
+    preconditions:
+      - No radiant-nextflow-snv-postprocessing or radiant-nextflow-somatic-snv-annotation run is in progress.
+    refs:
+      - Dockerfile.nextflow.launcher
+      - radiant/tasks/nextflow/batch.py
+      - snv-post-processing CHANGELOG.md
+    check: >-
+      The next radiant_germline_annotation task that radiant-nextflow-snv-postprocessing-cases registers has
+      pipeline_version f72ceec.
