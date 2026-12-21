@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS {{ mapping.starrocks_snv_consequence_filter_partition
   `gnomad_loeuf` float NULL COMMENT "",
   `phyloP17way_primate` float NULL COMMENT "",
   `phyloP100way_vertebrate` float NULL COMMENT "",
-  `vep_impact` VARCHAR(20) NULL COMMENT ""
+  `vep_impact` VARCHAR(20) NULL COMMENT "",
+  `hgnc_id` varchar(32) NULL COMMENT "HGNC id of the gene: from gene_id through hgnc_gene_lookup, else from the symbol. NULL when the gene has no HGNC entry or the id is ambiguous."
 )
 ENGINE=OLAP
 COMMENT "OLAP"

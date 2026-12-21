@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS {{ mapping.starrocks_snv_staging_variant }} (
     cmc_mutation_url VARCHAR(255) NULL COMMENT "",
     cmc_sample_mutated INT NULL COMMENT "",
     cmc_sample_ratio DOUBLE NULL COMMENT "",
-    cmc_tier VARCHAR(8) NULL COMMENT ""
+    cmc_tier VARCHAR(8) NULL COMMENT "",
+    hgnc_id VARCHAR(32) NULL COMMENT "HGNC id of the gene of the picked consequence, from its symbol through hgnc_gene_lookup. NULL when the gene has no HGNC entry or the symbol is ambiguous."
 )
 PRIMARY KEY(locus_id)
 DISTRIBUTED BY HASH(locus_id) BUCKETS 10

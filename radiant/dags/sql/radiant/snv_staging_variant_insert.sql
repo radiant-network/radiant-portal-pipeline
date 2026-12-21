@@ -36,14 +36,25 @@ SELECT
     CASE WHEN cms.locus_id IS NOT NULL THEN cms.mutation_url   ELSE cmh.mutation_url   END AS cmc_mutation_url,
     CASE WHEN cms.locus_id IS NOT NULL THEN cms.sample_mutated ELSE cmh.sample_mutated END AS cmc_sample_mutated,
     CASE WHEN cms.locus_id IS NOT NULL THEN cms.sample_ratio   ELSE cmh.sample_ratio   END AS cmc_sample_ratio,
-    CASE WHEN cms.locus_id IS NOT NULL THEN cms.tier           ELSE cmh.tier           END AS cmc_tier
+    CASE WHEN cms.locus_id IS NOT NULL THEN cms.tier           ELSE cmh.tier           END AS cmc_tier,
+    hg.hgnc_id AS hgnc_id
 FROM {{ mapping.starrocks_snv_tmp_variant }} v
 LEFT JOIN {{ mapping.starrocks_gnomad_joint }} g ON g.locus_id = v.locus_id
 LEFT JOIN {{ mapping.starrocks_topmed_bravo }} t ON t.locus_id = v.locus_id
 LEFT JOIN {{ mapping.starrocks_1000_genomes }} tg ON tg.locus_id = v.locus_id
 LEFT JOIN {{ mapping.starrocks_clinvar }} cl  ON cl.locus_id = v.locus_id
 LEFT JOIN {{ mapping.starrocks_dbsnp }} d  ON d.locus_id = v.locus_id
-LEFT JOIN (SELECT symbol, array_remove(array_unique_agg(inheritance_code), NULL) AS inheritance_code FROM {{ mapping.starrocks_omim_gene_panel }} GROUP BY symbol) om ON om.symbol = v.symbol
+-- hgnc_id of the picked consequence, from its symbol: the variant row carries no gene id.
+LEFT JOIN [BROADCAST] {{ mapping.starrocks_hgnc_gene_lookup }} hg
+       ON hg.id_type = 'symbol' AND hg.id = v.symbol AND hg.matched_by IN ('current', 'previous')
+-- OMIM on the gene, not its symbol: a renamed gene keeps its inheritance. The symbol is the key only when
+-- neither side has an hgnc_id.
+LEFT JOIN (
+    SELECT COALESCE(hgnc_id, symbol) AS gene_key,
+           array_remove(array_unique_agg(inheritance_code), NULL) AS inheritance_code
+    FROM {{ mapping.starrocks_omim_gene_panel }}
+    GROUP BY COALESCE(hgnc_id, symbol)
+) om ON om.gene_key = COALESCE(hg.hgnc_id, v.symbol)
 LEFT JOIN {{ mapping.starrocks_cosmic_mutation_set }} cms ON cms.locus_id = v.locus_id
 -- Small table (only the mutations coordinates cannot place), keyed on the version-free transcript and the
 -- `c.` change: the same shape as the picked consequence's transcript_id and dna_change.

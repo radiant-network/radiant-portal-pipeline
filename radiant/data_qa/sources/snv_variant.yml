@@ -14,6 +14,8 @@ sources:
               # RAD-177 (was SJRA-1550) mane_select
               name: snv_variant__should_not_contain_only_null_RAD-177
               except:
+                # Null on every row where the HGNC sources are held back: hgnc_gene_lookup is then empty.
+                - hgnc_id
                 # Already covered by snv_variant__should_not_contain_null__*
                 - locus_id
                 - chromosome
