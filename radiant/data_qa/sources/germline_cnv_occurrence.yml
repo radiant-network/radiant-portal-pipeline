@@ -17,6 +17,8 @@ sources:
                 - part
                 - task_id
                 - cnv_id
+                # Null on every row where the HGNC sources are held back: ensembl_gene has no hgnc_id then.
+                - hgnc_id
                 # Constant by construction
                 - svlen
                 - cipos

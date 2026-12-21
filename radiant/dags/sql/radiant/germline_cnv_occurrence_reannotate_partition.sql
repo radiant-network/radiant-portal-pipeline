@@ -18,7 +18,9 @@ WITH cytoband AS (SELECT o.name, o.seq_id, o.task_id, array_agg(c.cytoband) AS c
                   JOIN {{ mapping.starrocks_cytoband }} c ON c.chromosome = o.chromosome AND c.start <= o.end AND c.end >= o.start
                   WHERE o.part = %(part)s
                   GROUP BY o.name, o.seq_id, o.task_id),
-     genes AS (SELECT o.name, o.seq_id, o.task_id, array_agg(g.name) AS symbol
+     genes AS (SELECT o.name, o.seq_id, o.task_id, array_agg(g.name ORDER BY g.name, g.gene_id) AS symbol,
+                                                   -- Same order as `symbol`: the two arrays are aligned. NULL where the gene has no HGNC id.
+                                                   array_agg(g.hgnc_id ORDER BY g.name, g.gene_id) AS hgnc_id
                FROM {{ mapping.starrocks_germline_cnv_occurrence }} o
                JOIN {{ mapping.starrocks_ensembl_gene }} g ON g.chromosome = o.chromosome AND g.start <= o.end
                     AND g.end >= o.start
@@ -139,7 +141,9 @@ SELECT o.part,
        o.exomiser_gene_combined_score,
        o.exomiser_moi,
        o.exomiser_acmg_classification,
-       o.exomiser_acmg_evidence
+       o.exomiser_acmg_evidence,
+       -- Last, as in the table: the insert is positional.
+       genes.hgnc_id
 FROM {{ mapping.starrocks_germline_cnv_occurrence }} o
          -- Keyed on task_id too. Both sets of one sequencing (DRAGEN and slivar) can hold the same call name.
          LEFT JOIN cytoband ON cytoband.seq_id = o.seq_id AND cytoband.task_id = o.task_id AND o.name = cytoband.name
