@@ -1,5 +1,40 @@
 # Changelog
 
+## [2.0.0](https://github.com/radiant-network/radiant-portal-pipeline/compare/v1.4.0...v2.0.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **etl:** RAD-521 drop the case project from the etl ([#422](https://github.com/radiant-network/radiant-portal-pipeline/issues/422))
+* **etl:** RAD-637 read the patient sex from the person table ([#416](https://github.com/radiant-network/radiant-portal-pipeline/issues/416))
+* **etl:** RAD-618 remove the gnomad version from the starrocks names ([#398](https://github.com/radiant-network/radiant-portal-pipeline/issues/398))
+
+### Features
+
+* **etl:** RAD-521 drop the case project from the etl ([#422](https://github.com/radiant-network/radiant-portal-pipeline/issues/422)) ([7edf9ff](https://github.com/radiant-network/radiant-portal-pipeline/commit/7edf9ff9acd5ac12e99ed5ad4e76d85183bb56b5))
+* **etl:** RAD-549 load the ucsc simple repeats into starrocks ([#423](https://github.com/radiant-network/radiant-portal-pipeline/issues/423)) ([ca03b6b](https://github.com/radiant-network/radiant-portal-pipeline/commit/ca03b6bd1debb1305146253922d540e81cd8efa3))
+* **etl:** RAD-581 add hgnc id to the reference tables ([#421](https://github.com/radiant-network/radiant-portal-pipeline/issues/421)) ([46334ce](https://github.com/radiant-network/radiant-portal-pipeline/commit/46334cedfb7bdb51bc46c09cf100da20ce55e5f2))
+* **etl:** RAD-581 join the snv genes on hgnc id ([#426](https://github.com/radiant-network/radiant-portal-pipeline/issues/426)) ([8e62577](https://github.com/radiant-network/radiant-portal-pipeline/commit/8e625774f415f3b6bed9b122e2cc590cf32df9f3))
+* **etl:** RAD-581 store the vep gene id on snv consequences ([#417](https://github.com/radiant-network/radiant-portal-pipeline/issues/417)) ([fc6953a](https://github.com/radiant-network/radiant-portal-pipeline/commit/fc6953afa1125c2ce640c3458cebf7246f5ef83a))
+* **etl:** RAD-584 build the hgnc gene lookup in import open data ([#408](https://github.com/radiant-network/radiant-portal-pipeline/issues/408)) ([01ef6f0](https://github.com/radiant-network/radiant-portal-pipeline/commit/01ef6f09dbf40cc9ceb6fa108dd98e4d53d7a6f2))
+* **etl:** RAD-585 load the clingen dosage gene and region lists ([#419](https://github.com/radiant-network/radiant-portal-pipeline/issues/419)) ([dc9b99e](https://github.com/radiant-network/radiant-portal-pipeline/commit/dc9b99e42e2151df0542921061ea0de3c2e12e6c))
+* **etl:** RAD-618 remove the gnomad version from the starrocks names ([#398](https://github.com/radiant-network/radiant-portal-pipeline/issues/398)) ([da3f19f](https://github.com/radiant-network/radiant-portal-pipeline/commit/da3f19f5c40acb5b870ea9317c7315788ab743d1))
+* **etl:** RAD-637 read the patient sex from the person table ([#416](https://github.com/radiant-network/radiant-portal-pipeline/issues/416)) ([a79b817](https://github.com/radiant-network/radiant-portal-pipeline/commit/a79b817c0498ce799c87d51dd6d7b528214aabf3))
+* **open-data:** RAD-545 load the gnomad grpmax and faf95 max into starrocks ([#403](https://github.com/radiant-network/radiant-portal-pipeline/issues/403)) ([d160ec2](https://github.com/radiant-network/radiant-portal-pipeline/commit/d160ec2a5741d534d70b936035f483c337e6b5f2))
+* **qc:** RAD-530 load the per-sample qc metrics json into starrocks ([#400](https://github.com/radiant-network/radiant-portal-pipeline/issues/400)) ([3dcebaf](https://github.com/radiant-network/radiant-portal-pipeline/commit/3dcebaf019019ef8a272b9df3619f7cab052a89c))
+* RAD-581 add hgnc id to the cnv occurrences and data qa reports ([#427](https://github.com/radiant-network/radiant-portal-pipeline/issues/427)) ([afb39a4](https://github.com/radiant-network/radiant-portal-pipeline/commit/afb39a4928e0633022db7ee32eb335d501498372))
+* RAD-665 load the english and french hpo term names into starrocks ([#424](https://github.com/radiant-network/radiant-portal-pipeline/issues/424)) ([c3c3d1d](https://github.com/radiant-network/radiant-portal-pipeline/commit/c3c3d1ddec24deed406c74c2bd344beafb971cc6))
+* RAD-710 update Nextflow snv-post-processing ([#429](https://github.com/radiant-network/radiant-portal-pipeline/issues/429)) ([b0c358f](https://github.com/radiant-network/radiant-portal-pipeline/commit/b0c358fa778d77e7caf70fea160af030b0247979))
+
+
+### Bug Fixes
+
+* **data_qa:** RAD-654 skip boundary-spanning indels in the cds position test ([#412](https://github.com/radiant-network/radiant-portal-pipeline/issues/412)) ([9c1be15](https://github.com/radiant-network/radiant-portal-pipeline/commit/9c1be1539452943e61e23e96ebd702a410f6d686))
+* **etl:** RAD-642 take the germline snv filter from each sample ft ([#411](https://github.com/radiant-network/radiant-portal-pipeline/issues/411)) ([f5eec62](https://github.com/radiant-network/radiant-portal-pipeline/commit/f5eec62f7fe932c7845a697f4aa4bedabd5559e8))
+* **etl:** RAD-652 drop the gnomad legacy view ([#414](https://github.com/radiant-network/radiant-portal-pipeline/issues/414)) ([fb5bd55](https://github.com/radiant-network/radiant-portal-pipeline/commit/fb5bd55c85ea3c47ebd496e350ca2b2af8c85868))
+* **etl:** RAD-670 keep a depth or allele ratio of 0 instead of null ([#420](https://github.com/radiant-network/radiant-portal-pipeline/issues/420)) ([e27c8ee](https://github.com/radiant-network/radiant-portal-pipeline/commit/e27c8ee674eaaefeed9481d10d18bfa97c8e49b5))
+* **qc:** RAD-667 accept the older dragen qc metric names ([#418](https://github.com/radiant-network/radiant-portal-pipeline/issues/418)) ([755fd6b](https://github.com/radiant-network/radiant-portal-pipeline/commit/755fd6b894a61af147bca03cff2107bcc8550b2c))
+
 ## [1.4.0](https://github.com/radiant-network/radiant-portal-pipeline/compare/v1.3.0...v1.4.0) (2026-12-10)
 
 
