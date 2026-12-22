@@ -66,8 +66,8 @@ anything new to annotate against. Each statement in a gated-out branch skips its
 
 | Branch | Watches | Statements it gates |
 |:--|:--|:--|
-| **snv_variant** | 1000_genomes, clinvar, dbsnp, gnomad_joint, omim_gene_set, topmed_bravo | The staging-variant re-annotation and both snv\_\_variant inserts. **recompute_frequencies** also opens the two inserts |
-| **snv_consequence** | dbnsfp, gnomad_constraint, spliceai | The consequence re-annotation and both consequence-filter inserts |
+| **snv_variant** | 1000_genomes, clinvar, dbsnp, gnomad_joint, omim_gene_set, topmed_bravo, hgnc, hgnc_withdrawn, hgnc_xref | The staging-variant re-annotation and both snv\_\_variant inserts. **recompute_frequencies** also opens the two inserts |
+| **snv_consequence** | dbnsfp, gnomad_constraint, spliceai, hgnc, hgnc_withdrawn, hgnc_xref | The consequence re-annotation and both consequence-filter inserts |
 | **cnv_occurrence** | ensembl_gene, gnomad_sv, hgnc, hgnc_withdrawn, hgnc_xref | Germline then somatic CNV occurrences. **recompute_frequencies** also opens them |
 
 The watch lists live in **REANNOTATION_SOURCES** in radiant.tasks.data.open_data and are copied
@@ -83,9 +83,10 @@ with no Iceberg source anywhere. **clinvar_rcv**, **ensembl_transcript**, **mane
 **clingen_dosage_gene**, **clingen_dosage_region** and **ucsc_simple_repeat**
 have a contract but no re-annotation statement reads them, so they are deliberately absent.
 
-The CNV statements read the `hgnc_id` of **ensembl_gene**, which P1 rebuilds from **hgnc_gene_lookup** when an
-HGNC source moves. The three HGNC sources therefore open the CNV branch, so the `hgnc_id` array of the
-occurrences follows a new HGNC release.
+The three HGNC sources are watched through **hgnc_gene_lookup**, which is built from them: both SNV
+re-annotations compute `hgnc_id` from it, then match SpliceAI and the OMIM inheritance on the result. The CNV
+statements read the `hgnc_id` of **ensembl_gene**, which P1 rebuilds from the same lookup when an HGNC source
+moves. A new HGNC release therefore opens the three branches.
 
 ### The signal is the Iceberg snapshot, not dataset_version
 

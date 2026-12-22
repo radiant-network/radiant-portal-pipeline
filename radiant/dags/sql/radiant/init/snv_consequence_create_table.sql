@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS {{ mapping.starrocks_snv_consequence }} (
     `dna_change` varchar(2000) NULL COMMENT "",
     `cds_start` INT NULL COMMENT "",
     `cds_end` INT NULL COMMENT "",
-    `gene_id` varchar(50) NULL COMMENT "Gene id given by VEP: ENSG on Ensembl rows, NCBI gene id on RefSeq rows."
+    `gene_id` varchar(50) NULL COMMENT "Gene id given by VEP: ENSG on Ensembl rows, NCBI gene id on RefSeq rows.",
+    `hgnc_id` varchar(32) NULL COMMENT "HGNC id of the gene: from gene_id through hgnc_gene_lookup, else from the symbol. NULL when the gene has no HGNC entry or the id is ambiguous."
 )
 ENGINE=OLAP
 PRIMARY KEY(`locus_id`, `symbol`, `transcript_id`)

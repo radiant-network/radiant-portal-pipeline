@@ -57,6 +57,7 @@ _OPEN_DATA_TABLES = (
     "omim_gene_panel",
     "cosmic_mutation_set",
     "cosmic_mutation_set_hgvs",
+    "hgnc_gene_lookup",
 )
 
 

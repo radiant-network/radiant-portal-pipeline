@@ -23,7 +23,8 @@ SELECT
     gnomad_loeuf,
     phyloP17way_primate,
     phyloP100way_vertebrate,
-    vep_impact
+    vep_impact,
+    hgnc_id
 FROM (
     SELECT
         locus_id,
@@ -48,7 +49,8 @@ FROM (
         ANY_VALUE(gnomad_loeuf) AS gnomad_loeuf,
         ANY_VALUE(phyloP17way_primate) AS phyloP17way_primate,
         ANY_VALUE(phyloP100way_vertebrate) AS phyloP100way_vertebrate,
-        vep_impact
+        vep_impact,
+        hgnc_id
     FROM (
         SELECT
             locus_id,
@@ -74,6 +76,7 @@ FROM (
             phyloP17way_primate,
             phyloP100way_vertebrate,
             vep_impact,
+            hgnc_id,
             -- Not selected further up; it only feeds the anti join below.
             source
         FROM
@@ -87,6 +90,7 @@ FROM (
         SELECT
             locus_id,
             symbol,
+            hgnc_id,
             -- StarRocks names the unnested column `unnest` whatever the table alias is.
             unnest AS consequence
         FROM
@@ -95,7 +99,8 @@ FROM (
         WHERE source = 'Ensembl'
     ) ens
         ON  ens.locus_id = gr.locus_id
-        AND ens.symbol = gr.symbol
+        -- The same gene, whatever each catalogue calls it. The symbol is the key only without an hgnc_id.
+        AND COALESCE(ens.hgnc_id, ens.symbol) = COALESCE(gr.hgnc_id, gr.symbol)
         AND ens.consequence = gr.consequence
         AND gr.source = 'RefSeq'
     GROUP BY
@@ -110,5 +115,6 @@ FROM (
         spliceai_ds,
         impact_score,
         gnomad_pli,
-        vep_impact
+        vep_impact,
+        hgnc_id
 ) t

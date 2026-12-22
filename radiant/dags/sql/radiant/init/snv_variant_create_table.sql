@@ -82,7 +82,8 @@ CREATE TABLE IF NOT EXISTS {{ mapping.starrocks_snv_variant }} (
     somatic_hom_to_wgs INT(11),
     somatic_af_to_wgs DOUBLE,
     somatic_hom_to_wxs INT(11),
-    somatic_af_to_wxs DOUBLE
+    somatic_af_to_wxs DOUBLE,
+    hgnc_id VARCHAR(32) NULL COMMENT "HGNC id of the gene of the picked consequence, from its symbol through hgnc_gene_lookup. NULL when the gene has no HGNC entry or the symbol is ambiguous."
 )
 PRIMARY KEY(locus_id)
 DISTRIBUTED BY HASH(locus_id) BUCKETS 10

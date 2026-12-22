@@ -41,7 +41,8 @@ SELECT
     c.dna_change,
     c.cds_start,
     c.cds_end,
-    NULLIF(c.gene_id, '') AS gene_id
+    NULLIF(c.gene_id, '') AS gene_id,
+    COALESCE(by_gene.hgnc_id, by_symbol.hgnc_id) AS hgnc_id
 FROM (
     SELECT
         locus_hash,
@@ -79,6 +80,12 @@ FROM (
 -- [SHUFFLE] is required, not tuning: without it the planner may broadcast the Iceberg stream as the
 -- hash build side (51GB+ per node observed) and probe with the small table.
 JOIN [SHUFFLE] {{ mapping.starrocks_snv_tmp_variant }} v ON c.locus_hash = v.locus_hash
+-- hgnc_id: the gene id of VEP first, its symbol as the fallback. An ENSG and an NCBI id never collide, so one
+-- join covers both id types. Aliases are left out: a short alias can name another gene.
+LEFT JOIN [BROADCAST] {{ mapping.starrocks_hgnc_gene_lookup }} by_gene
+       ON by_gene.id_type IN ('ensembl', 'entrez') AND by_gene.id = c.gene_id
+LEFT JOIN [BROADCAST] {{ mapping.starrocks_hgnc_gene_lookup }} by_symbol
+       ON by_symbol.id_type = 'symbol' AND by_symbol.id = c.symbol AND by_symbol.matched_by IN ('current', 'previous')
 -- Only this batch's loci can match: the colocate semi joins cut dbnsfp 239M -> ~101k, spliceai 80M -> ~14k.
 -- [BROADCAST] is required, not tuning: without it the ~600M-row stream becomes a RIGHT OUTER build side, ~120GB.
 LEFT JOIN [BROADCAST] (
@@ -92,7 +99,10 @@ LEFT JOIN [BROADCAST] (
     SELECT s.*
     FROM {{ mapping.starrocks_spliceai }} s
     LEFT SEMI JOIN {{ mapping.starrocks_snv_tmp_variant }} tv ON s.locus_id = tv.locus_id
-) sp ON v.locus_id = sp.locus_id AND sp.symbol = c.symbol
+-- On the gene, not its symbol: a renamed gene keeps its score. The symbol is the key only when neither side
+-- has an hgnc_id.
+) sp ON v.locus_id = sp.locus_id
+    AND COALESCE(sp.hgnc_id, sp.symbol) = COALESCE(by_gene.hgnc_id, by_symbol.hgnc_id, c.symbol)
 -- [BROADCAST] is required, not tuning: without it the planner may invert this outer join and build
 -- on the full joined stream (28GB observed) instead of this ~20k-row table.
 LEFT JOIN [BROADCAST] {{ mapping.starrocks_gnomad_constraint }} gc
