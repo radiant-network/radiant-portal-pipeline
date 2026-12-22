@@ -55,7 +55,7 @@ A calling task (**somatic_variant_calling**, **tumor_only_variant_calling** or
 - no **radiant_somatic_annotation** registered on that case has that document as input. Per
   case: a task held by two cases, registered on one only (say the other tenant's PATCH failed),
   is still pending on the other;
-- a somatic case, not draft or revoked, holds **every** sequencing experiment of the task. The
+- a somatic case, not revoked, holds **every** sequencing experiment of the task. The
   portal refuses an input document from an experiment the case does not hold.
 
 This DAG decides it, on the facts of **sql/clinical/somatic_snv_facts_select.sql** (journal pipeline

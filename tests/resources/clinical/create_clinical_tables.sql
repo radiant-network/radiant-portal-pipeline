@@ -482,9 +482,7 @@ VALUES ('heriditary_single', 'Hereditary Disease - Single Case'),
        ('tumor', 'Tumor Case')
 ON CONFLICT (code) DO NOTHING;
 
--- Mirrors public.status after API migrations 000030/000031: the resolution dimension collapsed
--- into these codes, and 'unknown'/'draft'/'incomplete' (-> 'submitted') and 'revoke' (-> 'revoked')
--- were retired. Keep in sync with backend/scripts/init-sql/migrations in radiant-portal.
+-- Mirrors public.status. Keep in sync with backend/scripts/init-sql/migrations in radiant-portal.
 INSERT INTO "status" ("code", "name_en")
 VALUES ('submitted', 'Pending'),
        ('processing', 'Processing'),
