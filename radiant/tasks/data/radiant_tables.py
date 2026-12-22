@@ -81,6 +81,7 @@ ICEBERG_OPEN_DATA_CONTRACT_MAPPING = {
     "iceberg_dbnsfp": "dbnsfp_v1",
     "iceberg_dbsnp": "dbsnp_v1",
     "iceberg_ddd_gene_set": "ddd_v1",
+    "iceberg_ensembl_cds": "ensembl_cds_v1",
     "iceberg_ensembl_exon_by_gene": "ensembl_exon_by_gene_v1",
     "iceberg_ensembl_gene": "ensembl_gene_v1",
     "iceberg_ensembl_transcript": "ensembl_transcript_v1",
@@ -172,6 +173,8 @@ STARROCKS_RADIANT_PER_TENANT_MAPPING = {
     "starrocks_germline_cnv_occurrence": "germline__cnv__occurrence",
     "starrocks_germline_cnv_variant_frequency": "germline__cnv__variant_frequency",
     "starrocks_germline_snv_comphet": "germline__snv__comphet",
+    # The SNV x CNV compound het pairs of the tenant's probands, rebuilt whole at each import.
+    "starrocks_germline_snv_cnv_comphet": "germline__snv_cnv__comphet",
     "starrocks_germline_snv_occurrence": "germline__snv__occurrence",
     "starrocks_germline_snv_variant_frequency": "germline__snv__variant_frequency",
     "starrocks_qc_metric": "qc_metric",
@@ -182,6 +185,12 @@ STARROCKS_RADIANT_PER_TENANT_MAPPING = {
     "starrocks_somatic_cnv_variant_frequency": "somatic__cnv__variant_frequency",
     "starrocks_somatic_snv_occurrence": "somatic__snv__occurrence",
     "starrocks_somatic_snv_variant_frequency": "somatic__snv__variant_frequency",
+    # The rules of the SNV x CNV pairs, in three views: the SNV sides, the CNV sides, the pairs with their status
+    # (germline_snv_cnv_comphet_insert.sql reads the last). Last, and in this order: import_radiant creates the
+    # per-tenant relations in the order of this dict, and each view reads the tables above and the views before it.
+    "starrocks_germline_snv_cnv_comphet_snv": "germline__snv_cnv__comphet_snv",
+    "starrocks_germline_snv_cnv_comphet_cnv": "germline__snv_cnv__comphet_cnv",
+    "starrocks_germline_snv_cnv_comphet_pair": "germline__snv_cnv__comphet_pair",
 }
 
 STARROCKS_RADIANT_MAPPING = STARROCKS_RADIANT_BASE_MAPPING | STARROCKS_RADIANT_PER_TENANT_MAPPING
@@ -200,6 +209,8 @@ STARROCKS_OPEN_DATA_MAPPING = {
     "starrocks_hpo_gene_panel": "hpo_gene_panel",
     "starrocks_ensembl_gene": "ensembl_gene",
     "starrocks_ensembl_exon_by_gene": "ensembl_exon_by_gene",
+    "starrocks_ensembl_cds": "ensembl_cds",
+    "starrocks_ensembl_mane_transcript": "ensembl_mane_transcript",
     "starrocks_gene_reference_transcript": "gene_reference_transcript",
     "starrocks_hgnc_gene_lookup": "hgnc_gene_lookup",
     "starrocks_clingen_dosage_gene": "clingen_dosage_gene",

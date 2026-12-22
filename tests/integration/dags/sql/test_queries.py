@@ -4,7 +4,7 @@ import os
 import jinja2
 
 from radiant.dags import DAGS_DIR
-from radiant.tasks.data.radiant_tables import RadiantConfigKeys
+from radiant.tasks.data.radiant_tables import STARROCKS_RADIANT_PER_TENANT_MAPPING, RadiantConfigKeys
 from tests.integration.conftest import TENANT_CODE
 
 _SQL_DIR = os.path.join(DAGS_DIR, "sql")
@@ -224,6 +224,8 @@ def test_queries_are_valid(
             "hpo_term",
             "ensembl_gene",
             "ensembl_exon_by_gene",
+            "ensembl_cds",
+            "ensembl_mane_transcript",
             "gene_reference_transcript",
             "hgnc_gene_lookup",
             "clingen_dosage_gene",
@@ -272,6 +274,7 @@ def test_queries_are_valid(
             "open_data_release",
             "staging_gene_coverage",
             "gene_coverage",
+            "germline_snv_cnv_comphet",
         ],
         views=[
             # RAD-287: read by importable_task, so created before it.
@@ -280,6 +283,12 @@ def test_queries_are_valid(
             "current_alignment",
             "case_member",
             "importable_task",
+            # The SNV x CNV rule chain, in dependency order.
+            *[
+                key.removeprefix("starrocks_")
+                for key in STARROCKS_RADIANT_PER_TENANT_MAPPING
+                if key.startswith("starrocks_germline_snv_cnv_comphet_")
+            ],
         ],
         udfs=["variant_id", "cnv_id"],
     )

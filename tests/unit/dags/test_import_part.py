@@ -212,6 +212,7 @@ def test_dag_contains_all_tasks(dag_bag):
         "overwrite_snv_tmp_variant",
         "insert_exomiser",
         "insert_germline_snv_comphet",
+        "insert_germline_snv_cnv_comphet",
         "checkpoint_after_exomiser",
         "germline_snv_occurrence.insert_germline_snv_occurrence",
         "germline_snv_occurrence.insert_stg_germline_snv_variant_freq",
@@ -322,11 +323,13 @@ def test_dag_task_dependencies_are_valid(dag_bag):
     # skips of an SNV-less part, so Phase 5's direct upstream succeeds either way.
     assert dag.get_task("germline_cnv_occurrence.sanity_check_cnvs").trigger_rule == TriggerRule.NONE_FAILED
 
+    # The SNV x CNV pairs are rebuilt after both CNV groups, and run when they skip.
+    pairs = dag.get_task("insert_germline_snv_cnv_comphet")
+    assert "somatic_cnv_occurrence.aggregate_somatic_cnv_variant_freq" in pairs.upstream_task_ids
+    assert pairs.trigger_rule == TriggerRule.NONE_FAILED
+
     # Phase 5 closes the run: its checkpoint gates the sequencing-experiment updates.
-    assert (
-        "checkpoint_after_cnv"
-        in dag.get_task("somatic_cnv_occurrence.aggregate_somatic_cnv_variant_freq").downstream_task_ids
-    )
+    assert pairs.downstream_task_ids == {"checkpoint_after_cnv"}
     checkpoint_cnv_downstream = dag.get_task("checkpoint_after_cnv").downstream_task_ids
     assert {"delete_sequencing_experiments", "update_sequencing_experiment"} == checkpoint_cnv_downstream
 

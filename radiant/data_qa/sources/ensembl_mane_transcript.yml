@@ -1,0 +1,42 @@
+version: 2
+
+sources:
+  - name: radiant
+    schema: "{{ env_var('SR_SCHEMA', 'radiant') }}"
+    tables:
+      - name: ensembl_mane_transcript
+        tests:
+          # --- Should Not Be Empty -------------------------------------------
+          - should_not_be_empty:
+              name: ensembl_mane_transcript__should_not_be_empty
+        columns:
+          - name: gene_id
+            tests:
+              # --- Should Not Contain Null -----------------------------------
+              - not_null:
+                  name: ensembl_mane_transcript__should_not_contain_null__gene_id
+          - name: chromosome
+            tests:
+              # --- Should Not Contain Null -----------------------------------
+              - not_null:
+                  name: ensembl_mane_transcript__should_not_contain_null__chromosome
+          - name: start
+            tests:
+              # --- Should Not Contain Null -----------------------------------
+              - not_null:
+                  name: ensembl_mane_transcript__should_not_contain_null__start
+          - name: end
+            tests:
+              # --- Should Not Contain Null -----------------------------------
+              - not_null:
+                  name: ensembl_mane_transcript__should_not_contain_null__end
+          - name: transcript_id
+            tests:
+              # --- Should Not Contain Null -----------------------------------
+              - not_null:
+                  name: ensembl_mane_transcript__should_not_contain_null__transcript_id
+          - name: strand
+            tests:
+              # --- Should Not Contain Null -----------------------------------
+              - not_null:
+                  name: ensembl_mane_transcript__should_not_contain_null__strand
