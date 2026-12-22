@@ -25,7 +25,7 @@ with sequencing_context AS (
         END AS priority_code
 	FROM  {{ mapping.clinical_sequencing_experiment }} se
 	LEFT JOIN {{ mapping.clinical_case_has_sequencing_experiment }} chse ON chse.sequencing_experiment_id = se.id
-	-- The cases the pipelines may look at (RAD-287): not draft or revoked.
+	-- The cases the pipelines may look at (RAD-287): not revoked.
 	JOIN {{ mapping.starrocks_pipeline_case }} pc ON chse.case_id = pc.case_id
 	GROUP BY
 	    pc.case_id,

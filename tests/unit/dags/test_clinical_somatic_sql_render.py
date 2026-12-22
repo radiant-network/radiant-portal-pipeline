@@ -87,7 +87,7 @@ def test_only_somatic_calling_tasks_are_looked_at():
 def test_the_case_is_somatic_active_and_holds_every_experiment_of_the_task():
     """The portal refuses an input document produced by an experiment the case does not hold."""
     case_task = _cte(_without_comments(_render()), "registration_case")
-    # Revoked and draft cases are left out by `pipeline_case` (RAD-287).
+    # Revoked cases are left out by `pipeline_case` (RAD-287).
     assert "JOIN radiant.pipeline_case pc" in case_task
     assert "AND pc.case_type = 'somatic'" in case_task
     assert "HAVING COUNT(DISTINCT te.seq_id) = te.task_experiments" in case_task
