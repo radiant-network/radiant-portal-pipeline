@@ -141,6 +141,7 @@ dbt ls --resource-type test \
 | Values Contained In Dictionary | scalar: `accepted_values` (built-in); array: `accepted_values_in_array` (custom) |
 | Should Be Within Range         | `should_be_within_range` (dynamic, custom)                    |
 | Cross-Field / Custom Invariant | Singular tests in `tests/*.sql`                               |
+| Report (warning, never fails)  | `should_report_genes_without_hgnc_id` (custom generic), singular tests with `severity='warn'` |
 
 Three **dynamic** tests introspect the table's columns at compile time and
 emit one check per column: `should_not_contain_only_null` and

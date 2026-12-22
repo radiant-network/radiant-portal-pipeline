@@ -295,6 +295,7 @@ def seeded_consequences(starrocks_session, iceberg_client, setup_iceberg_namespa
         ("open_data", "dbnsfp"),
         ("open_data", "gnomad_constraint"),
         ("open_data", "spliceai"),
+        ("open_data", "hgnc_gene_lookup"),
     ):
         _reset_table(starrocks_session, subdir, table, radiant_mapping)
 

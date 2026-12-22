@@ -6,6 +6,10 @@ sources:
     tables:
       - name: snv__consequence
         tests:
+          # --- Report (warning) ----------------------------------------------
+          - should_report_genes_without_hgnc_id:
+              name: snv_consequence__report_genes_without_hgnc_id
+              gene_column: symbol
           # --- Should Not Be Empty -------------------------------------------
           - should_not_be_empty:
               name: snv_consequence__should_not_be_empty
@@ -13,6 +17,8 @@ sources:
           - should_not_contain_only_null:
               name: snv_consequence__should_not_contain_only_null
               except:
+                # Null on every row where the HGNC sources are held back: hgnc_gene_lookup is then empty.
+                - hgnc_id
                 # Already covered by snv_consequence__should_not_contain_null__*
                 - locus_id
                 - symbol

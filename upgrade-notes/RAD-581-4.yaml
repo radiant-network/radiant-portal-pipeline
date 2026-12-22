@@ -1,0 +1,31 @@
+actions:
+  - when: before
+    do: >-
+      Add hgnc_id to both CNV occurrence tables. Run the two ALTERs of the migration file in every tenant
+      database, one at a time, each until FINISHED, right before the deploy. A single-tenant deployment runs them
+      in the base database. Between the migration and the deploy, an old insert fails against a new table and a
+      new insert against an old one. New deployments must not run it.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+      - The ensembl_gene table has the hgnc_id column (RAD-581-2_reference_tables_add_hgnc_id.sql).
+    refs:
+      - radiant/dags/sql/radiant/migrations/RAD-581-4_cnv_occurrence_add_hgnc_id.sql
+    check: >-
+      SHOW ALTER TABLE COLUMN gives State = FINISHED for both statements of
+      RAD-581-4_cnv_occurrence_add_hgnc_id.sql in each tenant database, and DESC lists hgnc_id as the last column
+      of germline__cnv__occurrence and somatic__cnv__occurrence.
+  - when: after
+    do: >-
+      Fill hgnc_id on the existing CNV occurrences. Trigger radiant-reannotate-open-data with force_reannotation
+      true. One forced run also covers the SNV tables of RAD-581-3 when both are deployed. Until it has run, the
+      existing rows keep a null hgnc_id. The symbol array of each CNV holds the same genes as before, now sorted
+      by name.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+      - The reference tables carry a filled hgnc_id (radiant-import-open-data with force_import, RAD-581-2).
+    refs:
+      - radiant-reannotate-open-data
+      - radiant/dags/sql/radiant/migrations/RAD-581-4_cnv_occurrence_add_hgnc_id.sql
+    check: >-
+      The last query of RAD-581-4_cnv_occurrence_add_hgnc_id.sql returns 0 on both CNV occurrence tables of each
+      tenant database, and the one before it gives with_hgnc_id equal to with_symbol.

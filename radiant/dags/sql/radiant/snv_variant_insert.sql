@@ -106,7 +106,8 @@ SELECT
     COALESCE(sf.hom_to_wgs, 0) AS somatic_hom_to_wgs,
     COALESCE((COALESCE(sf.pc_to_wgs, 0) + COALESCE(sf.hom_to_wgs, 0)) / NULLIF(2 * (SELECT pn_to_wgs FROM somatic_pn), 0), 0) AS somatic_af_to_wgs,
     COALESCE(sf.hom_to_wxs, 0) AS somatic_hom_to_wxs,
-    COALESCE((COALESCE(sf.pc_to_wxs, 0) + COALESCE(sf.hom_to_wxs, 0)) / NULLIF(2 * (SELECT pn_to_wxs FROM somatic_pn), 0), 0) AS somatic_af_to_wxs
+    COALESCE((COALESCE(sf.pc_to_wxs, 0) + COALESCE(sf.hom_to_wxs, 0)) / NULLIF(2 * (SELECT pn_to_wxs FROM somatic_pn), 0), 0) AS somatic_af_to_wxs,
+    v.hgnc_id
 FROM {{ mapping.starrocks_snv_staging_variant }} v
 LEFT SEMI JOIN tenant_loci tl ON tl.locus_id = v.locus_id
 LEFT JOIN {{ mapping.starrocks_germline_snv_variant_frequency }} gf ON gf.locus_id = v.locus_id
