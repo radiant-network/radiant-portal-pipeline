@@ -198,6 +198,16 @@ def test_hpo_term_reads_parents_alt_ids_and_name_fr_from_the_contract_only():
     assert not re.search(r"\b(parents|alt_ids|name_fr)\b", sql.split("SELECT", 1)[1])
 
 
+def test_mondo_term_reads_parents_and_alt_ids_from_the_contract_only():
+    path = _OPEN_DATA_SQL / "mondo_term_insert.sql"
+    sql = _statement(_render(path))
+    assert "coalesce(parents, []), coalesce(alt_ids, [])" in sql
+
+    held_back = get_radiant_mapping({**_CONF, "RADIANT_OPEN_DATA_USE_LEGACY_TABLES": "mondo_term"})
+    sql = _statement(jinja2.Template(path.read_text()).render(mapping=held_back))
+    assert not re.search(r"\b(parents|alt_ids)\b", sql.split("SELECT", 1)[1])
+
+
 _EXON_LEGACY_ONLY_COLUMNS = ("phase", "alias", "description", "external_name", "logic_name")
 
 

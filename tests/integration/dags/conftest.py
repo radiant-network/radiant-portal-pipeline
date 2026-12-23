@@ -81,7 +81,7 @@ _OPEN_DATA_CONTRACT_TABLES = {
     "clingen_dosage_region_v1": None,
     "hpo_genes_v1": None,
     "hpo_terms_v1": ["parents", "alt_ids"],
-    "mondo_v1": None,
+    "mondo_v1": ["parents", "alt_ids"],
     "orphanet_v1": ["type_of_inheritance"],
     "ucsc_simple_repeat_v1": None,
 }

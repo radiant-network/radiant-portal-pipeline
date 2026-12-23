@@ -1,0 +1,31 @@
+actions:
+  - when: before
+    do: >-
+      Pause radiant-reannotate-open-data. Keep it paused until the deploy is done: the mondo_term insert of the old
+      DAGs fails against the migrated table.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant-reannotate-open-data
+    check: radiant-reannotate-open-data shows as paused.
+  - when: before
+    do: >-
+      Add parents and alt_ids to mondo_term. Run the two ALTERs of the migration file in the base database, one at
+      a time, each until FINISHED, right before the deploy. Against an unmigrated table, the mondo_term import of
+      radiant-import-open-data fails. New deployments must not run it.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant/dags/sql/radiant/migrations/RAD-718_mondo_term_add_parents_alt_ids.sql
+    check: SHOW ALTER TABLE COLUMN gives State = FINISHED, and DESC mondo_term lists parents then alt_ids between name and term.
+  - when: after
+    do: >-
+      Fill the new columns, then unpause radiant-reannotate-open-data. Trigger radiant-import-open-data with
+      force_import true. It re-imports every open-data source, so it takes as long as a full open-data import.
+      Without force_import, mondo_term waits for the next OpenDataLake publish of mondo. Where mondo is held back,
+      both columns stay empty.
+    refs:
+      - radiant-import-open-data
+      - radiant-reannotate-open-data
+    check: >-
+      mondo_term has no row with a null parents or alt_ids, and radiant-reannotate-open-data is unpaused.
