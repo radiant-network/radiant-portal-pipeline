@@ -510,6 +510,13 @@ def test_a_clingen_curation_insert_is_rebuilt_when_a_source_it_reads_moves(
     assert _render_skip_if(task.skip_if, gates=gates, force_import=force_import) is skipped
 
 
+def test_the_variant_classification_insert_is_rebuilt_on_every_run_while_clinvar_is_held_back(dag_bag):
+    """A held-back source never counts as unchanged, so the insert cannot tell whether the legacy ClinVar moved."""
+    task = dag_bag.get_dag(f"{NAMESPACE}-import-open-data").get_task("insert_clingen_variant_classification")
+    nothing_moved = dict.fromkeys(_CURATION_KEYS, False)
+    assert _render_skip_if(task.skip_if, held_back="clinvar", gates=nothing_moved) is False
+
+
 def test_the_clingen_curations_are_recorded_in_the_ledger_but_not_watched_by_the_reannotation():
     """Nothing denormalises them into the variant tables: the reannotation gates must not open on their versions."""
     from radiant.tasks.data.open_data import REANNOTATION_SOURCES, build_open_data_release_rows

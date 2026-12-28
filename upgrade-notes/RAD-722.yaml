@@ -33,12 +33,12 @@ actions:
       Run radiant-import-open-data once to load the ClinGen curation tables. Leave force_import off: the two sources
       have no row in open_data_release yet, so the gate loads them and skips every source that did not move. Set
       skip_legacy_tables to leave the held-back sources alone, as radiant-reannotate-open-data does. Skip this step
-      to let the next radiant-reannotate-open-data run load them. Where a ClinGen source is held back, skip this
-      step: its table stays empty.
+      to let the next radiant-reannotate-open-data run load them. Where both ClinGen sources are held back, skip
+      this step. Where one is, its insert is skipped and its table stays empty.
     preconditions:
       - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
-      - The OpenDataLake contract tables clingen_gene_validity_v1 and clingen_variant_classification_v1 are
-        published and not held back.
+      - At least one of the OpenDataLake contract tables clingen_gene_validity_v1 and
+        clingen_variant_classification_v1 is published and not held back.
       - hgnc_gene_lookup is built (RAD-584), or hgnc_id stays null on every curation until the next import.
     refs:
       - radiant-import-open-data
