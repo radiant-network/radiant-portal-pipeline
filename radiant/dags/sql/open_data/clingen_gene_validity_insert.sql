@@ -7,7 +7,7 @@ SELECT
     g.disease_label,
     g.mondo_id,
     g.moi,
-    g.sop,
+    NULLIF(g.sop, '') AS sop,
     g.classification,
     g.classification_date,
     g.expert_panel,

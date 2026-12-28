@@ -24,16 +24,17 @@ _BRCA2_CANCER = "CGGV:assertion_4e504fdc-d8b1-474e-8f01-d1b1f8267c79-2024-08-29T
 _PIGA = "CGGV:assertion_1fbb591b-eb34-4b73-a741-2f101886c896-2024-04-16T170000.000Z"
 _ABCA4 = "CGGV:assertion_38729563-bf36-48ae-929e-fa69a225de39-2022-10-06T160000.000Z"
 
-# Variations 17014 and 692900, each on one ClinVar locus.
+# Variation 17014, on one ClinVar locus.
 _GJB2 = "eda5030c-9ccf-4b14-bada-077b25b2562c"
+# Variation 692900, on two ClinVar loci.
 _MT_ATP6 = "01525dd6-279a-4cc4-8ed0-9d9186d0bf4f"
 # Variation 177859, absent from ClinVar.
 _USH2A = "3e2a9116-5417-4772-b792-45d0463dc138"
 
 _CLINVAR_ROWS = [
     (1001, "13", "17014"),
+    (1003, "MT", "692900"),
     (1002, "MT", "692900"),
-    (1004, "12", "586"),
 ]
 
 # The key of each table, and the row a newer version no longer has.
@@ -147,30 +148,44 @@ def test_the_gene_validity_columns_are_copied_in_place(loaded, starrocks_session
     )
 
 
-def test_a_variation_id_in_clinvar_gets_its_locus_and_an_absent_one_none(classifications):
+def test_a_variation_id_gets_its_lowest_clinvar_locus_and_an_absent_one_none(classifications):
     assert classifications[_GJB2] == (1001, 17014)
     assert classifications[_MT_ATP6] == (1002, 692900)
     assert classifications[_USH2A] == (None, 177859)
     assert len(classifications) == 3
 
 
-def test_the_classification_arrays_are_kept_as_published(loaded, starrocks_session):
+def test_the_classification_columns_are_copied_in_place(loaded, starrocks_session):
+    """The insert is positional: a column out of place lands in its neighbour."""
     rows = _fetch(
         starrocks_session,
-        f"SELECT uuid, caid, criteria, pmids, hgvs, retracted, published_date "
+        "SELECT uuid, caid, criteria, pmids, hgvs, variation_name, symbol, disease, mondo_id, moi, classification, "
+        "expert_panel, approval_date, published_date, retracted, url "
         f"FROM {loaded['clingen_variant_classification']}",
     )
     # The driver returns an array as its JSON text.
     by_uuid = {row[0]: (row[1], json.loads(row[2]), json.loads(row[3]), json.loads(row[4]), *row[5:]) for row in rows}
 
-    caid, criteria, pmids, hgvs, retracted, published = by_uuid[_GJB2]
+    caid, criteria, pmids, hgvs, *scalars = by_uuid[_GJB2]
     assert (caid, criteria, pmids) == (
         "CA127025",
         ["BS1", "PVS1", "PM3_Very Strong", "PS3_Moderate"],
         [10633133, 10983956, 12352684],
     )
     assert len(hgvs) == 14 and hgvs[-1] == "NM_004004.5(GJB2):c.235delC (p.Leu79Cysfs)"
-    assert (retracted, published) == (0, datetime.date(2019, 7, 17))
+    assert scalars == [
+        "NM_004004.5(GJB2):c.235delC (p.Leu79Cysfs)",
+        "GJB2",
+        "nonsyndromic genetic deafness",
+        "MONDO:0019497",
+        "Autosomal recessive inheritance",
+        "Pathogenic",
+        "Hearing Loss VCEP",
+        datetime.date(2018, 9, 14),
+        datetime.date(2019, 7, 17),
+        0,
+        "https://erepo.genome.network/evrepo/ui/classification/CA127025/MONDO:0019497/005",
+    ]
     assert by_uuid[_MT_ATP6][1:3] == (["BS1_Stand Alone"], [])
     assert by_uuid[_USH2A][0] is None
 

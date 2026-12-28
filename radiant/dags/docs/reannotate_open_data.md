@@ -144,8 +144,9 @@ SpliceAI too. **cosmic_gene_panel** has no source here: its insert runs again af
 lookup alone. **clingen_dosage_gene** and **clingen_gene_validity** join that lookup too: they run after
 it and are rebuilt when their own source or any HGNC source moves. **clingen_variant_classification** takes
 its locus from the StarRocks **clinvar**: it runs after it and is rebuilt when its own source or ClinVar
-moves. **clingen_dosage_region** and **ucsc_simple_repeat** are rebuilt when their source moves. None of the
-five has a pre-contract table, so each is skipped when its source is held back. The override of all of them is
+moves, and on every run while ClinVar is held back. **clingen_dosage_region** and **ucsc_simple_repeat** are
+rebuilt when their source moves. None of the five has a pre-contract table, so each is skipped when its source
+is held back. The override of all of them is
 **force_import** — set it after editing an insert statement, and after truncating or recreating a
 StarRocks open-data table, neither of which a snapshot comparison can see.
 

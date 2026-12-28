@@ -341,7 +341,7 @@ with DAG(
         )
     )
 
-    # Takes locus_id from the StarRocks clinvar, so it follows insert_clinvar and is rebuilt when ClinVar moves.
+    # Takes locus_id from the StarRocks clinvar: follows insert_clinvar, rebuilt when ClinVar moves or is held back.
     data_tasks.append(
         RadiantStarRocksOperator(
             task_id="insert_clingen_variant_classification",

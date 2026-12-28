@@ -19,4 +19,9 @@ SELECT
     v.retracted,
     v.url
 FROM {{ mapping.iceberg_clingen_variant_classification }} v
-LEFT JOIN {{ mapping.starrocks_clinvar }} c ON c.name = CAST(v.variation_id AS STRING)
+-- clinvar has no key on name: the lowest locus keeps one row per classification, the same at every import.
+LEFT JOIN (
+    SELECT name, MIN(locus_id) AS locus_id
+    FROM {{ mapping.starrocks_clinvar }}
+    GROUP BY name
+) c ON c.name = CAST(v.variation_id AS STRING)
