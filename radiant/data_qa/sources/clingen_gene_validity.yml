@@ -1,0 +1,28 @@
+version: 2
+
+sources:
+  - name: radiant
+    schema: "{{ env_var('SR_SCHEMA', 'radiant') }}"
+    tables:
+      - name: clingen_gene_validity
+        tests:
+          # --- Should Not Be Empty -------------------------------------------
+          - should_not_be_empty:
+              name: clingen_gene_validity__should_not_be_empty
+        columns:
+          - name: hgnc_id
+            description: "Current HGNC id from hgnc_gene_lookup; null when ClinGen's id does not resolve."
+          - name: classification
+            tests:
+              # --- Accepted Values -------------------------------------------
+              # values: dict_clingen_gene_validity_classification(), see macros/dictionaries.sql
+              - accepted_values:
+                  name: clingen_gene_validity__accepted_values_classification
+                  values: "{{ dict_clingen_gene_validity_classification() }}"
+          - name: moi
+            tests:
+              # --- Accepted Values -------------------------------------------
+              # values: dict_clingen_gene_validity_moi(), see macros/dictionaries.sql
+              - accepted_values:
+                  name: clingen_gene_validity__accepted_values_moi
+                  values: "{{ dict_clingen_gene_validity_moi() }}"

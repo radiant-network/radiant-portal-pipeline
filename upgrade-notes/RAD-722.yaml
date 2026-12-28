@@ -1,0 +1,51 @@
+actions:
+  - when: before
+    do: >-
+      Publish the ClinGen curation tables in OpenDataLake, or hold them back. Deploy the OpenDataLake release that
+      adds the clingen_gene_validity and clingen_erepo sources and wait for their first daily versions. Where they
+      cannot be published yet, add clingen_gene_validity and clingen_variant_classification to
+      RADIANT_OPEN_DATA_USE_LEGACY_TABLES (nothing to do while it is the default *). Otherwise the preflight of
+      radiant-reannotate-open-data fails on the missing contract tables.
+    refs:
+      - radiant-hub docs/features/RAD-547-clingen-validity-erepo.md
+      - radiant/tasks/data/open_data.py
+    check: >-
+      SHOW TABLES in the OpenDataLake database lists clingen_gene_validity_v1 and clingen_variant_classification_v1,
+      or RADIANT_OPEN_DATA_USE_LEGACY_TABLES is * or names the two.
+  - when: after
+    do: >-
+      Run radiant-init-starrocks-base-tables. It creates the clingen_gene_validity and clingen_variant_classification
+      tables in the base database, with IF NOT EXISTS, so no migration is needed. Run it in every environment,
+      including the ones that hold every source back: the preflight of radiant-reannotate-open-data requires the
+      tables whatever the sources. Run it with the udf_release_version in use, before the next
+      radiant-reannotate-open-data run.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+    refs:
+      - radiant-init-starrocks-base-tables
+      - radiant/dags/sql/open_data/init/clingen_gene_validity_create_table.sql
+      - radiant/dags/sql/open_data/init/clingen_variant_classification_create_table.sql
+    check: >-
+      radiant-init-starrocks-base-tables succeeds, and SHOW TABLES in the base database lists clingen_gene_validity
+      and clingen_variant_classification.
+  - when: after
+    do: >-
+      Run radiant-import-open-data once to load the ClinGen curation tables. Leave force_import off: the two sources
+      have no row in open_data_release yet, so the gate loads them and skips every source that did not move. Set
+      skip_legacy_tables to leave the held-back sources alone, as radiant-reannotate-open-data does. Skip this step
+      to let the next radiant-reannotate-open-data run load them.
+      Where a ClinGen source is held back, its table stays empty.
+    preconditions:
+      - No import is running (radiant-import, radiant-import-part, radiant-reannotate-open-data).
+      - The OpenDataLake contract tables clingen_gene_validity_v1 and clingen_variant_classification_v1 are
+        published and not held back.
+      - hgnc_gene_lookup is built (RAD-584), or hgnc_id stays null on every curation until the next import.
+    refs:
+      - radiant-import-open-data
+      - radiant/dags/sql/open_data/clingen_gene_validity_insert.sql
+      - radiant/dags/sql/open_data/clingen_variant_classification_insert.sql
+    check: >-
+      SELECT count(*), count(hgnc_id) FROM clingen_gene_validity and SELECT count(*), count(locus_id) FROM
+      clingen_variant_classification in the base database return counts close to those of the two contract tables,
+      with a few rows short of an id, SELECT source_name FROM open_data_release lists clingen_gene_validity and
+      clingen_variant_classification, and the data_qa tests of both tables pass (radiant-data-integrity-starrocks).

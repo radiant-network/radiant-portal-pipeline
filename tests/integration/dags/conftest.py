@@ -29,9 +29,11 @@ def create_and_append_arrow_table(iceberg_client, namespace, table_name, content
 
 
 def create_and_append_table(
-    iceberg_client, namespace, table_name, file_path, json_fields=None, na_fill=None, tag=None
+    iceberg_client, namespace, table_name, file_path, json_fields=None, na_fill=None, tag=None, schema=None
 ):
     content = get_pyarrow_table_from_csv(csv_path=file_path, sep="\t", json_fields=json_fields, na_fill=na_fill)
+    if schema is not None:
+        content = content.select(schema.names).cast(schema)
     create_and_append_arrow_table(iceberg_client, namespace, table_name, content, tag=tag)
 
 
@@ -79,6 +81,8 @@ _OPEN_DATA_CONTRACT_TABLES = {
     "hgnc_xref_v1": None,
     "clingen_dosage_gene_v1": None,
     "clingen_dosage_region_v1": None,
+    "clingen_gene_validity_v1": None,
+    "clingen_variant_classification_v1": ["hgvs", "criteria", "pmids"],
     "hpo_genes_v1": None,
     "hpo_terms_v1": ["parents", "alt_ids"],
     "mondo_v1": None,
@@ -130,6 +134,42 @@ def get_pyarrow_table_from_clinvar_rcv_ndjson(path) -> pa.Table:
     return pa.Table.from_pylist(rows, schema=_CLINVAR_RCV_SCHEMA)
 
 
+# The contract types the .tsv cannot carry: dates, ints, a list of longs.
+_OPEN_DATA_SCHEMAS = {
+    "clingen_gene_validity_v1": pa.schema(
+        [
+            ("curation_id", pa.string()),
+            ("symbol", pa.string()),
+            ("hgnc_id", pa.string()),
+            ("disease_label", pa.string()),
+            ("mondo_id", pa.string()),
+            ("moi", pa.string()),
+            ("sop", pa.string()),
+            ("classification", pa.string()),
+            ("classification_date", pa.date32()),
+            ("expert_panel", pa.string()),
+            ("report_url", pa.string()),
+        ]
+    ),
+    "clingen_variant_classification_v1": pa.schema(
+        [
+            ("uuid", pa.string()),
+            ("variation_id", pa.int32()),
+            ("caid", pa.string()),
+            ("variation_name", pa.string()),
+            ("hgvs", pa.list_(pa.string())),
+            *((name, pa.string()) for name in ("symbol", "disease", "mondo_id", "moi", "classification")),
+            ("criteria", pa.list_(pa.string())),
+            ("pmids", pa.list_(pa.int64())),
+            ("expert_panel", pa.string()),
+            ("approval_date", pa.date32()),
+            ("published_date", pa.date32()),
+            ("retracted", pa.bool_()),
+            ("url", pa.string()),
+        ]
+    ),
+}
+
 _OPEN_DATA_NA_FILL = {
     "clinvar_v1": [""],
     "ensembl_gene_v1": "",
@@ -149,6 +189,7 @@ def open_data_iceberg_tables(s3_fs, iceberg_client, iceberg_namespace, resources
             json_fields=json_fields,
             na_fill=_OPEN_DATA_NA_FILL.get(table),
             tag=OPEN_DATA_REF,
+            schema=_OPEN_DATA_SCHEMAS.get(table),
         )
 
     create_and_append_arrow_table(

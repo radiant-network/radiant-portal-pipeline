@@ -35,8 +35,8 @@ def test_dag_has_correct_number_of_tasks(dag_bag):
     # group's 4 + cytoband's load + the COSMIC gene-set group's 2 + the COSMIC mutation-set
     # group's 3 + cytoband's own short-circuit gate + the IGV tracks group's 2 + the reference
     # transcript build + the HGNC gene lookup build + the COSMIC panel rebuild that follows the lookup
-    # + the two ClinGen dosage inserts + the simpleRepeat insert
-    assert len(dag.tasks) == 26 + len(gene_group_ids) + len(variant_group_ids) * 2
+    # + the two ClinGen dosage inserts + the simpleRepeat insert + the two ClinGen curation inserts
+    assert len(dag.tasks) == 28 + len(gene_group_ids) + len(variant_group_ids) * 2
 
 
 def test_metadata_cache_is_refreshed_before_any_source_is_read(dag_bag):
@@ -62,7 +62,7 @@ def test_file_driven_loads_are_gated_on_their_params(dag_bag):
     # Separate branches: cytoband is not downstream of the RCV chain any more.
     assert "load_cytoband" not in dag.get_task(f"{_RCV}.insert_summary").downstream_task_ids
     # Every file-driven branch hangs off the end of the source chain, independently of the others.
-    last_source = dag.get_task("insert_ucsc_simple_repeat")
+    last_source = dag.get_task("insert_clingen_variant_classification")
     for head in (
         f"{_RCV}.insert_raw_from_open_data",
         "has_cytoband_filepath",
@@ -458,12 +458,78 @@ def test_simple_repeat_is_recorded_in_the_ledger_but_not_watched_by_the_reannota
     assert _SIMPLE_REPEAT_KEY not in set().union(*REANNOTATION_SOURCES.values())
 
 
+_VALIDITY_KEY = "iceberg_clingen_gene_validity"
+_CLASSIFICATION_KEY = "iceberg_clingen_variant_classification"
+_CURATION_KEYS = (_VALIDITY_KEY, _CLASSIFICATION_KEY, "iceberg_clinvar", *_HGNC_KEYS)
+
+
+def test_the_clingen_curation_inserts_are_serial_links_after_the_tables_they_join(dag_bag):
+    """The gene-validity insert joins hgnc_gene_lookup, the classification insert the StarRocks clinvar."""
+    dag = dag_bag.get_dag(f"{NAMESPACE}-import-open-data")
+    validity = dag.get_task("insert_clingen_gene_validity")
+    classification = dag.get_task("insert_clingen_variant_classification")
+
+    assert validity.upstream_task_ids == {"insert_ucsc_simple_repeat"}
+    assert classification.upstream_task_ids == {"insert_clingen_gene_validity"}
+    assert "insert_hgnc_gene_lookup" in validity.get_flat_relative_ids(upstream=True)
+    assert "insert_clinvar" in classification.get_flat_relative_ids(upstream=True)
+
+
+@pytest.mark.parametrize("source", ["clingen_gene_validity", "clingen_variant_classification"])
+def test_a_clingen_curation_insert_is_skipped_when_its_source_is_held_back(dag_bag, source):
+    """No pre-contract table: held back, the insert has nothing to read, even when forced."""
+    task = dag_bag.get_dag(f"{NAMESPACE}-import-open-data").get_task(f"insert_{source}")
+    all_moved = dict.fromkeys(_CURATION_KEYS, True)
+
+    assert _render_skip_if(task.skip_if, held_back=source, gates=all_moved, force_import=True) is True
+
+
+@pytest.mark.parametrize(
+    ("task_id", "moved", "force_import", "skipped"),
+    [
+        ("insert_clingen_gene_validity", (), False, True),
+        ("insert_clingen_gene_validity", (_VALIDITY_KEY,), False, False),
+        ("insert_clingen_gene_validity", ("iceberg_hgnc",), False, False),
+        ("insert_clingen_gene_validity", ("iceberg_hgnc_withdrawn",), False, False),
+        ("insert_clingen_gene_validity", ("iceberg_hgnc_xref",), False, False),
+        ("insert_clingen_gene_validity", (_CLASSIFICATION_KEY, "iceberg_clinvar"), False, True),
+        ("insert_clingen_gene_validity", (), True, False),
+        ("insert_clingen_variant_classification", (), False, True),
+        ("insert_clingen_variant_classification", (_CLASSIFICATION_KEY,), False, False),
+        ("insert_clingen_variant_classification", ("iceberg_clinvar",), False, False),
+        # locus_id does not depend on HGNC.
+        ("insert_clingen_variant_classification", (_VALIDITY_KEY, *_HGNC_KEYS), False, True),
+        ("insert_clingen_variant_classification", (), True, False),
+    ],
+)
+def test_a_clingen_curation_insert_is_rebuilt_when_a_source_it_reads_moves(
+    dag_bag, task_id, moved, force_import, skipped
+):
+    task = dag_bag.get_dag(f"{NAMESPACE}-import-open-data").get_task(task_id)
+    gates = {key: key in moved for key in _CURATION_KEYS}
+    assert _render_skip_if(task.skip_if, gates=gates, force_import=force_import) is skipped
+
+
+def test_the_clingen_curations_are_recorded_in_the_ledger_but_not_watched_by_the_reannotation():
+    """Nothing denormalises them into the variant tables: the reannotation gates must not open on their versions."""
+    from radiant.tasks.data.open_data import REANNOTATION_SOURCES, build_open_data_release_rows
+
+    conf = {"RADIANT_OPEN_DATA_USE_LEGACY_TABLES": ""}
+    refs = {key: {"snapshot": 3, "dataset_version": "2026-12-23"} for key in (_VALIDITY_KEY, _CLASSIFICATION_KEY)}
+    rows = {row["source_name"]: row for row in build_open_data_release_rows(conf, refs=refs)}
+
+    assert rows["clingen_gene_validity"]["table_name"] == "clingen_gene_validity_v1"
+    assert rows["clingen_variant_classification"]["table_name"] == "clingen_variant_classification_v1"
+    assert rows["clingen_variant_classification"]["imported_snapshot_id"] == "3"
+    assert not {_VALIDITY_KEY, _CLASSIFICATION_KEY} & set().union(*REANNOTATION_SOURCES.values())
+
+
 def test_the_rcv_group_is_one_serial_chain(dag_bag):
     dag = dag_bag.get_dag(f"{NAMESPACE}-import-open-data")
     chain = ["insert_raw_from_open_data", "has_raw_filepaths", "load_raw_from_files", "insert_summary"]
 
     # The group's root hangs off the tail of the source chain, then it is one line to the summary.
-    assert dag.get_task(f"{_RCV}.{chain[0]}").upstream_task_ids == {"insert_ucsc_simple_repeat"}
+    assert dag.get_task(f"{_RCV}.{chain[0]}").upstream_task_ids == {"insert_clingen_variant_classification"}
     for upstream, downstream in zip(chain, chain[1:], strict=False):
         assert dag.get_task(f"{_RCV}.{upstream}").downstream_task_ids == {f"{_RCV}.{downstream}"}
 

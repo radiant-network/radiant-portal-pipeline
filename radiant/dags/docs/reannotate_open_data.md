@@ -80,8 +80,9 @@ RADIANT_OPEN_DATA_USE_LEGACY_TABLES is read straight off the legacy Radiant cata
 and no snapshot, and cannot open a gate while it is held — so the gate gets narrower as an
 environment holds more back, never wrong. Cytoband cannot be watched at all: it is a broker load
 with no Iceberg source anywhere. **clinvar_rcv**, **ensembl_transcript**, **mane**,
-**clingen_dosage_gene**, **clingen_dosage_region** and **ucsc_simple_repeat**
-have a contract but no re-annotation statement reads them, so they are deliberately absent.
+**clingen_dosage_gene**, **clingen_dosage_region**, **clingen_gene_validity**, **clingen_variant_classification**
+and **ucsc_simple_repeat** have a contract but no re-annotation statement reads them, so they are deliberately
+absent.
 
 The three HGNC sources are watched through **hgnc_gene_lookup**, which is built from them: both SNV
 re-annotations compute `hgnc_id` from it, then match SpliceAI and the OMIM inheritance on the result. The CNV
@@ -140,10 +141,11 @@ moves, skipped when any is held back. It is the first insert of the chain, becau
 for their `hgnc_id`: the gene panels, **ensembl_gene**, **clinvar** and **spliceai**. Each of them is
 rebuilt when its own source moves or when the lookup is rebuilt, so a new HGNC release reloads
 SpliceAI too. **cosmic_gene_panel** has no source here: its insert runs again after them, on the
-lookup alone. **clingen_dosage_gene** joins that lookup too: it runs after it, is rebuilt when its own
-source or any HGNC source moves, and is skipped when it is held back. **clingen_dosage_region** and
-**ucsc_simple_repeat** are rebuilt when their source moves and skipped when it is held back. None of the
-three has a pre-contract table. The override of all of them is
+lookup alone. **clingen_dosage_gene** and **clingen_gene_validity** join that lookup too: they run after
+it and are rebuilt when their own source or any HGNC source moves. **clingen_variant_classification** takes
+its locus from the StarRocks **clinvar**: it runs after it and is rebuilt when its own source or ClinVar
+moves. **clingen_dosage_region** and **ucsc_simple_repeat** are rebuilt when their source moves. None of the
+five has a pre-contract table, so each is skipped when its source is held back. The override of all of them is
 **force_import** — set it after editing an insert statement, and after truncating or recreating a
 StarRocks open-data table, neither of which a snapshot comparison can see.
 
