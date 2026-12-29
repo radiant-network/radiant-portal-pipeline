@@ -37,7 +37,7 @@ def posts(monkeypatch):
     sent = []
 
     def post(url, json, timeout):
-        sent.append((url, json["text"]))
+        sent.append((url, json))
         return SimpleNamespace(status_code=200)
 
     monkeypatch.setattr(requests, "post", post)
@@ -74,21 +74,29 @@ def test_a_failed_run_sends_one_message_naming_the_run_and_the_child_run(connect
     assert posts == [
         (
             WEBHOOK_URL,
-            ":red_circle: *radiant-case-scheduler* failed\n"
-            f"Run: `{RUN_ID}`\n"
-            f"<{RUN_URL}|Open the run in Airflow>\n"
-            "Failed tasks:\n"
-            "• `trigger_import`\n"
-            f"    ◦ child run: `radiant-import`, `{CHILD_RUN_ID}`\n"
-            "    ◦ failed in the child run: `import_part` (map index 0, 3)",
+            {
+                "attachments": [
+                    {
+                        "title": "Radiant ETL - radiant-case-scheduler failed 🚨",
+                        "text": f"Run: `{RUN_ID}`\n"
+                        f"<{RUN_URL}|Open the run in Airflow>\n"
+                        "Failed tasks:\n"
+                        "• `trigger_import`\n"
+                        f"    ◦ child run: `radiant-import`, `{CHILD_RUN_ID}`\n"
+                        "    ◦ failed in the child run: `import_part` (map index 0, 3)",
+                        "color": "danger",
+                    }
+                ]
+            },
         )
     ]
 
 
 def test_a_child_run_with_no_failed_task_is_still_named(connection, posts):
     _alert(_red_runs(child=[]))
-    assert f"`radiant-import`, `{CHILD_RUN_ID}`" in posts[0][1]
-    assert "may not have started" in posts[0][1]
+    text = posts[0][1]["attachments"][0]["text"]
+    assert f"`radiant-import`, `{CHILD_RUN_ID}`" in text
+    assert "may not have started" in text
 
 
 def test_a_green_run_sends_nothing(connection, posts):
@@ -129,5 +137,5 @@ def test_a_slack_error_is_logged_without_the_webhook_and_not_raised(connection, 
 
 
 def test_the_message_escapes_the_slack_control_characters():
-    text = alerting.build_message("dag", "manual <!channel> & co", RUN_URL, {"task": []}, {})
+    text = alerting.build_text("manual <!channel> & co", RUN_URL, {"task": []}, {})
     assert "manual &lt;!channel&gt; &amp; co" in text

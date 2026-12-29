@@ -41,16 +41,14 @@ def _task_label(task_id: str, map_indexes: list[int]) -> str:
     return f"{label} (map index {', '.join(map(str, map_indexes))})" if map_indexes else label
 
 
-def build_message(
-    dag_id: str,
+def build_text(
     run_id: str,
     run_url: str,
     failed: Mapping[str, list[int]],
     children: Mapping[str, tuple[str, str, Mapping[str, list[int]]]],
 ) -> str:
-    """The Slack text. `children` maps a failed step to its child run: DAG id, run id, failed tasks."""
+    """The body of the message. `children` maps a failed step to its child run: DAG id, run id, failed tasks."""
     lines = [
-        f":red_circle: *{_escape(dag_id)}* failed",
         f"Run: `{_escape(run_id)}`",
         f"<{_escape(run_url)}|Open the run in Airflow>",
         "Failed tasks:",
@@ -69,15 +67,16 @@ def build_message(
     return "\n".join(lines)
 
 
-def post_to_slack(webhook_url: str, text: str) -> bool:
-    """Post `text`; an error is logged, never raised.
+def post_to_slack(webhook_url: str, title: str, text: str) -> bool:
+    """Post a red attachment, as the Cypress and security alerts do; an error is logged, never raised.
 
     The log names the kind of error only: the messages of `requests` hold the URL, and the URL is the secret.
     """
     import requests
 
+    payload = {"attachments": [{"title": title, "text": text, "color": "danger"}]}
     try:
-        response = requests.post(webhook_url, json={"text": text}, timeout=SLACK_TIMEOUT_SECONDS)
+        response = requests.post(webhook_url, json=payload, timeout=SLACK_TIMEOUT_SECONDS)
     except (requests.RequestException, ValueError) as e:
         LOGGER.error("Slack alert not sent: %s", type(e).__name__)
         return False
@@ -139,4 +138,5 @@ def alert_on_failure(
         return
 
     run_url = ti.log_url.partition("/tasks/")[0]
-    post_to_slack(webhook_url, build_message(ti.dag_id, ti.run_id, run_url, failed, children))
+    title = f"Radiant ETL - {ti.dag_id} failed 🚨"
+    post_to_slack(webhook_url, title, build_text(ti.run_id, run_url, failed, children))
