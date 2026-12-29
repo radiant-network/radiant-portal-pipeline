@@ -9,6 +9,7 @@ trigger_somatic_snv_annotation --------+-> trigger_import
 trigger_germline_cnv_postprocessing ---+        |
 trigger_quality_control -----------------------+-> trigger_import_qc_metrics
 watcher (fails the run when any step failed)
+notify_failure (alerts Slack when any step failed)
 ```
 
 ## Who does what
@@ -34,6 +35,23 @@ A failure holds back only the cases it concerns: **radiant-case-release** leaves
 of its germline SNV, germline CNV or somatic SNV items is still running or failed, and a later run that finishes it
 moves it. **watcher** turns the run red when any step failed, since the **all_done** steps would otherwise let it end
 green. Look at the failed task and at the child runs.
+
+## Slack alert
+
+When a step failed, **notify_failure** posts one Slack message once every step is over: the DAG id, the run id, a link
+to the run, the failed steps and, for each, its child DAG, the child run id and the failed tasks of the child run
+(with their map index). It holds Airflow identifiers only.
+
+It is enabled by the connection **slack_alerts_conn**, whose password is the whole Slack incoming webhook URL.
+
+| Case | **notify_failure** |
+|---|---|
+| No step failed | skipped, no message |
+| Connection not set (local, prod) | skipped, no message |
+| Slack is down or refuses the webhook | success, the error is in its log. The run stays failed |
+
+The link uses the **api.base_url** setting of Airflow. A run marked failed by hand sends no alert, since its remaining
+tasks do not run.
 
 ## Tenants
 
