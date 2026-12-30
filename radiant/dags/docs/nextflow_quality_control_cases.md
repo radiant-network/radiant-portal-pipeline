@@ -71,6 +71,13 @@ A germline member other than the proband not sequenced or not aligned yet does n
 it runs with the members present, and the pipeline derives the pedigree with `0` for a parent missing
 from the samplesheet. Once the member arrives, the case runs again (`new_sequencing`).
 
+> **One aliquot, one case per run.** The pipeline refuses a samplesheet where the same sample
+> appears twice, which would fail every case of the run. When several cases to run share an aliquot
+> (two sibling trios with the same parents, one tumor in two somatic cases), the lowest case id runs
+> and the others **wait** as **shared_aliquot**, for a later run. This is decided before **case_ids**
+> applies: naming only a case that waits runs nothing, so run the case its reason names first. It is
+> decided per case type: an aliquot shared by a germline and a somatic case is not caught.
+
 The members queries return **one row per member**, with the same columns: its case type, its DRAGEN
 metrics tarball and, for a germline member, its CRAM and index. The pipeline never reads a tumor's CRAM, so the CRAM
 neither selects nor excludes a somatic case, and its columns come back empty.
@@ -134,9 +141,6 @@ is registered, and its content is not checked. When no DRAGEN file of the tarbal
 the tumor's aliquot, the family gets no report, so multiqc/CA_ID/ is missing and **collect_outputs**
 fails the run once its polling ends: that is bad data to fix by hand.
 
-> **One aliquot, one case per run.** The pipeline refuses a samplesheet where the same sample
-> appears twice, so a tumor held by two somatic cases of the same run fails the whole run.
-
 ---
 
 ## Nothing fails the run — it gets excluded
@@ -150,6 +154,7 @@ It logs them; grep for "excluded".
 |:--|:--|:--|
 | **pending_sequencing** | The proband has no completed sequencing experiment yet (another member is left out instead) | Yes |
 | **pending_alignment** | The proband's current experiment has no alignment task yet (another member is left out instead) | Yes |
+| **shared_aliquot:CASE_ID** | The case shares an aliquot with that case, which runs first | Yes, once that case is quality-controlled |
 | **missing_input:cram** | A germline member's current alignment published no CRAM, and somalier needs one | No |
 | **ambiguous_input:cram** | More than one CRAM on one germline alignment task — a mistyped document | No, fix the data |
 | **ambiguous_input:metrics** | More than one ssup / tgz tarball on one alignment task | No, fix the data |
