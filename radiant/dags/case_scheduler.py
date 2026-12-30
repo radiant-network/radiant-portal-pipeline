@@ -9,7 +9,7 @@ The pipelines run `all_done`: a failed pipeline must not hold the others back, a
 somatic SNV and germline CNV post-processing (the slivar VCF, RAD-206) whatever their outcome, since it loads what
 they registered. The QC metrics load follows quality control and the import whatever their outcome: after the
 import, so that its inserts never run beside the import's. `watcher` turns the run red when anything failed, since
-the `all_done` steps would otherwise let it end green.
+the `all_done` steps would otherwise let it end green. `notify_failure` then tells the team on Slack.
 """
 
 import pendulum
@@ -133,16 +133,36 @@ def case_scheduler():
     def watcher() -> None:
         raise AirflowFailException("a step of this run failed, see the failed task(s) and the child runs")
 
-    [trigger_germline_snv, trigger_germline_cnv, trigger_somatic_snv] >> trigger_import
-    [trigger_qc, trigger_import] >> trigger_qc_metrics
-    [
+    steps = [
         trigger_germline_snv,
         trigger_germline_cnv,
         trigger_somatic_snv,
         trigger_qc,
         trigger_import,
         trigger_qc_metrics,
-    ] >> watcher()
+    ]
+    child_dag_ids = {step.task_id: step.trigger_dag_id for step in steps}
+
+    @task(
+        task_id="notify_failure",
+        task_display_name="[PyOp] Alert Slack if a step failed",
+        trigger_rule=TriggerRule.ALL_DONE,
+        # A retry could post the alert twice.
+        retries=0,
+    )
+    def notify_failure() -> None:
+        from airflow.sdk import get_current_context
+
+        from radiant.tasks.alerting import alert_on_failure
+
+        context = get_current_context()
+        alert_on_failure(context, child_dag_ids, sanitize_run_tag(context["run_id"]), ignored_task_ids=["watcher"])
+
+    [trigger_germline_snv, trigger_germline_cnv, trigger_somatic_snv] >> trigger_import
+    [trigger_qc, trigger_import] >> trigger_qc_metrics
+    steps >> watcher()
+    # Beside the watcher, not after it: the run takes the state of its leaves.
+    steps >> notify_failure()
 
 
 case_scheduler()

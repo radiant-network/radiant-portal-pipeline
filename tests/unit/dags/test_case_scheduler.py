@@ -23,7 +23,12 @@ def test_dag_is_importable(dag_bag):
 
 def test_it_only_starts_the_pipelines_then_the_import(dag_bag):
     """It decides nothing and moves no status: each pipeline DAG decides and moves its own cases."""
-    assert set(dag_bag.get_dag(DAG_ID).task_ids) == {*CASES_DAG_IDS, "trigger_import", "watcher"}
+    assert set(dag_bag.get_dag(DAG_ID).task_ids) == {
+        *CASES_DAG_IDS,
+        "trigger_import",
+        "watcher",
+        "notify_failure",
+    }
 
 
 def test_it_is_the_daily_entry_point_one_run_at_a_time(dag_bag):
@@ -111,6 +116,17 @@ def test_a_failed_step_fails_the_run(dag_bag):
     watcher = dag.get_task("watcher")
     assert watcher.trigger_rule == TriggerRule.ONE_FAILED
     assert _upstream(dag, "watcher") == {*CASES_DAG_IDS, "trigger_import"}
+
+
+def test_the_alert_waits_for_every_step_and_leaves_the_run_state_to_the_watcher(dag_bag):
+    """A run takes the state of its leaves: an alert downstream of the watcher would turn a failed run green."""
+    dag = dag_bag.get_dag(DAG_ID)
+    alert = dag.get_task("notify_failure")
+    assert alert.trigger_rule == TriggerRule.ALL_DONE
+    assert alert.retries == 0
+    assert _upstream(dag, "notify_failure") == {*CASES_DAG_IDS, "trigger_import"}
+    assert not alert.downstream_list
+    assert not dag.get_task("watcher").downstream_list
 
 
 def test_params(dag_bag):

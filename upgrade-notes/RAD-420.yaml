@@ -1,0 +1,20 @@
+actions:
+  - when: before
+    do: >-
+      Set the Slack connection where the case scheduler must alert. Create the Airflow connection slack_alerts_conn
+      (type http) on the workers, with the whole Slack incoming webhook URL as its password. The URL is a secret, so
+      keep it out of git. Leave the connection out of the environments that must not alert, such as prod: the
+      notify_failure task is then skipped.
+    refs:
+      - radiant/tasks/alerting.py
+      - radiant/dags/docs/case_scheduler.md
+    check: >-
+      After the next failed radiant-case-scheduler run, the log of its notify_failure task says "Slack alert sent.".
+      Without the connection, the task is skipped.
+  - when: before
+    do: >-
+      Set the public URL of the Airflow UI where the alert is enabled. Set the api.base_url option of Airflow
+      (AIRFLOW__API__BASE_URL) on every component. Without it, the link of the Slack message does not open the run.
+    refs:
+      - radiant/tasks/alerting.py
+    check: The link of a radiant-case-scheduler Slack alert opens the failed run.
