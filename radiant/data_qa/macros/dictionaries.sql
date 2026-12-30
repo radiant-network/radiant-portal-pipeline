@@ -211,3 +211,18 @@
   {# Not a portal facet yet: the ClinGen dosage scores. Null (not evaluated) passes accepted_values. #}
   {{ return([-1, 0, 1, 2, 3, 30, 40]) }}
 {% endmacro %}
+
+{% macro dict_clingen_gene_validity_classification() %}
+  {# Not a portal facet: the ClinGen gene-disease validity classifications, as published. #}
+  {{ return(['Definitive', 'Strong', 'Moderate', 'Limited', 'Disputed', 'Refuted', 'No Known Disease Relationship']) }}
+{% endmacro %}
+
+{% macro dict_clingen_gene_validity_moi() %}
+  {# Not a portal facet: the ClinGen gene-disease validity mode of inheritance codes. #}
+  {{ return(['AD', 'AR', 'XL', 'SD', 'MT', 'UD']) }}
+{% endmacro %}
+
+{% macro dict_clingen_variant_classification() %}
+  {# Not a portal facet: the ACMG classifications of the ClinGen Evidence Repository, as published. #}
+  {{ return(['Pathogenic', 'Likely Pathogenic', 'Uncertain Significance', 'Likely Benign', 'Benign']) }}
+{% endmacro %}

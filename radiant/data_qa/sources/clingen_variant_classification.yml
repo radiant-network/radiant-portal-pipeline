@@ -1,0 +1,21 @@
+version: 2
+
+sources:
+  - name: radiant
+    schema: "{{ env_var('SR_SCHEMA', 'radiant') }}"
+    tables:
+      - name: clingen_variant_classification
+        tests:
+          # --- Should Not Be Empty -------------------------------------------
+          - should_not_be_empty:
+              name: clingen_variant_classification__should_not_be_empty
+        columns:
+          - name: locus_id
+            description: "From clinvar by Variation ID; null when ClinVar does not have the variation."
+          - name: classification
+            tests:
+              # --- Accepted Values -------------------------------------------
+              # values: dict_clingen_variant_classification(), see macros/dictionaries.sql
+              - accepted_values:
+                  name: clingen_variant_classification__accepted_values_classification
+                  values: "{{ dict_clingen_variant_classification() }}"

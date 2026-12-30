@@ -324,6 +324,38 @@ with DAG(
         )
     )
 
+    # Joins hgnc_gene_lookup, so it follows its build and is rebuilt when ClinGen or an HGNC source moves.
+    # No pre-contract table: nothing to read when ClinGen is held back.
+    data_tasks.append(
+        RadiantStarRocksOperator(
+            task_id="insert_clingen_gene_validity",
+            task_display_name="clingen_gene_validity Insert Data",
+            sql="./sql/open_data/clingen_gene_validity_insert.sql",
+            submit_task_options=SubmitTaskOptions(max_query_timeout=3600, poll_interval=30),
+            trigger_rule="none_failed",
+            skip_if=(
+                "{{ (not mapping.get('iceberg_clingen_gene_validity_is_contract'))"
+                f" or (({skip_unchanged('clingen_gene_validity')}) and ({skip_unchanged('hgnc')})"
+                f" and ({skip_unchanged('hgnc_withdrawn')}) and ({skip_unchanged('hgnc_xref')})) }}}}"
+            ),
+        )
+    )
+
+    # Takes locus_id from the StarRocks clinvar: follows insert_clinvar, rebuilt when ClinVar moves or is held back.
+    data_tasks.append(
+        RadiantStarRocksOperator(
+            task_id="insert_clingen_variant_classification",
+            task_display_name="clingen_variant_classification Insert Data",
+            sql="./sql/open_data/clingen_variant_classification_insert.sql",
+            submit_task_options=SubmitTaskOptions(max_query_timeout=3600, poll_interval=30),
+            trigger_rule="none_failed",
+            skip_if=(
+                "{{ (not mapping.get('iceberg_clingen_variant_classification_is_contract'))"
+                f" or (({skip_unchanged('clingen_variant_classification')}) and ({skip_unchanged('clinvar')})) }}}}"
+            ),
+        )
+    )
+
     @task.short_circuit(
         task_id="has_cytoband_filepath",
         task_display_name="[PyOp] Cytoband Filepath Provided?",
