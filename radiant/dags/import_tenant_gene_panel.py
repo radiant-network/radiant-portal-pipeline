@@ -1,7 +1,7 @@
-"""Manual DAG: replace a tenant's gene panels with the panels of one TSV file on S3.
+"""Manual DAG: set the genes of a tenant's gene panels from one TSV file on S3.
 
 The file is attached unchanged to one portal `PUT /{tenant}/gene_panels`; the portal parses it,
-checks it and replaces the tenant's uploaded gene panels in one transaction. See
+checks it and gives each changed panel a new version in one transaction. See
 `radiant/tasks/gene_panel/upload.py` and docs/import_tenant_gene_panel.md.
 """
 
@@ -21,7 +21,7 @@ from radiant.dags import DEFAULT_ARGS, NAMESPACE, load_docs_md
     start_date=pendulum.datetime(2021, 1, 1, tz="UTC"),
     schedule=None,
     catchup=False,
-    # Each upload replaces the tenant's full set: two runs at once would race on which one wins.
+    # Two runs at once on the same panels would race on which one publishes the last version.
     max_active_runs=1,
     tags=["radiant", "portal", "manual"],
     doc_md=load_docs_md("import_tenant_gene_panel.md"),
@@ -31,15 +31,15 @@ from radiant.dags import DEFAULT_ARGS, NAMESPACE, load_docs_md
             # No space at all: a blank value would pass minLength and become an empty path segment.
             pattern="^\\S+$",
             title="Tenant",
-            description="Tenant code, for example `radiant`. The panels are replaced in this tenant only.",
+            description="Tenant code, for example `radiant`. The panels change in this tenant only.",
         ),
         "gene_panel_filepath": Param(
             type="string",
             pattern="^s3://[^/]+/.+[^/]$",
             title="Gene panel file",
             description=(
-                "S3 URI of the .tsv file with **all** the tenant's gene panels. Each upload replaces the previous "
-                "one: a panel missing from the file is removed."
+                "S3 URI of the .tsv file with **all** the genes of each of its panels: a gene missing from a panel is "
+                "removed from it. A panel missing from the file does not change."
             ),
         ),
         "strict": Param(

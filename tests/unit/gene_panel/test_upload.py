@@ -69,7 +69,6 @@ def test_a_strict_rejection_logs_the_rows_and_fails_without_retry(put, caplog):
         (400, "'line': 4"),
         (403, "can_manage_analysis_catalog"),
         (404, "not deployed"),
-        (409, "panel_code"),
         (413, "10 MiB"),
     ],
 )

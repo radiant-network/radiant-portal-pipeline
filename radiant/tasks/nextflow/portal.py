@@ -221,7 +221,7 @@ def post_case_group(host: str, tenant: str, token: str, name: str, case_ids: lis
 
 
 def put_gene_panels(host: str, tenant: str, token: str, filename: str, content: bytes, strict: bool) -> dict:
-    """Replace the tenant's uploaded gene panels with the panels of the file; returns
+    """Set the genes of the tenant's gene panels from the file; returns
     `{panels, genes, warnings}`.
 
     The file is the one multipart part, named `file`, sent as is. The portal needs the
