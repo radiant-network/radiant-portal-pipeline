@@ -2,27 +2,27 @@
 
 Sets the genes of the gene panels of one tenant from one TSV file on S3. The DAG reads the file and
 attaches it, unchanged, to one portal call: **PUT /{tenant}/gene_panels**. The portal parses and
-checks the file, finds the Ensembl gene of each row, replaces the tenant's panels in one
+checks the file, finds the Ensembl gene of each row, gives each changed panel a new version in one
 transaction, then refreshes the tenant's gene panel materialized view. The new genes are available
 for variant filtering when the call returns.
 
-**The file is the full list.** For each panel code of the file:
+For each panel code of the file:
 
 - A panel of the tenant with the same code (any case), for example a panel of the analysis catalog
-  (prescriptions), keeps its name and settings and gets the genes of the file.
-- A new code creates an uploaded panel, named by its code until its English and French names are entered in
-  the portal database.
+  (prescriptions), keeps its name and settings and gets a new version with the genes of the file. When its
+  genes do not change, it gets no version.
+- A new code creates an uploaded panel, named by its code until a name is entered in the admin
+  section of the portal.
 
-A panel of the tenant that is not in the file loses all its genes. If an earlier upload created
-it, it is removed. Sending the same file again gives the same result, so a re-run or a retry is
-safe. Only one run at a time (max\_active\_runs is 1).
+A panel of the tenant that is not in the file does not change. Sending the same file again creates
+no version, so a re-run or a retry is safe. Only one run at a time (max\_active\_runs is 1).
 
 ---
 
 ## Runbook
 
-1. Get the TSV file from the clinical team. Check that it holds **all** the tenant's panels, not
-   only the new ones, and the catalog panels too.
+1. Get the TSV file from the clinical team. Check that it holds **all** the genes of each
+   of its panels: a gene missing from a panel is removed from it.
 2. Put it in the tenant's S3 prefix, for example
    s3://&lt;bucket&gt;/gene_panels/radiant/gene_panels.tsv.
 3. Trigger this DAG with the parameters below.
@@ -31,7 +31,7 @@ safe. Only one run at a time (max\_active\_runs is 1).
 5. If there are warnings, send them to the clinical team. They fix the file (for example, they put
    the Ensembl gene ID in the **symbol** column), and you run the DAG again with the new file.
 
-To remove a panel, upload a file without it. This DAG has no delete mode and no replay mode.
+To remove a panel, delete it in the admin section of the portal. This DAG has no delete mode and no replay mode.
 
 ## Parameters
 
@@ -69,16 +69,15 @@ Example:
 
 | Portal answer | Meaning | Task outcome |
 |:--|:--|:--|
-| **200** | Panels replaced. Row warnings are logged, with their line, symbol and message (see below) | success |
+| **200** | Panels updated. Row warnings are logged, with their line, symbol and message (see below) | success |
 | **400** | The file is not valid: empty file, missing or duplicate column, wrong column count, empty or duplicate symbol, bad panel code, two codes that differ only by case, no gene row, no panel. The detail has the line | fails, no retry. Fix the file |
 | **403** | The account has no access to this tenant, or no **can\_manage\_analysis\_catalog** action | fails, no retry. See Authentication |
 | **404** | The portal has no gene panel endpoint (not deployed) or no such tenant | fails, no retry |
-| **409** | An uploaded panel that is not in the file is still used by the analysis catalog, so it cannot be removed | fails, no retry. Add the panel to the file |
 | **413** | The request is larger than 10 MiB | fails, no retry |
 | **422** | strict is true and some rows match no Ensembl gene. The rows are logged as warnings. Nothing changed | fails, no retry |
 | **408**, **429**, **5xx**, network error | The portal or the network failed | retried 2 times, then fails. A retry is safe |
 
-On a 400, 409, 413 or 422 the tenant's previous panels stay unchanged: the change is all or nothing.
+On a 400, 413 or 422 the tenant's previous panels stay unchanged: the change is all or nothing.
 A 500 can also come after the commit, when the materialized view refresh fails: the panels are
 saved, and the retry sends the same file again.
 
