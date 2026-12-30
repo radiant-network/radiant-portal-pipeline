@@ -40,7 +40,7 @@ WITH work_unit_experiment AS (
     ) task_experiment
 ),
 registration_case AS (
-    -- The somatic cases of `pipeline_case` (RAD-287: not draft or revoked) that hold *every*
+    -- The somatic cases of `pipeline_case` (RAD-287: not revoked) that hold *every*
     -- experiment of a calling task: one row per (case, calling task), with what the batch PATCH
     -- needs to find the case.
     --

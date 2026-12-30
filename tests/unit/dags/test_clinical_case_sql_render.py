@@ -68,7 +68,7 @@ def test_the_supersession_policy_and_the_gvcf_are_read_from_the_shared_views(fil
 
 @pytest.mark.parametrize("filename", [FACTS, MEMBERS])
 def test_the_cases_and_members_come_from_the_shared_views(filename):
-    """Revoked and draft cases are `pipeline_case`'s (RAD-287)."""
+    """Revoked cases are `pipeline_case`'s (RAD-287)."""
     sql = _without_comments(_render(filename))
     assert "FROM radiant.pipeline_case pc" in sql
     assert "JOIN radiant.case_member cm" in sql

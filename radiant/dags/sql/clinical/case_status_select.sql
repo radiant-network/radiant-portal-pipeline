@@ -1,5 +1,5 @@
 -- One row per case the pipeline may move or notify: every case of `pipeline_case` (RAD-287: not
--- `draft` or `revoked`, the same cases the pending queries look at), its status, its tenant, and
+-- `revoked`, the same cases the pending queries look at), its status, its tenant, and
 -- whether it has variant data.
 --
 -- Consumed by `radiant-case-release` (`fetch_case_statuses`) for the cases it is named, to move

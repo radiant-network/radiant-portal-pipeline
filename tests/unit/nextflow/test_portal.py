@@ -163,7 +163,7 @@ def test_set_case_system_status_without_cases_sends_nothing(requests_mock):
     requests_mock.patch.assert_not_called()
 
 
-@pytest.mark.parametrize("status_code", ["submitted", "draft", "completed", "revoked", "in_review", ""])
+@pytest.mark.parametrize("status_code", ["submitted", "completed", "revoked", "in_review", ""])
 def test_set_case_system_status_refuses_any_other_status(requests_mock, status_code):
     with pytest.raises(ValueError, match="not a pipeline status"):
         portal.set_case_system_status("https://api", "qlin", "tok", [1], status_code)

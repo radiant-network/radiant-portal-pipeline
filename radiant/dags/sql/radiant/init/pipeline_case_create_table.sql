@@ -1,5 +1,5 @@
--- RAD-287. The cases the pipelines may look at: one row per case whose status is not ignored. A draft or
--- revoked case does not exist for the ETL: a revoked case is often one left alone on purpose, and admitting
+-- RAD-287. The cases the pipelines may look at: one row per case whose status is not ignored. A revoked
+-- case does not exist for the ETL: a revoked case is often one left alone on purpose, and admitting
 -- it would resurrect every one of them nightly. The case type decides which rules apply to it.
 --
 -- `pipeline_ignored_case_statuses` is rendered when the view is created: changing the list means
