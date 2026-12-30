@@ -5,4 +5,7 @@
 apache-airflow==3.3.1
 
 # Radiant specific additional requirements for MWAA
+# Shipped in the bundle so MWAA does not use the base image's amazon, which needs a newer
+# common-compat than the constraints pin (mask_secret ImportError, RAD-658).
+apache-airflow-providers-amazon==9.42.0
 apache-airflow-providers-mysql==6.6.1
