@@ -11,14 +11,15 @@ proband's tumor.
 The pipeline DAG decides on `quality_control_facts_select.sql` with `decide_cases`, and on its somatic sibling with
 `decide_somatic_cases`, the rule of germline SNV (`radiant.tasks.nextflow.resolve.decide`): a member absent but the
 proband does not block, the family runs with the members present. The pipeline accepts it: it derives the pedigree
-from the samplesheet, with `0` for a parent missing from it.
+from the samplesheet, with `0` for a parent missing from it. Cases that share an aliquot run one at a time
+(`_one_case_per_aliquot`).
 """
 
 import logging
 
 from pydantic import BaseModel
 
-from radiant.tasks.decision import Reason, ReasonCode, from_query
+from radiant.tasks.decision import Decision, Reason, ReasonCode, from_query
 from radiant.tasks.journal import Entry, Pipeline
 from radiant.tasks.nextflow.qc.model import SOMATIC, QcCase, QcMember, family_id
 from radiant.tasks.nextflow.resolve import (
@@ -111,14 +112,40 @@ def select_cases(
 
 def decide_cases(fact_rows: list[dict], excluded_tenants: list[str]) -> list[Entry]:
     """One journal entry per case of `quality_control_facts_select.sql`: the decision and all its reasons."""
-    members = _with_reasons(fact_rows, excluded_tenants)
-    return decide(_group_by_case(members), excluded_tenants, _validate, Pipeline.QUALITY_CONTROL)
+    return _decide(fact_rows, excluded_tenants, Pipeline.QUALITY_CONTROL)
 
 
 def decide_somatic_cases(fact_rows: list[dict], excluded_tenants: list[str]) -> list[Entry]:
     """One journal entry per case of `quality_control_somatic_facts_select.sql`."""
-    members = _with_reasons(fact_rows, excluded_tenants)
-    return decide(_group_by_case(members), excluded_tenants, _validate, Pipeline.QUALITY_CONTROL_SOMATIC)
+    return _decide(fact_rows, excluded_tenants, Pipeline.QUALITY_CONTROL_SOMATIC)
+
+
+def _decide(fact_rows: list[dict], excluded_tenants: list[str], pipeline: Pipeline) -> list[Entry]:
+    by_case = _group_by_case(_with_reasons(fact_rows, excluded_tenants))
+    return _one_case_per_aliquot(decide(by_case, excluded_tenants, _validate, pipeline), by_case)
+
+
+def _one_case_per_aliquot(entries: list[Entry], by_case: dict[int, list[QcMember]]) -> list[Entry]:
+    """Among the cases decided `run` that share an aliquot, the lowest case id runs, the others wait for a later run.
+
+    Every case of a run goes into one samplesheet, and the pipeline refuses the whole samplesheet when a sample
+    appears twice (`uniqueEntries` of its `assets/schema_input.json`, which ignores `familyId`).
+    """
+    case_of: dict[str, int] = {}
+    decided = []
+    for entry in sorted(entries, key=lambda e: e.case_id):
+        if entry.decision == Decision.RUN:
+            # An absent member is not in the samplesheet; one already quality-controlled is.
+            aliquots = {m.aliquot for m in by_case[entry.case_id] if m.aliquot and not is_absent(m)}
+            first = sorted({case_of[a] for a in aliquots if a in case_of})
+            if first:
+                shared = Reason(code=ReasonCode.SHARED_ALIQUOT, detail=",".join(map(str, first)))
+                waits = [r for r in entry.reasons if r.decision == Decision.WAIT]
+                entry = entry.model_copy(update={"decision": Decision.WAIT, "reasons": (shared, *waits)})
+            else:
+                case_of |= dict.fromkeys(aliquots, entry.case_id)
+        decided.append(entry)
+    return decided
 
 
 def select_run_cases(member_rows: list[dict], excluded_tenants: list[str]) -> Selection:

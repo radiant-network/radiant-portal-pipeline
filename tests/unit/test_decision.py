@@ -20,6 +20,7 @@ def test_each_code_leads_to_one_scheduler_decision():
         ReasonCode.TASK_DELETED: Decision.RUN,
         ReasonCode.PENDING_SEQUENCING: Decision.WAIT,
         ReasonCode.PENDING_ALIGNMENT: Decision.WAIT,
+        ReasonCode.SHARED_ALIQUOT: Decision.WAIT,
         ReasonCode.MISSING_INPUT: Decision.BLOCKED,
         ReasonCode.AMBIGUOUS_INPUT: Decision.BLOCKED,
         ReasonCode.INVALID_INPUT: Decision.BLOCKED,

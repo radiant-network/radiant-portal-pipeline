@@ -309,6 +309,89 @@ def test_a_tumor_without_a_tarball_blocks_the_case(tumor_rows):
     ]
 
 
+# --- cases that share an aliquot ------------------------------------------------------------
+
+
+def _family(case_id, **patient_ids):
+    """A germline case, each patient with one sequencing, the same in every case that holds the patient."""
+    return [
+        member_row(case_id=case_id, role=role, patient_id=p, aliquot=f"AL-{p}", seq_id=p, alignment_task_id=p)
+        for role, p in patient_ids.items()
+    ]
+
+
+def _shared_with(case_id):
+    return Reason(code=ReasonCode.SHARED_ALIQUOT, detail=str(case_id))
+
+
+def test_of_two_sibling_trios_with_the_same_parents_the_second_waits():
+    # The highest case id first: the order of the rows does not matter.
+    rows = _family(102, proband=504, father=502, mother=503) + _family(101, proband=501, father=502, mother=503)
+    assert _decided(rows) == [
+        (101, Decision.RUN, _first_run(501, 502, 503)),
+        (102, Decision.WAIT, (_shared_with(101),)),
+    ]
+
+
+def test_the_second_trio_runs_once_the_first_is_quality_controlled():
+    """The first case is no longer a candidate: the facts query does not return it."""
+    rows = _family(102, proband=504, father=502, mother=503)
+    assert _decided(rows) == [(102, Decision.RUN, _first_run(504, 502, 503))]
+
+
+def test_of_two_somatic_cases_on_the_same_tumor_the_second_waits(tumor_rows):
+    rows = [tumor_rows[0] | {"case_id": case_id} for case_id in (201, 202)]
+    assert _decided(rows, decide=decide_somatic_cases) == [
+        (201, Decision.RUN, _first_run(62)),
+        (202, Decision.WAIT, (_shared_with(201),)),
+    ]
+
+
+def test_a_waiting_case_holds_back_no_other():
+    """102 shares its father with 101 and its mother with 103: 101 and 103 share nothing."""
+    rows = _family(101, proband=1, father=10) + _family(102, proband=2, father=10, mother=20)
+    rows += _family(103, proband=3, mother=20)
+    assert [(c, d) for c, d, _ in _decided(rows)] == [(101, Decision.RUN), (102, Decision.WAIT), (103, Decision.RUN)]
+
+
+def test_a_blocked_case_holds_back_no_other():
+    blocked = _family(101, proband=1, father=10)
+    blocked[0].update(cram_url=None, cram_matches=0)
+    assert [(c, d) for c, d, _ in _decided(blocked + _family(102, proband=2, father=10))] == [
+        (101, Decision.BLOCKED),
+        (102, Decision.RUN),
+    ]
+
+
+def test_an_absent_member_shares_nothing():
+    """Sequenced but not aligned yet: it is in neither samplesheet, so both cases run."""
+    rows = _family(101, proband=1, father=10) + _family(102, proband=2, father=10)
+    for row in rows:
+        if row["role"] == "father":
+            row.update(current_alignment_task_id=None, cram_matches=0)
+    assert [(c, d) for c, d, _ in _decided(rows)] == [(101, Decision.RUN), (102, Decision.RUN)]
+
+
+def test_a_member_already_quality_controlled_still_counts():
+    """The first case runs again for its father, with its mother in the samplesheet once more."""
+    first = _family(101, proband=1, father=10, mother=20)
+    _qc_before(first, "father")
+    assert _decided(first + _family(102, proband=2, mother=20)) == [
+        (101, Decision.RUN, _new_sequencing(10)),
+        (102, Decision.WAIT, (_shared_with(101),)),
+    ]
+
+
+def test_a_case_that_waits_keeps_its_other_wait_reasons():
+    second = _family(102, proband=2, father=11, mother=20)
+    _father(second).update(_NOT_SEQUENCED)
+    assert _decided(_family(101, proband=1, mother=20) + second)[1] == (
+        102,
+        Decision.WAIT,
+        (_shared_with(101), Reason(code=ReasonCode.PENDING_SEQUENCING, patient_id=11)),
+    )
+
+
 # --- the child's check of the named cases ---------------------------------------------------
 
 

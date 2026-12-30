@@ -52,6 +52,11 @@ class ReasonCode(StrEnum):
         Decision.WAIT,
         "its current sequencing experiment has no alignment task yet",
     )
+    SHARED_ALIQUOT = (
+        "shared_aliquot",
+        Decision.WAIT,
+        "shares an aliquot with case {detail}, decided to run first: one run cannot hold the same aliquot twice",
+    )
     MISSING_INPUT = (
         "missing_input",
         Decision.BLOCKED,
