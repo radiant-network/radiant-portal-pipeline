@@ -381,6 +381,19 @@ def import_part():
             >> aggregate_somatic_cnv_variants_frequencies
         )
 
+    # The SNV x CNV pairs, rebuilt for the whole tenant once both frequencies they read are up to date. Runs
+    # whether this part changed SNVs, CNVs or both, and after a skipped CNV group too (NONE_FAILED).
+    insert_germline_snv_cnv_comphet = RadiantStarRocksOperator.partial(
+        task_id="insert_germline_snv_cnv_comphet",
+        task_display_name="[StarRocks] Rebuild all Germline SNV x CNV Compound Hets",
+        sql="./sql/radiant/germline_snv_cnv_comphet_insert.sql",
+        map_index_template="{{ task.tenant_code }}",
+        submit_task_options=cnv_submit_task_opts,
+        parameters={"tenant_code": "{{ tenant_code }}"},
+        trigger_rule=TriggerRule.NONE_FAILED,
+        max_active_tis_per_dagrun=1,
+    ).expand(tenant_code=tenants)
+
     @task(task_id="extract_task_ids", task_display_name="[PyOp] Extract Task IDs")
     def extract_task_ids(tasks) -> dict[str, list[Any]]:
         return {
@@ -855,12 +868,13 @@ def import_part():
     # tenants in the system to be loaded before importing consequences.
     checkpoint_after_exomiser >> all_tenants >> tg_consequences
 
-    # Phase 5: CNV Occurrence Insertions
+    # Phase 5: CNV Occurrence Insertions, then the SNV x CNV pairs
     # CNVs rely on SNVs, therefore they need to run after
     (
         checkpoint_variants
         >> tg_germline_cnv_occurrence_per_tenant
         >> tg_somatic_cnv_occurrence_per_tenant
+        >> insert_germline_snv_cnv_comphet
         >> checkpoint_cnv
     )
 

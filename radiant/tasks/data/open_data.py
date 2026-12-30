@@ -132,6 +132,12 @@ REANNOTATION_SOURCES = {
         # ensembl_gene.hgnc_id is read from hgnc_gene_lookup.
         *HGNC_SOURCES,
     },
+    # The pair rule views (germline__snv_cnv__comphet_*) read these two directly, and what the three branches above
+    # rebuild.
+    "snv_cnv_comphet": {
+        "iceberg_ensembl_cds",
+        "iceberg_ensembl_transcript",
+    },
 }
 
 
@@ -255,6 +261,8 @@ def branches_to_reannotate(conf: dict | None = None, changed: set[str] | None = 
         changed = changed_sources(conf)
     gates = {branch: bool(changed & sources) for branch, sources in REANNOTATION_SOURCES.items()}
     gates["cnv_occurrence"] = gates["cnv_occurrence"] or gates["snv_variant"]
+    # The pairs read what every other branch rebuilds.
+    gates["snv_cnv_comphet"] = any(gates.values())
     return gates
 
 
